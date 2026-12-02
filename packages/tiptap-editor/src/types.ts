@@ -52,11 +52,13 @@ export interface TiptapEditorLabels {
   alignLeft: string
   alignCenter: string
   alignRight: string
+  alignJustify: string
   clearFormatting: string
   /** Toolbar label of the format painter. */
   formatPainter: string
   linkPlaceholder: string
   linkApply: string
+  linkRemove: string
   linkCancel: string
   image: string
   imageUpload: string
@@ -81,11 +83,17 @@ export interface TiptapEditorLabels {
   addColumnBefore: string
   addColumnAfter: string
   deleteColumn: string
+  mergeCells: string
+  splitCell: string
   toggleHeaderRow: string
+  toggleHeaderColumn: string
   deleteTable: string
   taskList: string
   highlight: string
+  highlightReset: string
   color: string
+  colorReset: string
+  colorCustom: string
   horizontalRule: string
   /** Toolbar label and title of the video insertion action. */
   video: string

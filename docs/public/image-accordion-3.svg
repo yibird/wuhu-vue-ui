@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="晨雾中的森林">
+  <defs>
+    <linearGradient id="forest-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dcfce7"/>
+      <stop offset="0.6" stop-color="#86efac"/>
+      <stop offset="1" stop-color="#166534"/>
+    </linearGradient>
+    <linearGradient id="tree" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15803d"/>
+      <stop offset="1" stop-color="#052e16"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#forest-sky)"/>
+  <path d="M120 700 200 380l80 320Zm180 40L400 320l100 420Zm200 20 70-300 90 300Z" fill="#065f46" opacity="0.5"/>
+  <path d="M40 860 160 430l120 430Zm220 30L400 380l140 510Zm240 10 90-360 110 360Z" fill="url(#tree)"/>
+  <rect y="880" width="800" height="120" fill="#022c22"/>
+</svg>

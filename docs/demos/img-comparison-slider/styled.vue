@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ImgComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
+import { ImageComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
 
 const classes = {
   root: 'styled-comparison',
@@ -14,7 +14,7 @@ const styles = {
 </script>
 
 <template>
-  <ImgComparisonSlider
+  <ImageComparisonSlider
     before="/comparison-before.svg"
     after="/comparison-after.svg"
     :classes="classes"

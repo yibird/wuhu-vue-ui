@@ -80,21 +80,21 @@ const { visible, open, close, toggle } = useLoading()
 
 ### Props
 
-| 属性          | 类型                                                 | 默认值   | 说明                              |
-| ------------- | ---------------------------------------------------- | -------- | --------------------------------- |
-| `animation`   | `'bars' \| 'beat' \| 'pulse' \| 'ring' \| 'spinner'` | `'ring'` | 内置动画                          |
-| `full`        | `boolean`                                            | `false`  | 全屏遮罩                          |
-| `open`        | `boolean`                                            | `true`   | 是否显示，支持 `v-model:open`     |
-| `size`        | `string \| number`                                   | `40`     | 动画尺寸，数字按像素处理          |
-| `color`       | `string`                                             | 主题主色 | 动画颜色                          |
-| `gradient`    | `boolean \| string \| string[]`                      | `false`  | Loading 背景渐变；数组生成 135deg |
-| `title`       | `string`                                             | —        | 标题                              |
-| `description` | `string`                                             | —        | 描述                              |
-| `mask`        | `boolean`                                            | `true`   | 全屏模式是否显示遮罩背景          |
-| `zIndex`      | `number`                                             | `2000`   | 全屏层级                          |
-| `teleport`    | `string \| HTMLElement`                              | `'body'` | 全屏 Teleport 目标                |
-| `classes`     | `LoadingClasses`                                     | —        | 语义化类名，按内部部件注入        |
-| `styles`      | `LoadingStyles`                                      | —        | 语义化内联样式，按内部部件注入    |
+| 属性          | 类型                                                 | 默认值   | 说明                                                  |
+| ------------- | ---------------------------------------------------- | -------- | ----------------------------------------------------- |
+| `animation`   | `'bars' \| 'beat' \| 'pulse' \| 'ring' \| 'spinner'` | `'ring'` | 内置动画                                              |
+| `full`        | `boolean`                                            | `false`  | 全屏遮罩                                              |
+| `open`        | `boolean`                                            | `true`   | 是否显示，支持 `v-model:open`                         |
+| `size`        | `string \| number`                                   | `40`     | 动画尺寸，数字按像素处理                              |
+| `color`       | `string`                                             | 主题主色 | 动画颜色                                              |
+| `gradient`    | `boolean \| string \| string[]`                      | `false`  | Loading 背景渐变；数组生成 135deg                     |
+| `title`       | `string`                                             | —        | 标题                                                  |
+| `description` | `string`                                             | —        | 描述                                                  |
+| `mask`        | `boolean`                                            | `true`   | 全屏模式是否显示遮罩背景                              |
+| `zIndex`      | `number`                                             | `2000`   | 全屏层级                                              |
+| `teleportTo`  | `string \| HTMLElement \| false`                     | `'body'` | 全屏 Teleport 目标；传 `false` 禁用 Teleport 原地渲染 |
+| `classes`     | `LoadingClasses`                                     | —        | 语义化类名，按内部部件注入                            |
+| `styles`      | `LoadingStyles`                                      | —        | 语义化内联样式，按内部部件注入                        |
 
 `classes` / `styles` 支持：`root`、`content`、`indicator`、`title`、`description`。
 

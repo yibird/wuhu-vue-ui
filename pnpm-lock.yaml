@@ -89,6 +89,9 @@ importers:
       '@wuhu-vue-ui/icon-picker':
         specifier: workspace:*
         version: link:../packages/icon-picker
+      '@wuhu-vue-ui/image-accordion':
+        specifier: workspace:*
+        version: link:../packages/image-accordion
       '@wuhu-vue-ui/img-comparison-slider':
         specifier: workspace:*
         version: link:../packages/img-comparison-slider
@@ -98,6 +101,9 @@ importers:
       '@wuhu-vue-ui/lazy-container':
         specifier: workspace:*
         version: link:../packages/lazy-container
+      '@wuhu-vue-ui/lens':
+        specifier: workspace:*
+        version: link:../packages/lens
       '@wuhu-vue-ui/loading':
         specifier: workspace:*
         version: link:../packages/loading
@@ -119,21 +125,24 @@ importers:
       '@wuhu-vue-ui/scrollbar':
         specifier: workspace:*
         version: link:../packages/scrollbar
-      '@wuhu-vue-ui/search-panel':
-        specifier: workspace:*
-        version: link:../packages/search-panel
       '@wuhu-vue-ui/slider-captcha':
         specifier: workspace:*
         version: link:../packages/slider-captcha
       '@wuhu-vue-ui/sliding-highlight':
         specifier: workspace:*
         version: link:../packages/sliding-highlight
+      '@wuhu-vue-ui/text-animate':
+        specifier: workspace:*
+        version: link:../packages/text-animate
       '@wuhu-vue-ui/time':
         specifier: workspace:*
         version: link:../packages/time
       '@wuhu-vue-ui/tooltip':
         specifier: workspace:*
         version: link:../packages/tooltip
+      '@wuhu-vue-ui/typing-animation':
+        specifier: workspace:*
+        version: link:../packages/typing-animation
       '@wuhu-vue-ui/view':
         specifier: workspace:*
         version: link:../packages/view
@@ -174,6 +183,9 @@ importers:
       '@wuhu-vue-ui/empty':
         specifier: workspace:*
         version: link:../empty
+      '@wuhu-vue-ui/sliding-highlight':
+        specifier: workspace:*
+        version: link:../sliding-highlight
       '@wuhu-vue-ui/tooltip':
         specifier: workspace:*
         version: link:../tooltip
@@ -328,6 +340,12 @@ importers:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
 
+  packages/image-accordion:
+    dependencies:
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
   packages/img-comparison-slider:
     dependencies:
       '@wuhu-vue-ui/core':
@@ -355,7 +373,22 @@ importers:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
 
+  packages/lens:
+    dependencies:
+      '@wuhu-vue-ui/core':
+        specifier: workspace:*
+        version: link:../core
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
   packages/loading:
+    dependencies:
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
+  packages/marquee:
     dependencies:
       vue:
         specifier: ^3.5.0
@@ -418,18 +451,6 @@ importers:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
 
-  packages/search-panel:
-    dependencies:
-      '@wuhu-vue-ui/command-menu':
-        specifier: workspace:*
-        version: link:../command-menu
-      '@wuhu-vue-ui/core':
-        specifier: workspace:*
-        version: link:../core
-      vue:
-        specifier: ^3.5.0
-        version: 3.5.44(typescript@5.9.3)
-
   packages/slider-captcha:
     dependencies:
       '@wuhu-vue-ui/core':
@@ -440,6 +461,15 @@ importers:
         version: 3.5.44(typescript@5.9.3)
 
   packages/sliding-highlight:
+    dependencies:
+      '@wuhu-vue-ui/core':
+        specifier: workspace:*
+        version: link:../core
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
+  packages/text-animate:
     dependencies:
       '@wuhu-vue-ui/core':
         specifier: workspace:*
@@ -508,6 +538,15 @@ importers:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
 
+  packages/typing-animation:
+    dependencies:
+      '@wuhu-vue-ui/core':
+        specifier: workspace:*
+        version: link:../core
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
   packages/view:
     dependencies:
       '@wuhu-vue-ui/tooltip':
@@ -567,6 +606,9 @@ importers:
       '@wuhu-vue-ui/icon-picker':
         specifier: workspace:*
         version: link:../packages/icon-picker
+      '@wuhu-vue-ui/image-accordion':
+        specifier: workspace:*
+        version: link:../packages/image-accordion
       '@wuhu-vue-ui/img-comparison-slider':
         specifier: workspace:*
         version: link:../packages/img-comparison-slider
@@ -576,9 +618,15 @@ importers:
       '@wuhu-vue-ui/lazy-container':
         specifier: workspace:*
         version: link:../packages/lazy-container
+      '@wuhu-vue-ui/lens':
+        specifier: workspace:*
+        version: link:../packages/lens
       '@wuhu-vue-ui/loading':
         specifier: workspace:*
         version: link:../packages/loading
+      '@wuhu-vue-ui/marquee':
+        specifier: workspace:*
+        version: link:../packages/marquee
       '@wuhu-vue-ui/motion-group':
         specifier: workspace:*
         version: link:../packages/motion-group
@@ -600,15 +648,15 @@ importers:
       '@wuhu-vue-ui/scrollbar':
         specifier: workspace:*
         version: link:../packages/scrollbar
-      '@wuhu-vue-ui/search-panel':
-        specifier: workspace:*
-        version: link:../packages/search-panel
       '@wuhu-vue-ui/slider-captcha':
         specifier: workspace:*
         version: link:../packages/slider-captcha
       '@wuhu-vue-ui/sliding-highlight':
         specifier: workspace:*
         version: link:../packages/sliding-highlight
+      '@wuhu-vue-ui/text-animate':
+        specifier: workspace:*
+        version: link:../packages/text-animate
       '@wuhu-vue-ui/time':
         specifier: workspace:*
         version: link:../packages/time
@@ -618,6 +666,9 @@ importers:
       '@wuhu-vue-ui/tooltip':
         specifier: workspace:*
         version: link:../packages/tooltip
+      '@wuhu-vue-ui/typing-animation':
+        specifier: workspace:*
+        version: link:../packages/typing-animation
       '@wuhu-vue-ui/view':
         specifier: workspace:*
         version: link:../packages/view

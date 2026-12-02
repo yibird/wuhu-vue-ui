@@ -1,0 +1,325 @@
+import { computed, nextTick, onScopeDispose, ref, type ComputedRef } from 'vue'
+import type { ContextMenuActionItem, ContextMenuItem, ContextMenuKey } from './types'
+import {
+  computeSubmenuPlacement,
+  type MenuPosition,
+  type SubmenuSide,
+} from './useContextMenuPosition'
+
+export interface SubmenuLevel {
+  parentKey: ContextMenuKey
+  label: string
+  items: ContextMenuItem[]
+  activeIndex: number | null
+  triggerRect: DOMRect
+  position: MenuPosition
+  side: SubmenuSide
+}
+
+const HOVER_OPEN_DELAY = 90
+const HOVER_CLOSE_DELAY = 140
+
+export function isActionItem(item: ContextMenuItem): item is ContextMenuActionItem {
+  return item.type === undefined || item.type === 'item'
+}
+
+export function getActionItems(items: ContextMenuItem[]): ContextMenuActionItem[] {
+  return items.filter(isActionItem)
+}
+
+export function getEnabledItems(items: ContextMenuItem[]): ContextMenuActionItem[] {
+  return getActionItems(items).filter((item) => !item.disabled)
+}
+
+export function hasSubmenu(item: ContextMenuActionItem): boolean {
+  return Array.isArray(item.children) && hasActionableItems(item.children)
+}
+
+export function hasActionableItems(items: ContextMenuItem[]): boolean {
+  return items.some((item) => isActionItem(item))
+}
+
+export interface UseContextMenuTreeOptions {
+  rootItems: ComputedRef<ContextMenuItem[]>
+  baseId: string
+  getSubmenuElement: (depth: number) => HTMLElement | undefined
+  getItemElement: (level: number, key: ContextMenuKey) => HTMLElement | undefined
+  onSelectLeaf: (item: ContextMenuActionItem) => void
+}
+
+/**
+ * Manages the active highlight and open submenu stack for a multi-level
+ * context menu while keeping DOM focus anchored on the root panel.
+ */
+export function useContextMenuTree(options: UseContextMenuTreeOptions) {
+  const rootActiveIndex = ref<number | null>(null)
+  const submenus = ref<SubmenuLevel[]>([])
+
+  let openTimer: ReturnType<typeof setTimeout> | undefined
+  let closeTimer: ReturnType<typeof setTimeout> | undefined
+
+  function clearHoverTimers() {
+    if (openTimer !== undefined) {
+      clearTimeout(openTimer)
+      openTimer = undefined
+    }
+    if (closeTimer !== undefined) {
+      clearTimeout(closeTimer)
+      closeTimer = undefined
+    }
+  }
+
+  function levelItems(level: number): ContextMenuItem[] {
+    if (level === 0) return options.rootItems.value
+    return submenus.value[level - 1]?.items ?? []
+  }
+
+  function levelEnabledItems(level: number): ContextMenuActionItem[] {
+    return getEnabledItems(levelItems(level))
+  }
+
+  function itemId(level: number, item: ContextMenuActionItem): string {
+    const actions = getActionItems(levelItems(level))
+    const idx = actions.indexOf(item)
+    return level === 0
+      ? `${options.baseId}-item-${idx}`
+      : `${options.baseId}-sub-${level}-item-${idx}`
+  }
+
+  function getActiveIndex(level: number): number | null {
+    if (level === 0) return rootActiveIndex.value
+    return submenus.value[level - 1]?.activeIndex ?? null
+  }
+
+  function setActiveIndex(level: number, index: number | null) {
+    if (level === 0) {
+      rootActiveIndex.value = index
+      return
+    }
+    const target = submenus.value[level - 1]
+    if (target) target.activeIndex = index
+  }
+
+  const deepestLevel = computed(() => submenus.value.length)
+  const hasOpenSubmenu = computed(() => submenus.value.length > 0)
+
+  const activeItemId = computed(() => {
+    const level = deepestLevel.value
+    const idx = getActiveIndex(level)
+    if (idx === null) return undefined
+    const item = levelEnabledItems(level)[idx]
+    return item ? itemId(level, item) : undefined
+  })
+
+  function openSubmenuKeyAt(level: number): ContextMenuKey | null {
+    return submenus.value[level]?.parentKey ?? null
+  }
+
+  function closeSubmenusFrom(depth: number) {
+    clearHoverTimers()
+    if (submenus.value.length > depth) {
+      submenus.value = submenus.value.slice(0, depth)
+    }
+  }
+
+  function reset() {
+    clearHoverTimers()
+    rootActiveIndex.value = null
+    submenus.value = []
+  }
+
+  function repositionSubmenu(depth: number) {
+    const level = submenus.value[depth]
+    const el = options.getSubmenuElement(depth)
+    if (!level || !el) return
+
+    const placement = computeSubmenuPlacement(level.triggerRect, {
+      width: el.offsetWidth || 192,
+      height: el.offsetHeight || 120,
+    })
+    level.position = { x: placement.x, y: placement.y }
+    level.side = placement.side
+  }
+
+  function openSubmenu(
+    level: number,
+    item: ContextMenuActionItem,
+    triggerEl: HTMLElement | undefined,
+    focusFirst: boolean,
+  ) {
+    if (item.disabled || !hasSubmenu(item)) return
+
+    clearHoverTimers()
+    const enabledInParent = levelEnabledItems(level)
+    const parentIdx = enabledInParent.indexOf(item)
+    if (parentIdx >= 0) setActiveIndex(level, parentIdx)
+
+    const rect =
+      triggerEl?.getBoundingClientRect() ??
+      options.getItemElement(level, item.key)?.getBoundingClientRect() ??
+      new DOMRect(0, 0, 0, 0)
+
+    const initial = computeSubmenuPlacement(rect, { width: 196, height: 140 })
+    const childEnabled = getEnabledItems(item.children!)
+
+    const nextLevel: SubmenuLevel = {
+      parentKey: item.key,
+      label: item.label,
+      items: item.children!,
+      activeIndex: focusFirst && childEnabled.length > 0 ? 0 : null,
+      triggerRect: rect,
+      position: { x: initial.x, y: initial.y },
+      side: initial.side,
+    }
+
+    submenus.value = [...submenus.value.slice(0, level), nextLevel]
+
+    nextTick(() => {
+      repositionSubmenu(level)
+    })
+  }
+
+  function closeDeepestSubmenu(): boolean {
+    if (submenus.value.length === 0) return false
+    clearHoverTimers()
+    submenus.value = submenus.value.slice(0, -1)
+    return true
+  }
+
+  function handleItemPointerEnter(
+    level: number,
+    item: ContextMenuActionItem,
+    triggerEl?: HTMLElement,
+  ) {
+    clearHoverTimers()
+    if (item.disabled) return
+
+    const enabled = levelEnabledItems(level)
+    const idx = enabled.indexOf(item)
+    if (idx >= 0) setActiveIndex(level, idx)
+
+    if (hasSubmenu(item)) {
+      if (openSubmenuKeyAt(level) === item.key) return
+      openTimer = setTimeout(() => {
+        openTimer = undefined
+        openSubmenu(level, item, triggerEl, false)
+      }, HOVER_OPEN_DELAY)
+      return
+    }
+
+    if (submenus.value.length > level) {
+      closeTimer = setTimeout(() => {
+        closeTimer = undefined
+        closeSubmenusFrom(level)
+      }, HOVER_CLOSE_DELAY)
+    }
+  }
+
+  function handlePanelPointerEnter(level: number) {
+    if (level > 0 && closeTimer !== undefined) {
+      clearTimeout(closeTimer)
+      closeTimer = undefined
+    }
+  }
+
+  function activateItem(level: number, item: ContextMenuActionItem, triggerEl?: HTMLElement) {
+    if (item.disabled) return
+    if (hasSubmenu(item)) {
+      openSubmenu(level, item, triggerEl, true)
+      return
+    }
+    options.onSelectLeaf(item)
+  }
+
+  function moveActive(level: number, direction: 1 | -1 | 'first' | 'last') {
+    const enabled = levelEnabledItems(level)
+    if (enabled.length === 0) return
+
+    const current = getActiveIndex(level)
+    let next: number
+
+    if (direction === 'first') {
+      next = 0
+    } else if (direction === 'last') {
+      next = enabled.length - 1
+    } else if (current === null) {
+      next = direction === 1 ? 0 : enabled.length - 1
+    } else {
+      next = (current + direction + enabled.length) % enabled.length
+    }
+
+    setActiveIndex(level, next)
+    if (submenus.value.length > level) closeSubmenusFrom(level)
+  }
+
+  function handleKeydown(event: KeyboardEvent): boolean {
+    const level = deepestLevel.value
+    const enabled = levelEnabledItems(level)
+    const currentIdx = getActiveIndex(level)
+    const currentItem = currentIdx !== null ? enabled[currentIdx] : undefined
+
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'Down':
+        event.preventDefault()
+        moveActive(level, 1)
+        return true
+      case 'ArrowUp':
+      case 'Up':
+        event.preventDefault()
+        moveActive(level, -1)
+        return true
+      case 'Home':
+        event.preventDefault()
+        moveActive(level, 'first')
+        return true
+      case 'End':
+        event.preventDefault()
+        moveActive(level, 'last')
+        return true
+      case 'ArrowRight':
+        if (currentItem && hasSubmenu(currentItem)) {
+          event.preventDefault()
+          openSubmenu(level, currentItem, options.getItemElement(level, currentItem.key), true)
+          return true
+        }
+        return false
+      case 'ArrowLeft':
+        if (hasOpenSubmenu.value) {
+          event.preventDefault()
+          closeDeepestSubmenu()
+          return true
+        }
+        return false
+      case 'Enter':
+      case ' ':
+        if (currentItem) {
+          event.preventDefault()
+          activateItem(level, currentItem, options.getItemElement(level, currentItem.key))
+          return true
+        }
+        return false
+      default:
+        return false
+    }
+  }
+
+  onScopeDispose(clearHoverTimers)
+
+  return {
+    rootActiveIndex,
+    submenus,
+    hasOpenSubmenu,
+    activeItemId,
+    itemId,
+    getActiveIndex,
+    openSubmenuKeyAt,
+    openSubmenu,
+    closeDeepestSubmenu,
+    handleItemPointerEnter,
+    handlePanelPointerEnter,
+    activateItem,
+    handleKeydown,
+    reset,
+  }
+}

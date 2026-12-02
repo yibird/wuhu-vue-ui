@@ -367,7 +367,7 @@ export function createTiptapExtensions(
     Subscript,
     Superscript,
     Indent,
-    Highlight.configure({ multicolor: false }),
+    Highlight.configure({ multicolor: true }),
     Image.configure({
       allowBase64: true,
       HTMLAttributes: { class: 'w-tiptap-editor__image' },

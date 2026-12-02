@@ -1,0 +1,274 @@
+<script setup lang="ts">
+import {
+  Comment,
+  Fragment,
+  Text,
+  computed,
+  defineComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type VNode,
+} from 'vue'
+import type {
+  TypingAnimationExpose,
+  TypingAnimationPhase,
+  TypingAnimationProps,
+  TypingAnimationSlotProps,
+  TypingAnimationWordPayload,
+} from './types'
+import { useTypingAnimation } from './useTypingAnimation'
+
+const props = withDefaults(defineProps<TypingAnimationProps>(), {
+  text: undefined,
+  words: undefined,
+  as: 'span',
+  duration: 100,
+  typeSpeed: undefined,
+  deleteSpeed: undefined,
+  delay: 0,
+  pauseDelay: 1000,
+  loop: false,
+  startOnView: true,
+  viewportMargin: '0px',
+  showCursor: true,
+  blinkCursor: true,
+  cursorStyle: 'line',
+  hideCursorOnComplete: false,
+  paused: false,
+  ariaLive: undefined,
+  classes: undefined,
+  styles: undefined,
+})
+
+const emit = defineEmits<{
+  start: []
+  'word-complete': [payload: TypingAnimationWordPayload]
+  'word-change': [payload: TypingAnimationWordPayload]
+  complete: []
+  'phase-change': [phase: TypingAnimationPhase]
+}>()
+
+const slots = defineSlots<{
+  default?: (props: TypingAnimationSlotProps) => unknown
+  cursor?: (props: TypingAnimationSlotProps) => unknown
+}>()
+
+const rootRef = ref<HTMLElement | null>(null)
+const isMounted = ref(false)
+const isInView = ref(false)
+const slotText = ref('')
+let observer: IntersectionObserver | undefined
+
+function extractTextFromVNodes(nodes: VNode[]): string {
+  let result = ''
+  for (const node of nodes) {
+    if (node.type === Comment) continue
+    if (node.type === Text) {
+      result += typeof node.children === 'string' ? node.children : ''
+    } else if (node.type === Fragment && Array.isArray(node.children)) {
+      result += extractTextFromVNodes(node.children as VNode[])
+    } else if (typeof node.children === 'string') {
+      result += node.children
+    } else if (Array.isArray(node.children)) {
+      result += extractTextFromVNodes(node.children as VNode[])
+    }
+  }
+  return result
+}
+
+const SlotTextCapture = defineComponent({
+  setup(_, { slots: innerSlots }) {
+    return () => {
+      const raw = extractTextFromVNodes(innerSlots.default?.() ?? []).trim()
+      if (slotText.value !== raw) {
+        slotText.value = raw
+      }
+      return null
+    }
+  },
+})
+
+const hasPropSource = computed(
+  () => (props.words !== undefined && props.words.length > 0) || props.text !== undefined,
+)
+
+const resolvedWords = computed<string[]>(() => {
+  if (props.words !== undefined && props.words.length > 0) {
+    return props.words
+  }
+  if (props.text !== undefined) {
+    return [props.text]
+  }
+  return slotText.value ? [slotText.value] : []
+})
+
+const hasCustomDefaultSlot = computed<boolean>(() => hasPropSource.value && Boolean(slots.default))
+const hasCustomCursorSlot = computed<boolean>(() => Boolean(slots.cursor))
+const canRun = computed(() => isMounted.value && (!props.startOnView || isInView.value))
+
+const {
+  displayText,
+  currentWord,
+  wordIndex,
+  phase,
+  isComplete,
+  isPaused,
+  reducedMotion,
+  start,
+  pause,
+  resume,
+  restart,
+} = useTypingAnimation({
+  words: resolvedWords,
+  typeSpeed: () => props.typeSpeed ?? props.duration,
+  deleteSpeed: () => props.deleteSpeed,
+  delay: () => props.delay,
+  pauseDelay: () => props.pauseDelay,
+  loop: () => props.loop,
+  active: canRun,
+  paused: () => props.paused,
+  onStart: () => emit('start'),
+  onWordComplete: (payload) => emit('word-complete', payload),
+  onWordChange: (payload) => emit('word-change', payload),
+  onComplete: () => emit('complete'),
+  onPhaseChange: (nextPhase) => emit('phase-change', nextPhase),
+})
+
+const isCursorVisible = computed(() => {
+  if (!props.showCursor) return false
+  if (props.hideCursorOnComplete && isComplete.value) return false
+  return true
+})
+
+const shouldBlink = computed(
+  () => props.blinkCursor && !reducedMotion.value && (!isPaused.value || phase.value === 'idle'),
+)
+
+const slotProps = computed<TypingAnimationSlotProps>(() => ({
+  displayText: displayText.value,
+  currentWord: currentWord.value,
+  wordIndex: wordIndex.value,
+  phase: phase.value,
+  isComplete: isComplete.value,
+  isPaused: isPaused.value,
+  isCursorVisible: isCursorVisible.value,
+}))
+
+const rootClasses = computed(() => [
+  'w-typing-animation',
+  `is-${phase.value}`,
+  {
+    'is-paused': isPaused.value,
+    'is-complete': isComplete.value,
+  },
+  props.classes?.root,
+])
+
+const textClasses = computed(() => ['w-typing-animation__text', props.classes?.text])
+
+const cursorClasses = computed(() => [
+  'w-typing-animation__cursor',
+  hasCustomCursorSlot.value
+    ? 'w-typing-animation__cursor--custom'
+    : `w-typing-animation__cursor--${props.cursorStyle}`,
+  {
+    'is-blinking': shouldBlink.value,
+  },
+  props.classes?.cursor,
+])
+
+function disconnectObserver() {
+  observer?.disconnect()
+  observer = undefined
+}
+
+function setupObserver() {
+  disconnectObserver()
+  if (!isMounted.value) return
+
+  if (!props.startOnView) {
+    isInView.value = true
+    return
+  }
+
+  if (isInView.value) return
+
+  if (typeof IntersectionObserver === 'undefined' || !rootRef.value) {
+    isInView.value = true
+    return
+  }
+
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        isInView.value = true
+        disconnectObserver()
+      }
+    },
+    {
+      rootMargin: props.viewportMargin,
+      threshold: 0,
+    },
+  )
+  observer.observe(rootRef.value)
+}
+
+watch(
+  () => [props.startOnView, props.viewportMargin],
+  () => {
+    setupObserver()
+  },
+)
+
+onMounted(() => {
+  isMounted.value = true
+  setupObserver()
+})
+
+onBeforeUnmount(() => {
+  disconnectObserver()
+})
+
+defineExpose<TypingAnimationExpose>({
+  displayText,
+  wordIndex,
+  phase,
+  isComplete,
+  isPaused,
+  start: () => {
+    isInView.value = true
+    disconnectObserver()
+    start()
+  },
+  pause,
+  resume,
+  restart: () => {
+    isInView.value = true
+    disconnectObserver()
+    restart()
+  },
+})
+</script>
+
+<template>
+  <component
+    :is="as"
+    ref="rootRef"
+    :class="rootClasses"
+    :style="styles?.root"
+    :aria-live="ariaLive"
+  >
+    <SlotTextCapture v-if="!hasPropSource">
+      <slot v-bind="slotProps" />
+    </SlotTextCapture>
+    <span :class="textClasses" :style="styles?.text">
+      <slot v-if="hasCustomDefaultSlot" v-bind="slotProps" />
+      <template v-else>{{ displayText }}</template>
+    </span>
+    <span v-if="isCursorVisible" :class="cursorClasses" :style="styles?.cursor" aria-hidden="true">
+      <slot name="cursor" v-bind="slotProps" />
+    </span>
+  </component>
+</template>

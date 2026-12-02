@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
+import { vTooltip } from '@wuhu-vue-ui/tooltip'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import ToolbarIcon from './ToolbarIcon.vue'
+import type { ToolbarIconName } from './icons'
 import type { TiptapEditorLabels } from './types'
 
 const props = defineProps<{
   editor: Editor
   labels: TiptapEditorLabels
+  suppressed?: boolean
 }>()
 
 const revision = ref(0)
@@ -28,73 +32,110 @@ onBeforeUnmount(() => {
 interface TableAction {
   id: string
   label: string
+  icon: ToolbarIconName
+  danger?: boolean
   disabled?: boolean
   action: () => void
 }
 
-const actions = computed<TableAction[]>(() => {
+const actionGroups = computed<TableAction[][]>(() => {
   void revision.value
   const editor = props.editor
 
   return [
-    {
-      id: 'add-row-before',
-      label: props.labels.addRowBefore,
-      disabled: !editor.can().addRowBefore(),
-      action: () => editor.chain().focus().addRowBefore().run(),
-    },
-    {
-      id: 'add-row-after',
-      label: props.labels.addRowAfter,
-      disabled: !editor.can().addRowAfter(),
-      action: () => editor.chain().focus().addRowAfter().run(),
-    },
-    {
-      id: 'delete-row',
-      label: props.labels.deleteRow,
-      disabled: !editor.can().deleteRow(),
-      action: () => editor.chain().focus().deleteRow().run(),
-    },
-    {
-      id: 'add-column-before',
-      label: props.labels.addColumnBefore,
-      disabled: !editor.can().addColumnBefore(),
-      action: () => editor.chain().focus().addColumnBefore().run(),
-    },
-    {
-      id: 'add-column-after',
-      label: props.labels.addColumnAfter,
-      disabled: !editor.can().addColumnAfter(),
-      action: () => editor.chain().focus().addColumnAfter().run(),
-    },
-    {
-      id: 'delete-column',
-      label: props.labels.deleteColumn,
-      disabled: !editor.can().deleteColumn(),
-      action: () => editor.chain().focus().deleteColumn().run(),
-    },
-    {
-      id: 'toggle-header-row',
-      label: props.labels.toggleHeaderRow,
-      action: () => editor.chain().focus().toggleHeaderRow().run(),
-    },
-    {
-      id: 'delete-table',
-      label: props.labels.deleteTable,
-      disabled: !editor.can().deleteTable(),
-      action: () => editor.chain().focus().deleteTable().run(),
-    },
+    [
+      {
+        id: 'add-row-before',
+        label: props.labels.addRowBefore,
+        icon: 'row-before',
+        disabled: !editor.can().addRowBefore(),
+        action: () => editor.chain().focus().addRowBefore().run(),
+      },
+      {
+        id: 'add-row-after',
+        label: props.labels.addRowAfter,
+        icon: 'row-after',
+        disabled: !editor.can().addRowAfter(),
+        action: () => editor.chain().focus().addRowAfter().run(),
+      },
+      {
+        id: 'delete-row',
+        label: props.labels.deleteRow,
+        icon: 'row-delete',
+        danger: true,
+        disabled: !editor.can().deleteRow(),
+        action: () => editor.chain().focus().deleteRow().run(),
+      },
+    ],
+    [
+      {
+        id: 'add-column-before',
+        label: props.labels.addColumnBefore,
+        icon: 'col-before',
+        disabled: !editor.can().addColumnBefore(),
+        action: () => editor.chain().focus().addColumnBefore().run(),
+      },
+      {
+        id: 'add-column-after',
+        label: props.labels.addColumnAfter,
+        icon: 'col-after',
+        disabled: !editor.can().addColumnAfter(),
+        action: () => editor.chain().focus().addColumnAfter().run(),
+      },
+      {
+        id: 'delete-column',
+        label: props.labels.deleteColumn,
+        icon: 'col-delete',
+        danger: true,
+        disabled: !editor.can().deleteColumn(),
+        action: () => editor.chain().focus().deleteColumn().run(),
+      },
+    ],
+    [
+      {
+        id: 'merge-cells',
+        label: props.labels.mergeCells,
+        icon: 'merge-cells',
+        disabled: !editor.can().mergeCells(),
+        action: () => editor.chain().focus().mergeCells().run(),
+      },
+      {
+        id: 'split-cell',
+        label: props.labels.splitCell,
+        icon: 'split-cell',
+        disabled: !editor.can().splitCell(),
+        action: () => editor.chain().focus().splitCell().run(),
+      },
+      {
+        id: 'toggle-header-row',
+        label: props.labels.toggleHeaderRow,
+        icon: 'header-row',
+        action: () => editor.chain().focus().toggleHeaderRow().run(),
+      },
+      {
+        id: 'toggle-header-column',
+        label: props.labels.toggleHeaderColumn,
+        icon: 'header-col',
+        action: () => editor.chain().focus().toggleHeaderColumn().run(),
+      },
+    ],
+    [
+      {
+        id: 'delete-table',
+        label: props.labels.deleteTable,
+        icon: 'trash',
+        danger: true,
+        disabled: !editor.can().deleteTable(),
+        action: () => editor.chain().focus().deleteTable().run(),
+      },
+    ],
   ]
 })
 
 function shouldShow() {
-  return props.editor.isActive('table')
+  return !props.suppressed && props.editor.isEditable && props.editor.isActive('table')
 }
 
-/**
- * The editor clips its content, so the menu must live in `body` instead of the
- * editor subtree; otherwise it is cut off at the editor edges.
- */
 function appendToBody(): HTMLElement {
   return document.body
 }
@@ -106,24 +147,37 @@ function appendToBody(): HTMLElement {
     :should-show="shouldShow"
     :append-to="appendToBody"
     :options="{
-      placement: 'bottom-start',
+      placement: 'top-start',
       offset: 8,
-      flip: { fallbackPlacements: ['top-start'] },
+      flip: { fallbackPlacements: ['bottom-start'] },
       shift: { padding: 8 },
     }"
   >
-    <div class="w-tiptap-editor__table-menu" role="menu" :aria-label="labels.table">
-      <button
-        v-for="action in actions"
-        :key="action.id"
-        type="button"
-        role="menuitem"
-        class="w-tiptap-editor__table-menu-item"
-        :disabled="action.disabled"
-        @click="action.action"
+    <div
+      v-show="!suppressed"
+      class="w-tiptap-editor__table-menu"
+      role="toolbar"
+      :aria-label="labels.table"
+    >
+      <div
+        v-for="(group, groupIndex) in actionGroups"
+        :key="groupIndex"
+        class="w-tiptap-editor__table-menu-group"
       >
-        {{ action.label }}
-      </button>
+        <button
+          v-for="action in group"
+          :key="action.id"
+          type="button"
+          class="w-tiptap-editor__table-menu-item"
+          :class="{ 'is-danger': action.danger }"
+          :aria-label="action.label"
+          v-tooltip="suppressed ? '' : action.label"
+          :disabled="action.disabled"
+          @click="action.action"
+        >
+          <ToolbarIcon :name="action.icon" />
+        </button>
+      </div>
     </div>
   </BubbleMenu>
 </template>

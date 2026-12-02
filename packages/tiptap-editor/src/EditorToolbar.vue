@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core'
 import { vTooltip } from '@wuhu-vue-ui/tooltip'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import ImageForm from './ImageForm.vue'
 import ToolbarIcon from './ToolbarIcon.vue'
+import { computeFloatingPosition, type FloatingPosition } from './floating'
 import { TIPTAP_FONT_FAMILIES } from './fonts'
 import type { ToolbarIconName } from './icons'
 import type { TiptapEditorImageUpload, TiptapEditorLabels } from './types'
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   ai: [request: { editor: Editor; prompt: string }]
   'toggle-fullscreen': []
   'toggle-preview': []
+  'popover-change': [open: boolean]
 }>()
 
 function handleImageError(error: Error, file: File | null) {
@@ -42,31 +44,102 @@ interface ToolbarItem {
   action?: () => void
 }
 
-type Popover = 'link' | 'image' | 'video' | 'attachment' | 'ai' | 'emoji' | 'table' | null
+type FloatingKind = 'block' | 'font' | 'size' | 'color' | 'highlight' | 'table' | 'emoji'
+type SubbarKind = 'link' | 'image' | 'video' | 'attachment' | 'ai'
+type Popover = FloatingKind | SubbarKind | null
+
+const FLOATING_KINDS = new Set<Popover>([
+  'block',
+  'font',
+  'size',
+  'color',
+  'highlight',
+  'table',
+  'emoji',
+])
 
 const popover = ref<Popover>(null)
+const isFloatingPopover = computed(() => FLOATING_KINDS.has(popover.value))
+const floatingRef = ref<HTMLElement>()
+const floatingAnchor = shallowRef<HTMLElement | null>(null)
+const floatingPos = ref<FloatingPosition>({ x: 0, y: 0, placement: 'bottom' })
+
 const linkValue = ref('')
+const linkEditingExisting = ref(false)
 const linkInput = ref<HTMLInputElement>()
-const colorInput = ref<HTMLInputElement>()
+const videoInput = ref<HTMLInputElement>()
+const attachmentInput = ref<HTMLInputElement>()
+const aiInput = ref<HTMLInputElement>()
+const customColorInput = ref<HTMLInputElement>()
 const toolbarRef = ref<HTMLElement>()
 const activeToolId = ref('')
 let refreshScheduled = false
 
+watch(popover, (next) => {
+  emit('popover-change', next !== null)
+})
+
+function updateFloatingPosition() {
+  if (!isFloatingPopover.value || !floatingAnchor.value || !floatingRef.value) return
+  floatingPos.value = computeFloatingPosition(floatingAnchor.value, floatingRef.value, {
+    offset: 6,
+    margin: 8,
+  })
+}
+
+function openFloating(kind: FloatingKind, triggerId: string) {
+  if (popover.value === kind) {
+    popover.value = null
+    floatingAnchor.value = null
+    return
+  }
+
+  const trigger =
+    toolbarRef.value?.querySelector<HTMLElement>(`[data-tool-id="${triggerId}"]`) ?? null
+  floatingAnchor.value = trigger
+  if (kind === 'table') {
+    tablePickerRows.value = 0
+    tablePickerCols.value = 0
+  }
+  if (trigger) {
+    const rect = trigger.getBoundingClientRect()
+    floatingPos.value = {
+      x: Math.round(rect.left),
+      y: Math.round(rect.bottom + 6),
+      placement: 'bottom',
+    }
+  }
+  popover.value = kind
+  void nextTick(() => {
+    updateFloatingPosition()
+  })
+}
+
+function closePopover(focusEditor = false) {
+  popover.value = null
+  floatingAnchor.value = null
+  if (focusEditor) chain().run()
+}
+
 /**
  * Tiptap's editor is not a Vue reactive object, so the toolbar snapshots every
  * value it renders and replaces the snapshot when the editor transaction or
- * selection changes. Reading the snapshot needs no dependency-collection
- * tricks inside individual computeds.
+ * selection changes.
  */
 function readSnapshot() {
   const editor = props.editor
   const textStyle = editor.getAttributes('textStyle')
+  const highlightAttrs = editor.getAttributes('highlight')
 
   return {
     editable: editor.isEditable,
     canUndo: editor.can().undo(),
     canRedo: editor.can().redo(),
-    color: typeof textStyle.color === 'string' && textStyle.color ? textStyle.color : '#0f172a',
+    color: typeof textStyle.color === 'string' && textStyle.color ? textStyle.color : '',
+    highlightColor:
+      typeof highlightAttrs.color === 'string' && highlightAttrs.color
+        ? highlightAttrs.color
+        : '#fef08a',
     fontFamily: typeof textStyle.fontFamily === 'string' ? textStyle.fontFamily : '',
     fontSize: typeof textStyle.fontSize === 'string' ? textStyle.fontSize : '',
     active: {
@@ -91,13 +164,13 @@ function readSnapshot() {
       alignLeft: editor.isActive({ textAlign: 'left' }),
       alignCenter: editor.isActive({ textAlign: 'center' }),
       alignRight: editor.isActive({ textAlign: 'right' }),
+      alignJustify: editor.isActive({ textAlign: 'justify' }),
     },
   }
 }
 
 const snapshot = shallowRef(readSnapshot())
 
-/** Coalesce the transaction + selectionUpdate pair into one recompute. */
 function refresh() {
   if (refreshScheduled) return
   refreshScheduled = true
@@ -110,15 +183,18 @@ function refresh() {
 function onDocumentPointerDown(event: PointerEvent) {
   if (!popover.value) return
   const target = event.target as Node | null
-  if (target && toolbarRef.value?.contains(target)) return
-  // Outside clicks dismiss the panel without stealing focus from the target.
-  popover.value = null
+  if (target && (toolbarRef.value?.contains(target) || floatingRef.value?.contains(target))) return
+  closePopover(false)
 }
 
 function onDocumentKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
-  if (popover.value) popover.value = null
+  if (popover.value) closePopover(false)
   if (paintedMarks.value) stopFormatPainter()
+}
+
+function onViewportChange() {
+  if (isFloatingPopover.value) updateFloatingPosition()
 }
 
 onMounted(() => {
@@ -126,6 +202,8 @@ onMounted(() => {
   props.editor.on('selectionUpdate', refresh)
   document.addEventListener('pointerdown', onDocumentPointerDown)
   window.addEventListener('keydown', onDocumentKeydown)
+  window.addEventListener('resize', onViewportChange)
+  window.addEventListener('scroll', onViewportChange, true)
 })
 
 onBeforeUnmount(() => {
@@ -134,36 +212,41 @@ onBeforeUnmount(() => {
   stopFormatPainter()
   document.removeEventListener('pointerdown', onDocumentPointerDown)
   window.removeEventListener('keydown', onDocumentKeydown)
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
 })
 
 function chain() {
   return props.editor.chain().focus()
 }
 
-function closePopover() {
-  popover.value = null
-  chain().run()
-}
-
 function runTool(item: ToolbarItem) {
-  popover.value = null
+  if (popover.value && item.id !== popover.value) {
+    closePopover(false)
+  }
   item.action?.()
 }
 
-function togglePopover(next: Exclude<Popover, null>) {
+function toggleSubbar(next: SubbarKind) {
+  floatingAnchor.value = null
   popover.value = popover.value === next ? null : next
 }
 
 function focusTool(id: string) {
   activeToolId.value = id
   nextTick(() => {
-    toolbarRef.value?.querySelector<HTMLButtonElement>(`[data-tool-id="${id}"]`)?.focus()
+    toolbarRef.value?.querySelector<HTMLElement>(`[data-tool-id="${id}"]`)?.focus()
   })
 }
 
 function onToolbarKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null
-  if (!target?.classList.contains('w-tiptap-editor__tool')) return
+  if (
+    !target?.classList.contains('w-tiptap-editor__tool') &&
+    !target?.classList.contains('w-tiptap-editor__select-trigger')
+  ) {
+    return
+  }
   if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
 
   const enabled = flatItems.value.filter((item) => !item.disabled)
@@ -185,17 +268,15 @@ function onToolbarKeydown(event: KeyboardEvent) {
 }
 
 function toggleLink() {
-  if (props.editor.isActive('link')) {
-    chain().unsetLink().run()
-    return
-  }
-
   if (popover.value === 'link') {
-    popover.value = null
+    closePopover(false)
     return
   }
 
-  linkValue.value = String(props.editor.getAttributes('link').href ?? '')
+  const isLink = props.editor.isActive('link')
+  linkEditingExisting.value = isLink
+  linkValue.value = isLink ? String(props.editor.getAttributes('link').href ?? '') : ''
+  floatingAnchor.value = null
   popover.value = 'link'
   void nextTick(() => linkInput.value?.focus())
 }
@@ -214,46 +295,103 @@ function applyLink() {
   } else {
     chain().extendMarkRange('link').unsetLink().run()
   }
-  popover.value = null
+  closePopover(false)
 }
 
-const currentColor = computed(() => snapshot.value.color)
-
-function openColorPicker() {
-  colorInput.value?.click()
+function removeLink() {
+  chain().extendMarkRange('link').unsetLink().run()
+  closePopover(false)
 }
 
-function applyColor(event: Event) {
+const TEXT_COLORS = [
+  '#0f172a',
+  '#475569',
+  '#64748b',
+  '#dc2626',
+  '#ea580c',
+  '#d97706',
+  '#16a34a',
+  '#0d9488',
+  '#0284c7',
+  '#2563eb',
+  '#5a54f9',
+  '#7c3aed',
+  '#c026d3',
+  '#e11d48',
+] as const
+
+const HIGHLIGHT_COLORS = [
+  '#fef08a',
+  '#fde68a',
+  '#fed7aa',
+  '#fecaca',
+  '#fbcfe8',
+  '#e9d5ff',
+  '#ddd6fe',
+  '#bfdbfe',
+  '#bae6fd',
+  '#a7f3d0',
+  '#bbf7d0',
+  '#e2e8f0',
+] as const
+
+const currentColor = computed(() => snapshot.value.color || '#0f172a')
+const currentHighlightColor = computed(() => snapshot.value.highlightColor || '#fef08a')
+
+function applyTextColor(value: string) {
+  if (value) chain().setColor(value).run()
+  else chain().unsetColor().run()
+  closePopover(false)
+}
+
+function handleCustomColorInput(event: Event) {
   const value = (event.target as HTMLInputElement).value
   chain().setColor(value).run()
 }
 
+function toggleHighlightQuick() {
+  closePopover(false)
+  chain().toggleHighlight().run()
+}
+
+function applyHighlightColor(value: string) {
+  if (value) chain().setHighlight({ color: value }).run()
+  else chain().unsetHighlight().run()
+  closePopover(false)
+}
+
 const currentFontFamily = computed(() => snapshot.value.fontFamily)
 
-function applyFontFamily(value: string) {
+const currentFontLabel = computed(() => {
+  const match = TIPTAP_FONT_FAMILIES.find((font) => font.value === currentFontFamily.value)
+  return match?.label ?? TIPTAP_FONT_FAMILIES[0]!.label
+})
+
+function selectFontFamily(value: string) {
   if (value) chain().setFontFamily(value).run()
   else chain().unsetFontFamily().run()
+  closePopover(false)
 }
 
-function handleFontChange(event: Event) {
-  applyFontFamily((event.target as HTMLSelectElement).value)
-}
-
-const FONT_SIZES = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px'] as const
+const FONT_SIZES = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px'] as const
 
 const currentFontSize = computed(() => snapshot.value.fontSize)
 
-function handleFontSizeChange(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
+const currentFontSizeLabel = computed(() =>
+  currentFontSize.value ? currentFontSize.value.replace('px', '') : props.labels.defaultSize,
+)
+
+function selectFontSize(value: string) {
   if (value) chain().setFontSize(value).run()
   else chain().unsetFontSize().run()
+  closePopover(false)
 }
 
 const BLOCK_OPTIONS = [
-  { value: 'paragraph', label: 'paragraph' },
-  { value: '1', label: 'heading1' },
-  { value: '2', label: 'heading2' },
-  { value: '3', label: 'heading3' },
+  { value: 'paragraph', label: 'paragraph', previewClass: 'is-paragraph' },
+  { value: '1', label: 'heading1', previewClass: 'is-h1' },
+  { value: '2', label: 'heading2', previewClass: 'is-h2' },
+  { value: '3', label: 'heading3', previewClass: 'is-h3' },
 ] as const
 
 const currentBlock = computed(() => {
@@ -264,17 +402,20 @@ const currentBlock = computed(() => {
   return 'paragraph'
 })
 
-function handleBlockChange(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
+const currentBlockLabel = computed(() => {
+  const match = BLOCK_OPTIONS.find((item) => item.value === currentBlock.value)
+  return match ? props.labels[match.label] : props.labels.paragraph
+})
 
+function selectBlock(value: string) {
   if (value === 'paragraph') {
     chain().setParagraph().run()
-    return
+  } else {
+    chain()
+      .setHeading({ level: Number(value) as 1 | 2 | 3 })
+      .run()
   }
-
-  chain()
-    .setHeading({ level: Number(value) as 1 | 2 | 3 })
-    .run()
+  closePopover(false)
 }
 
 const TABLE_PICKER_ROWS = 8
@@ -290,38 +431,11 @@ const tablePickerCells = computed(() =>
   })),
 )
 
-const tableSizeLabel = computed(() =>
-  props.labels.tableSize
-    .replace('{rows}', String(tablePickerRows.value))
-    .replace('{cols}', String(tablePickerCols.value)),
-)
-
-const tablePickerAlign = ref<'left' | 'right'>('left')
-const TABLE_PICKER_WIDTH = 190
-
-/**
- * The editor root clips overflowing content, so flip the picker to the left
- * edge of its trigger when there is not enough room on the right.
- */
-function openTablePicker() {
-  const trigger = toolbarRef.value?.querySelector<HTMLElement>('[data-tool-id="table"]')
-  const editorRoot = toolbarRef.value?.closest<HTMLElement>('.w-tiptap-editor')
-
-  if (trigger && editorRoot) {
-    const triggerRect = trigger.getBoundingClientRect()
-    const editorRect = editorRoot.getBoundingClientRect()
-    tablePickerAlign.value =
-      triggerRect.left + TABLE_PICKER_WIDTH > editorRect.right - 8 ? 'right' : 'left'
-  }
-
-  tablePickerRows.value = 0
-  tablePickerCols.value = 0
-  popover.value = 'table'
-}
-
-function closeTablePicker() {
-  if (popover.value === 'table') popover.value = null
-}
+const tableSizeLabel = computed(() => {
+  const rows = tablePickerRows.value || 3
+  const cols = tablePickerCols.value || 3
+  return props.labels.tableSize.replace('{rows}', String(rows)).replace('{cols}', String(cols))
+})
 
 function previewTableSize(rows: number, cols: number) {
   tablePickerRows.value = rows
@@ -330,7 +444,7 @@ function previewTableSize(rows: number, cols: number) {
 
 function insertTable(rows: number, cols: number) {
   chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run()
-  popover.value = null
+  closePopover(false)
 }
 
 const EMOJIS = [
@@ -342,27 +456,43 @@ const EMOJIS = [
   '😍',
   '🤔',
   '😎',
+  '🥳',
+  '😅',
   '😢',
   '😡',
   '👍',
   '👎',
   '👏',
   '🙏',
+  '🤝',
+  '👌',
+  '💪',
+  '🎉',
   '💡',
   '✅',
   '❌',
   '⚠️',
   '🔥',
-  '🎉',
+  '✨',
   '❤️',
   '⭐',
   '📌',
   '🚀',
+  '📎',
+  '📝',
+  '📅',
+  '📊',
+  '🔒',
+  '🔍',
+  '💬',
+  '📢',
+  '🎯',
+  '🏆',
 ] as const
 
 function insertEmoji(emoji: string) {
   chain().insertContent(emoji).run()
-  popover.value = null
+  closePopover(false)
 }
 
 const videoUrl = ref('')
@@ -371,49 +501,74 @@ const attachmentName = ref('')
 const aiPrompt = ref('')
 
 function toggleVideoForm() {
+  if (popover.value === 'video') {
+    closePopover(false)
+    return
+  }
   videoUrl.value = ''
-  popover.value = popover.value === 'video' ? null : 'video'
+  toggleSubbar('video')
+  void nextTick(() => videoInput.value?.focus())
 }
 
 function applyVideo() {
   const value = videoUrl.value.trim()
-  if (!value) return
+  if (!value) {
+    videoInput.value?.focus()
+    return
+  }
   chain().setVideo(normalizeHref(value)).run()
-  popover.value = null
+  closePopover(false)
 }
 
 function toggleAttachmentForm() {
+  if (popover.value === 'attachment') {
+    closePopover(false)
+    return
+  }
   attachmentUrl.value = ''
   attachmentName.value = ''
-  popover.value = popover.value === 'attachment' ? null : 'attachment'
+  toggleSubbar('attachment')
+  void nextTick(() => attachmentInput.value?.focus())
 }
 
 function applyAttachment() {
   const href = attachmentUrl.value.trim()
-  if (!href) return
+  if (!href) {
+    attachmentInput.value?.focus()
+    return
+  }
   const name = attachmentName.value.trim()
   chain()
     .setAttachment({ href: normalizeHref(href), name: name || undefined })
     .run()
-  popover.value = null
+  closePopover(false)
 }
 
 function toggleAiForm() {
+  if (popover.value === 'ai') {
+    closePopover(false)
+    return
+  }
   aiPrompt.value = ''
-  popover.value = popover.value === 'ai' ? null : 'ai'
+  toggleSubbar('ai')
+  void nextTick(() => aiInput.value?.focus())
 }
 
 function applyAi() {
   const prompt = aiPrompt.value.trim()
-  if (!prompt) return
+  if (!prompt) {
+    aiInput.value?.focus()
+    return
+  }
   emit('ai', { editor: props.editor, prompt })
-  popover.value = null
+  closePopover(false)
 }
 
-/**
- * Print only the document body through a hidden iframe so the host page,
- * toolbar and surrounding layout never reach the printer.
- */
+function clearAllFormatting() {
+  const type = props.editor.isActive('heading') ? 'heading' : 'paragraph'
+  chain().unsetAllMarks().clearNodes().unsetTextAlign().updateAttributes(type, { indent: 0 }).run()
+}
+
 function printContent() {
   if (typeof document === 'undefined') return
 
@@ -451,7 +606,7 @@ const PRINT_STYLES = `
   th, td { padding: 6px 8px; border: 1px solid #cbd5e1; vertical-align: top; }
   blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid #cbd5e1; }
   pre { padding: 10px 12px; background: #f1f5f9; overflow-x: auto; }
-  a { color: #4f46e5; }
+  a { color: #5a54f9; }
 `
 
 interface PaintedMark {
@@ -476,9 +631,9 @@ function applyPaintedMarks() {
   if (selection.empty) return
   if (selection.from === painterSelection.from && selection.to === painterSelection.to) return
 
-  const chain = props.editor.chain().focus().unsetAllMarks()
-  for (const mark of marks) chain.setMark(mark.type, mark.attrs)
-  chain.run()
+  const editorChain = props.editor.chain().focus().unsetAllMarks()
+  for (const mark of marks) editorChain.setMark(mark.type, mark.attrs)
+  editorChain.run()
   stopFormatPainter()
 }
 
@@ -620,7 +775,6 @@ const groups = computed<ToolbarItem[][]>(() => {
         toggle: true,
         active: isActive.highlight,
         disabled: !enabled,
-        action: () => chain().toggleHighlight().run(),
       },
       {
         id: 'color',
@@ -628,7 +782,6 @@ const groups = computed<ToolbarItem[][]>(() => {
         text: 'A',
         textClass: 'is-color',
         disabled: !enabled,
-        action: openColorPicker,
       },
     ],
     [
@@ -694,7 +847,7 @@ const groups = computed<ToolbarItem[][]>(() => {
         label: props.labels.link,
         icon: 'link',
         toggle: true,
-        active: isActive.link,
+        active: isActive.link || popover.value === 'link',
         disabled: !enabled,
         action: toggleLink,
       },
@@ -702,13 +855,17 @@ const groups = computed<ToolbarItem[][]>(() => {
         id: 'image',
         label: props.labels.image,
         icon: 'image',
+        toggle: true,
+        active: popover.value === 'image',
         disabled: !enabled,
-        action: () => togglePopover('image'),
+        action: () => toggleSubbar('image'),
       },
       {
         id: 'video',
         label: props.labels.video,
         icon: 'video',
+        toggle: true,
+        active: popover.value === 'video',
         disabled: !enabled,
         action: toggleVideoForm,
       },
@@ -716,6 +873,8 @@ const groups = computed<ToolbarItem[][]>(() => {
         id: 'attachment',
         label: props.labels.attachment,
         icon: 'attachment',
+        toggle: true,
+        active: popover.value === 'attachment',
         disabled: !enabled,
         action: toggleAttachmentForm,
       },
@@ -723,15 +882,15 @@ const groups = computed<ToolbarItem[][]>(() => {
         id: 'table',
         label: props.labels.insertTable,
         icon: 'table',
+        active: popover.value === 'table',
         disabled: !enabled,
-        action: openTablePicker,
       },
       {
         id: 'emoji',
         label: props.labels.emoji,
         icon: 'emoji',
+        active: popover.value === 'emoji',
         disabled: !enabled,
-        action: () => togglePopover('emoji'),
       },
     ],
     [
@@ -776,6 +935,15 @@ const groups = computed<ToolbarItem[][]>(() => {
         disabled: !enabled,
         action: () => chain().setTextAlign('right').run(),
       },
+      {
+        id: 'align-justify',
+        label: props.labels.alignJustify,
+        icon: 'align-justify',
+        toggle: true,
+        active: isActive.alignJustify,
+        disabled: !enabled,
+        action: () => chain().setTextAlign('justify').run(),
+      },
     ],
     [
       {
@@ -812,7 +980,7 @@ const groups = computed<ToolbarItem[][]>(() => {
         label: props.labels.clearFormatting,
         icon: 'clear-formatting',
         disabled: !enabled,
-        action: () => chain().unsetAllMarks().clearNodes().run(),
+        action: clearAllFormatting,
       },
       {
         id: 'ai',
@@ -840,194 +1008,195 @@ const tabbableId = computed(() => {
 </script>
 
 <template>
-  <div
-    ref="toolbarRef"
-    class="w-tiptap-editor__toolbar"
-    role="toolbar"
-    :aria-label="labels.toolbar"
-    @keydown="onToolbarKeydown"
-  >
-    <div v-for="(group, index) in groups" :key="index" class="w-tiptap-editor__group">
-      <template v-for="item in group" :key="item.id">
-        <select
-          v-if="item.id === 'block'"
-          class="w-tiptap-editor__font-select w-tiptap-editor__block-select"
-          data-tool-id="block"
-          :tabindex="item.id === tabbableId ? 0 : -1"
-          :aria-label="item.label"
-          :title="item.label"
-          :value="currentBlock"
-          :disabled="item.disabled"
-          @focus="activeToolId = item.id"
-          @change="handleBlockChange"
-        >
-          <option v-for="option in BLOCK_OPTIONS" :key="option.value" :value="option.value">
-            {{ labels[option.label] }}
-          </option>
-        </select>
-        <select
-          v-else-if="item.id === 'font'"
-          class="w-tiptap-editor__font-select"
-          data-tool-id="font"
-          :tabindex="item.id === tabbableId ? 0 : -1"
-          :aria-label="item.label"
-          :title="item.label"
-          :value="currentFontFamily"
-          :disabled="item.disabled"
-          @focus="activeToolId = item.id"
-          @change="handleFontChange"
-        >
-          <option
-            v-for="font in TIPTAP_FONT_FAMILIES"
-            :key="font.label"
-            :value="font.value"
-            :style="font.value ? { fontFamily: font.value } : undefined"
-          >
-            {{ font.label }}
-          </option>
-        </select>
-        <select
-          v-else-if="item.id === 'size'"
-          class="w-tiptap-editor__font-select w-tiptap-editor__size-select"
-          data-tool-id="size"
-          :tabindex="item.id === tabbableId ? 0 : -1"
-          :aria-label="item.label"
-          :title="item.label"
-          :value="currentFontSize"
-          :disabled="item.disabled"
-          @focus="activeToolId = item.id"
-          @change="handleFontSizeChange"
-        >
-          <option value="">{{ labels.defaultSize }}</option>
-          <option v-for="size in FONT_SIZES" :key="size" :value="size">
-            {{ size.replace('px', '') }}
-          </option>
-        </select>
-        <span
-          v-else-if="item.id === 'table'"
-          class="w-tiptap-editor__table-trigger"
-          @pointerenter="openTablePicker"
-          @pointerleave="closeTablePicker"
-        >
+  <div ref="toolbarRef" class="w-tiptap-editor__toolbar-wrap">
+    <div
+      class="w-tiptap-editor__toolbar"
+      role="toolbar"
+      :aria-label="labels.toolbar"
+      @keydown="onToolbarKeydown"
+    >
+      <div v-for="(group, index) in groups" :key="index" class="w-tiptap-editor__group">
+        <template v-for="item in group" :key="item.id">
           <button
+            v-if="item.id === 'block'"
+            type="button"
+            class="w-tiptap-editor__select-trigger w-tiptap-editor__block-trigger"
+            :class="{ 'is-open': popover === 'block' }"
+            data-tool-id="block"
+            :tabindex="item.id === tabbableId ? 0 : -1"
+            :aria-label="item.label"
+            aria-haspopup="listbox"
+            :aria-expanded="popover === 'block'"
+            v-tooltip="popover ? '' : item.label"
+            :disabled="item.disabled"
+            @focus="activeToolId = item.id"
+            @click="openFloating('block', 'block')"
+          >
+            <span class="w-tiptap-editor__select-label">{{ currentBlockLabel }}</span>
+            <ToolbarIcon name="chevron-down" class="w-tiptap-editor__select-caret" />
+          </button>
+
+          <button
+            v-else-if="item.id === 'font'"
+            type="button"
+            class="w-tiptap-editor__select-trigger w-tiptap-editor__font-trigger"
+            :class="{ 'is-open': popover === 'font' }"
+            data-tool-id="font"
+            :tabindex="item.id === tabbableId ? 0 : -1"
+            :aria-label="item.label"
+            aria-haspopup="listbox"
+            :aria-expanded="popover === 'font'"
+            v-tooltip="popover ? '' : item.label"
+            :disabled="item.disabled"
+            @focus="activeToolId = item.id"
+            @click="openFloating('font', 'font')"
+          >
+            <span class="w-tiptap-editor__select-label">{{ currentFontLabel }}</span>
+            <ToolbarIcon name="chevron-down" class="w-tiptap-editor__select-caret" />
+          </button>
+
+          <button
+            v-else-if="item.id === 'size'"
+            type="button"
+            class="w-tiptap-editor__select-trigger w-tiptap-editor__size-trigger"
+            :class="{ 'is-open': popover === 'size' }"
+            data-tool-id="size"
+            :tabindex="item.id === tabbableId ? 0 : -1"
+            :aria-label="item.label"
+            aria-haspopup="listbox"
+            :aria-expanded="popover === 'size'"
+            v-tooltip="popover ? '' : item.label"
+            :disabled="item.disabled"
+            @focus="activeToolId = item.id"
+            @click="openFloating('size', 'size')"
+          >
+            <span class="w-tiptap-editor__select-label">{{ currentFontSizeLabel }}</span>
+            <ToolbarIcon name="chevron-down" class="w-tiptap-editor__select-caret" />
+          </button>
+
+          <span v-else-if="item.id === 'highlight'" class="w-tiptap-editor__split-tool">
+            <button
+              type="button"
+              class="w-tiptap-editor__tool w-tiptap-editor__split-main"
+              :class="{ 'is-active': item.active }"
+              data-tool-id="highlight"
+              :tabindex="item.id === tabbableId ? 0 : -1"
+              :aria-label="item.label"
+              :aria-pressed="item.active"
+              v-tooltip="popover ? '' : item.label"
+              :disabled="item.disabled"
+              @focus="activeToolId = item.id"
+              @click="toggleHighlightQuick"
+            >
+              <span
+                class="w-tiptap-editor__highlight-swatch"
+                :style="{ '--w-tiptap-editor-current-highlight': currentHighlightColor }"
+              >
+                <ToolbarIcon name="highlight" />
+              </span>
+            </button>
+            <button
+              type="button"
+              class="w-tiptap-editor__split-caret"
+              :class="{ 'is-open': popover === 'highlight' }"
+              :aria-label="`${item.label}颜色`"
+              aria-haspopup="true"
+              :aria-expanded="popover === 'highlight'"
+              tabindex="-1"
+              :disabled="item.disabled"
+              @click="openFloating('highlight', 'highlight')"
+            >
+              <ToolbarIcon name="chevron-down" class="w-tiptap-editor__select-caret" />
+            </button>
+          </span>
+
+          <button
+            v-else-if="item.id === 'color'"
             type="button"
             class="w-tiptap-editor__tool"
+            :class="{ 'is-active': popover === 'color' }"
+            data-tool-id="color"
+            :tabindex="item.id === tabbableId ? 0 : -1"
+            :aria-label="item.label"
+            aria-haspopup="true"
+            :aria-expanded="popover === 'color'"
+            v-tooltip="popover ? '' : item.label"
+            :disabled="item.disabled"
+            @focus="activeToolId = item.id"
+            @click="openFloating('color', 'color')"
+          >
+            <span
+              class="w-tiptap-editor__glyph w-tiptap-editor__color-glyph"
+              :style="{ '--w-tiptap-editor-current-color': currentColor }"
+              aria-hidden="true"
+            >
+              {{ item.text }}
+            </span>
+          </button>
+
+          <button
+            v-else-if="item.id === 'table'"
+            type="button"
+            class="w-tiptap-editor__tool"
+            :class="{ 'is-active': popover === 'table' }"
             data-tool-id="table"
             :tabindex="item.id === tabbableId ? 0 : -1"
             :aria-label="item.label"
-            v-tooltip="item.label"
+            v-tooltip="popover ? '' : item.label"
             aria-haspopup="true"
             :aria-expanded="popover === 'table'"
             :disabled="item.disabled"
             @focus="activeToolId = item.id"
-            @click="openTablePicker"
+            @click="openFloating('table', 'table')"
           >
             <ToolbarIcon name="table" />
           </button>
 
-          <div
-            v-if="popover === 'table'"
-            class="w-tiptap-editor__table-picker"
-            :class="{ 'is-align-right': tablePickerAlign === 'right' }"
-            role="group"
-            :aria-label="labels.insertTablePanel"
-          >
-            <div class="w-tiptap-editor__table-picker-head">
-              <span>{{ labels.insertTablePanel }}</span>
-              <span class="w-tiptap-editor__table-picker-size">{{ tableSizeLabel }}</span>
-            </div>
-            <div class="w-tiptap-editor__table-picker-grid">
-              <button
-                v-for="cell in tablePickerCells"
-                :key="`${cell.row}-${cell.col}`"
-                type="button"
-                class="w-tiptap-editor__table-picker-cell"
-                :class="{
-                  'is-active': cell.row <= tablePickerRows && cell.col <= tablePickerCols,
-                }"
-                :data-rows="cell.row"
-                :data-cols="cell.col"
-                :aria-label="`${cell.row} × ${cell.col}`"
-                @pointerenter="previewTableSize(cell.row, cell.col)"
-                @focus="previewTableSize(cell.row, cell.col)"
-                @click="insertTable(cell.row, cell.col)"
-              />
-            </div>
-          </div>
-        </span>
-        <span v-else-if="item.id === 'emoji'" class="w-tiptap-editor__popover-trigger">
           <button
+            v-else-if="item.id === 'emoji'"
             type="button"
             class="w-tiptap-editor__tool"
+            :class="{ 'is-active': popover === 'emoji' }"
             data-tool-id="emoji"
             :tabindex="item.id === tabbableId ? 0 : -1"
             :aria-label="item.label"
-            v-tooltip="item.label"
+            v-tooltip="popover ? '' : item.label"
+            aria-haspopup="true"
             :aria-expanded="popover === 'emoji'"
             :disabled="item.disabled"
             @focus="activeToolId = item.id"
-            @click="item.action"
+            @click="openFloating('emoji', 'emoji')"
           >
             <ToolbarIcon name="emoji" />
           </button>
 
-          <div
-            v-if="popover === 'emoji'"
-            class="w-tiptap-editor__emoji-panel"
-            role="group"
-            :aria-label="labels.emoji"
+          <button
+            v-else
+            type="button"
+            class="w-tiptap-editor__tool"
+            :class="[item.textClass, { 'is-active': item.active }]"
+            :data-tool-id="item.id"
+            :tabindex="item.id === tabbableId ? 0 : -1"
+            :aria-label="item.label"
+            v-tooltip="popover ? '' : item.label"
+            :aria-pressed="item.toggle ? item.active : undefined"
+            :disabled="item.disabled"
+            @focus="activeToolId = item.id"
+            @click="runTool(item)"
           >
-            <button
-              v-for="emoji in EMOJIS"
-              :key="emoji"
-              type="button"
-              class="w-tiptap-editor__emoji"
-              :aria-label="emoji"
-              @click="insertEmoji(emoji)"
-            >
-              {{ emoji }}
-            </button>
-          </div>
-        </span>
-        <button
-          v-else
-          type="button"
-          class="w-tiptap-editor__tool"
-          :class="[item.textClass, { 'is-active': item.active }]"
-          :data-tool-id="item.id"
-          :tabindex="item.id === tabbableId ? 0 : -1"
-          :aria-label="item.label"
-          v-tooltip="item.label"
-          :aria-pressed="item.toggle ? item.active : undefined"
-          :disabled="item.disabled"
-          @focus="activeToolId = item.id"
-          @click="runTool(item)"
-        >
-          <ToolbarIcon v-if="item.icon" :name="item.icon" />
-          <span
-            v-else-if="item.id === 'color'"
-            class="w-tiptap-editor__glyph w-tiptap-editor__color-glyph"
-            :style="{ '--w-tiptap-editor-current-color': currentColor }"
-            aria-hidden="true"
-          >
-            {{ item.text }}
-          </span>
-          <span v-else class="w-tiptap-editor__glyph" aria-hidden="true">{{ item.text }}</span>
-        </button>
-      </template>
+            <ToolbarIcon v-if="item.icon" :name="item.icon" />
+            <span v-else class="w-tiptap-editor__glyph" aria-hidden="true">{{ item.text }}</span>
+          </button>
+        </template>
+      </div>
     </div>
 
-    <input
-      ref="colorInput"
-      class="w-tiptap-editor__color-input"
-      type="color"
-      tabindex="-1"
-      aria-hidden="true"
-      :value="currentColor"
-      @input="applyColor"
-    />
-
-    <form v-if="popover === 'link'" class="w-tiptap-editor__link-form" @submit.prevent="applyLink">
+    <!-- In-flow collapsible sub-toolbar panels so forms never obscure editor content. -->
+    <form
+      v-if="popover === 'link'"
+      class="w-tiptap-editor__link-form w-tiptap-editor__subbar"
+      @submit.prevent="applyLink"
+    >
       <input
         ref="linkInput"
         v-model="linkValue"
@@ -1036,16 +1205,24 @@ const tabbableId = computed(() => {
         inputmode="url"
         :placeholder="labels.linkPlaceholder"
         :aria-label="labels.linkPlaceholder"
-        @keydown.esc.prevent="closePopover"
+        @keydown.esc.prevent="closePopover(true)"
       />
-      <button type="submit" class="w-tiptap-editor__link-action">
+      <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.linkApply }}
+      </button>
+      <button
+        v-if="linkEditingExisting"
+        type="button"
+        class="w-tiptap-editor__link-action is-danger"
+        @click="removeLink"
+      >
+        {{ labels.linkRemove }}
       </button>
       <button
         type="button"
         class="w-tiptap-editor__link-action"
         :aria-label="labels.linkCancel"
-        @click="closePopover"
+        @click="closePopover(true)"
       >
         {{ labels.linkCancel }}
       </button>
@@ -1053,26 +1230,27 @@ const tabbableId = computed(() => {
 
     <form
       v-else-if="popover === 'video'"
-      class="w-tiptap-editor__link-form"
+      class="w-tiptap-editor__link-form w-tiptap-editor__subbar"
       @submit.prevent="applyVideo"
     >
       <input
+        ref="videoInput"
         v-model="videoUrl"
         class="w-tiptap-editor__link-input"
         type="text"
         inputmode="url"
         :placeholder="labels.videoPlaceholder"
         :aria-label="labels.videoPlaceholder"
-        @keydown.esc.prevent="closePopover"
+        @keydown.esc.prevent="closePopover(true)"
       />
-      <button type="submit" class="w-tiptap-editor__link-action">
+      <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.videoApply }}
       </button>
       <button
         type="button"
         class="w-tiptap-editor__link-action"
         :aria-label="labels.videoCancel"
-        @click="closePopover"
+        @click="closePopover(true)"
       >
         {{ labels.videoCancel }}
       </button>
@@ -1080,17 +1258,18 @@ const tabbableId = computed(() => {
 
     <form
       v-else-if="popover === 'attachment'"
-      class="w-tiptap-editor__link-form"
+      class="w-tiptap-editor__link-form w-tiptap-editor__subbar"
       @submit.prevent="applyAttachment"
     >
       <input
+        ref="attachmentInput"
         v-model="attachmentUrl"
         class="w-tiptap-editor__link-input"
         type="text"
         inputmode="url"
         :placeholder="labels.attachmentUrlPlaceholder"
         :aria-label="labels.attachmentUrlPlaceholder"
-        @keydown.esc.prevent="closePopover"
+        @keydown.esc.prevent="closePopover(true)"
       />
       <input
         v-model="attachmentName"
@@ -1098,38 +1277,43 @@ const tabbableId = computed(() => {
         type="text"
         :placeholder="labels.attachmentNamePlaceholder"
         :aria-label="labels.attachmentNamePlaceholder"
-        @keydown.esc.prevent="closePopover"
+        @keydown.esc.prevent="closePopover(true)"
       />
-      <button type="submit" class="w-tiptap-editor__link-action">
+      <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.attachmentApply }}
       </button>
       <button
         type="button"
         class="w-tiptap-editor__link-action"
         :aria-label="labels.attachmentCancel"
-        @click="closePopover"
+        @click="closePopover(true)"
       >
         {{ labels.attachmentCancel }}
       </button>
     </form>
 
-    <form v-else-if="popover === 'ai'" class="w-tiptap-editor__link-form" @submit.prevent="applyAi">
+    <form
+      v-else-if="popover === 'ai'"
+      class="w-tiptap-editor__link-form w-tiptap-editor__subbar"
+      @submit.prevent="applyAi"
+    >
       <input
+        ref="aiInput"
         v-model="aiPrompt"
         class="w-tiptap-editor__link-input"
         type="text"
         :placeholder="labels.aiPlaceholder"
         :aria-label="labels.aiPlaceholder"
-        @keydown.esc.prevent="closePopover"
+        @keydown.esc.prevent="closePopover(true)"
       />
-      <button type="submit" class="w-tiptap-editor__link-action">
+      <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.aiApply }}
       </button>
       <button
         type="button"
         class="w-tiptap-editor__link-action"
         :aria-label="labels.aiCancel"
-        @click="closePopover"
+        @click="closePopover(true)"
       >
         {{ labels.aiCancel }}
       </button>
@@ -1141,8 +1325,234 @@ const tabbableId = computed(() => {
       :labels="labels"
       :upload-image="uploadImage"
       :accept="imageAccept"
-      @close="closePopover"
+      @close="closePopover(true)"
       @error="handleImageError"
     />
+
+    <!-- Teleported floating dropdowns & pickers so overflow:hidden never clips them. -->
+    <Teleport to="body">
+      <div
+        v-if="isFloatingPopover"
+        ref="floatingRef"
+        class="w-tiptap-editor__floating"
+        :data-placement="floatingPos.placement"
+        :style="{ left: `${floatingPos.x}px`, top: `${floatingPos.y}px` }"
+        @mousedown.prevent
+      >
+        <div
+          v-if="popover === 'block'"
+          class="w-tiptap-editor__dropdown-list"
+          role="listbox"
+          :aria-label="labels.paragraphStyle"
+        >
+          <button
+            v-for="option in BLOCK_OPTIONS"
+            :key="option.value"
+            type="button"
+            role="option"
+            class="w-tiptap-editor__dropdown-item"
+            :class="[option.previewClass, { 'is-selected': currentBlock === option.value }]"
+            :aria-selected="currentBlock === option.value"
+            :data-option-value="option.value"
+            @click="selectBlock(option.value)"
+          >
+            <span>{{ labels[option.label] }}</span>
+            <ToolbarIcon
+              v-if="currentBlock === option.value"
+              name="check"
+              class="w-tiptap-editor__dropdown-check"
+            />
+          </button>
+        </div>
+
+        <div
+          v-else-if="popover === 'font'"
+          class="w-tiptap-editor__dropdown-list w-tiptap-editor__dropdown-list--font"
+          role="listbox"
+          :aria-label="labels.fontFamily"
+        >
+          <button
+            v-for="font in TIPTAP_FONT_FAMILIES"
+            :key="font.label"
+            type="button"
+            role="option"
+            class="w-tiptap-editor__dropdown-item"
+            :class="{ 'is-selected': currentFontFamily === font.value }"
+            :aria-selected="currentFontFamily === font.value"
+            :data-option-value="font.value"
+            :style="font.value ? { fontFamily: font.value } : undefined"
+            @click="selectFontFamily(font.value)"
+          >
+            <span>{{ font.label }}</span>
+            <ToolbarIcon
+              v-if="currentFontFamily === font.value"
+              name="check"
+              class="w-tiptap-editor__dropdown-check"
+            />
+          </button>
+        </div>
+
+        <div
+          v-else-if="popover === 'size'"
+          class="w-tiptap-editor__dropdown-list w-tiptap-editor__dropdown-list--size"
+          role="listbox"
+          :aria-label="labels.fontSize"
+        >
+          <button
+            type="button"
+            role="option"
+            class="w-tiptap-editor__dropdown-item"
+            :class="{ 'is-selected': currentFontSize === '' }"
+            :aria-selected="currentFontSize === ''"
+            data-option-value=""
+            @click="selectFontSize('')"
+          >
+            <span>{{ labels.defaultSize }}</span>
+            <ToolbarIcon
+              v-if="currentFontSize === ''"
+              name="check"
+              class="w-tiptap-editor__dropdown-check"
+            />
+          </button>
+          <button
+            v-for="size in FONT_SIZES"
+            :key="size"
+            type="button"
+            role="option"
+            class="w-tiptap-editor__dropdown-item"
+            :class="{ 'is-selected': currentFontSize === size }"
+            :aria-selected="currentFontSize === size"
+            :data-option-value="size"
+            @click="selectFontSize(size)"
+          >
+            <span class="is-tabular">{{ size.replace('px', '') }} px</span>
+            <ToolbarIcon
+              v-if="currentFontSize === size"
+              name="check"
+              class="w-tiptap-editor__dropdown-check"
+            />
+          </button>
+        </div>
+
+        <div
+          v-else-if="popover === 'color'"
+          class="w-tiptap-editor__color-panel"
+          role="group"
+          :aria-label="labels.color"
+        >
+          <div class="w-tiptap-editor__color-grid">
+            <button
+              v-for="swatch in TEXT_COLORS"
+              :key="swatch"
+              type="button"
+              class="w-tiptap-editor__color-swatch"
+              :class="{ 'is-selected': snapshot.color.toLowerCase() === swatch }"
+              :style="{ background: swatch }"
+              :aria-label="swatch"
+              @click="applyTextColor(swatch)"
+            />
+          </div>
+          <div class="w-tiptap-editor__color-actions">
+            <button type="button" class="w-tiptap-editor__color-action" @click="applyTextColor('')">
+              {{ labels.colorReset }}
+            </button>
+            <button
+              type="button"
+              class="w-tiptap-editor__color-action"
+              @click="customColorInput?.click()"
+            >
+              {{ labels.colorCustom }}
+            </button>
+            <input
+              ref="customColorInput"
+              class="w-tiptap-editor__color-input"
+              type="color"
+              tabindex="-1"
+              aria-hidden="true"
+              :value="currentColor"
+              @input="handleCustomColorInput"
+            />
+          </div>
+        </div>
+
+        <div
+          v-else-if="popover === 'highlight'"
+          class="w-tiptap-editor__color-panel"
+          role="group"
+          :aria-label="labels.highlight"
+        >
+          <div class="w-tiptap-editor__color-grid w-tiptap-editor__color-grid--highlight">
+            <button
+              v-for="swatch in HIGHLIGHT_COLORS"
+              :key="swatch"
+              type="button"
+              class="w-tiptap-editor__color-swatch"
+              :class="{
+                'is-selected': snapshot.active.highlight && currentHighlightColor === swatch,
+              }"
+              :style="{ background: swatch }"
+              :aria-label="swatch"
+              @click="applyHighlightColor(swatch)"
+            />
+          </div>
+          <div class="w-tiptap-editor__color-actions">
+            <button
+              type="button"
+              class="w-tiptap-editor__color-action"
+              @click="applyHighlightColor('')"
+            >
+              {{ labels.highlightReset }}
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-else-if="popover === 'table'"
+          class="w-tiptap-editor__table-picker"
+          role="group"
+          :aria-label="labels.insertTablePanel"
+        >
+          <div class="w-tiptap-editor__table-picker-head">
+            <span>{{ labels.insertTablePanel }}</span>
+            <span class="w-tiptap-editor__table-picker-size">{{ tableSizeLabel }}</span>
+          </div>
+          <div class="w-tiptap-editor__table-picker-grid">
+            <button
+              v-for="cell in tablePickerCells"
+              :key="`${cell.row}-${cell.col}`"
+              type="button"
+              class="w-tiptap-editor__table-picker-cell"
+              :class="{
+                'is-active': cell.row <= tablePickerRows && cell.col <= tablePickerCols,
+              }"
+              :data-rows="cell.row"
+              :data-cols="cell.col"
+              :aria-label="`${cell.row} × ${cell.col}`"
+              @pointerenter="previewTableSize(cell.row, cell.col)"
+              @focus="previewTableSize(cell.row, cell.col)"
+              @click="insertTable(cell.row, cell.col)"
+            />
+          </div>
+        </div>
+
+        <div
+          v-else-if="popover === 'emoji'"
+          class="w-tiptap-editor__emoji-panel"
+          role="group"
+          :aria-label="labels.emoji"
+        >
+          <button
+            v-for="emoji in EMOJIS"
+            :key="emoji"
+            type="button"
+            class="w-tiptap-editor__emoji"
+            :aria-label="emoji"
+            @click="insertEmoji(emoji)"
+          >
+            {{ emoji }}
+          </button>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>

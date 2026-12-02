@@ -449,4 +449,89 @@ describe('ContextMenu', () => {
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     }).not.toThrow()
   })
+
+  it('supports multi-level nested submenus via keyboard and pointer', async () => {
+    const nestedItems: ContextMenuItem[] = [
+      { key: 'open', label: '打开' },
+      {
+        key: 'share',
+        label: '分享',
+        children: [
+          { key: 'copy-link', label: '复制链接' },
+          {
+            key: 'export',
+            label: '导出为',
+            children: [
+              { key: 'pdf', label: 'PDF 文档' },
+              { key: 'md', label: 'Markdown' },
+            ],
+          },
+        ],
+      },
+      { key: 'delete', label: '删除', danger: true },
+    ]
+
+    const wrapper = mountMenu({ items: nestedItems })
+    await openMenu(wrapper)
+
+    const rootMenu = getMenu()!
+    const shareTrigger = getItems()[1]!
+    expect(shareTrigger.getAttribute('aria-haspopup')).toBe('menu')
+    expect(shareTrigger.getAttribute('aria-expanded')).toBe('false')
+    expect(shareTrigger.querySelector('.w-context-menu__item-arrow')).not.toBeNull()
+
+    // Navigate to "分享" and open level-1 submenu with ArrowRight.
+    press(rootMenu, 'ArrowDown')
+    press(rootMenu, 'ArrowDown')
+    await nextTick()
+    press(rootMenu, 'ArrowRight')
+    await nextTick()
+
+    expect(shareTrigger.getAttribute('aria-expanded')).toBe('true')
+    const submenusLevel1 = document.querySelectorAll<HTMLElement>('.w-context-menu--submenu')
+    expect(submenusLevel1).toHaveLength(1)
+    expect(wrapper.emitted('select')).toBeUndefined()
+
+    // Move to "导出为" and open level-2 submenu with Enter.
+    press(rootMenu, 'ArrowDown')
+    await nextTick()
+    press(rootMenu, 'Enter')
+    await nextTick()
+
+    expect(document.querySelectorAll('.w-context-menu--submenu')).toHaveLength(2)
+
+    // Escape closes only the deepest submenu, keeping level-1 open.
+    press(rootMenu, 'Escape')
+    await nextTick()
+    expect(document.querySelectorAll('.w-context-menu--submenu')).toHaveLength(1)
+    expect(getMenu()).not.toBeNull()
+
+    // ArrowLeft closes level-1 submenu, keeping root open.
+    press(rootMenu, 'ArrowLeft')
+    await nextTick()
+    expect(document.querySelectorAll('.w-context-menu--submenu')).toHaveLength(0)
+    expect(getMenu()).not.toBeNull()
+
+    // Clicking the submenu trigger opens it without closing or emitting select.
+    shareTrigger.click()
+    await nextTick()
+    const level1Panel = document.querySelector<HTMLElement>('.w-context-menu--submenu')!
+    expect(level1Panel).not.toBeNull()
+    expect(wrapper.emitted('select')).toBeUndefined()
+
+    // Pointerdown inside submenu does not dismiss the menu.
+    level1Panel.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(getMenu()).not.toBeNull()
+
+    // Clicking a leaf item in the submenu emits select and closes all panels.
+    const leafBtn = level1Panel.querySelector<HTMLButtonElement>('.w-context-menu__item')!
+    leafBtn.click()
+    await nextTick()
+
+    const selected = wrapper.emitted('select')?.[0]?.[0] as ContextMenuSelectDetails
+    expect(selected.item.key).toBe('copy-link')
+    expect(getMenu()).toBeNull()
+    expect(document.querySelectorAll('.w-context-menu--submenu')).toHaveLength(0)
+  })
 })

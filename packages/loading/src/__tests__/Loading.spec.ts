@@ -88,6 +88,25 @@ describe('Loading', () => {
     wrapper.unmount()
   })
 
+  it('supports custom teleportTo target and disabling teleport when false', () => {
+    const target = document.createElement('div')
+    target.id = 'loading-root'
+    document.body.append(target)
+
+    const teleported = mount(Loading, {
+      props: { full: true, open: true, teleportTo: '#loading-root' },
+    })
+    expect(target.querySelector('.w-loading')).not.toBeNull()
+    teleported.unmount()
+
+    const inline = mount(Loading, {
+      props: { full: true, open: true, teleportTo: false },
+    })
+    expect(inline.find('.w-loading').exists()).toBe(true)
+    inline.unmount()
+    target.remove()
+  })
+
   it('applies the default gradient when gradient is true', () => {
     const wrapper = mount(Loading, { props: { gradient: true } })
     const root = wrapper.get('.w-loading').element as HTMLElement

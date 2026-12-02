@@ -1,0 +1,89 @@
+.w-marquee {
+  --w-marquee-duration: 40s;
+  --w-marquee-gap: 16px;
+  --w-marquee-copies: 1;
+
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+
+  &--vertical {
+    flex-direction: column;
+  }
+
+  &__track {
+    display: flex;
+    flex: none;
+    gap: var(--w-marquee-gap);
+    min-width: max-content;
+    animation: w-marquee-x var(--w-marquee-duration) linear infinite;
+    will-change: transform;
+  }
+
+  &--vertical &__track {
+    flex-direction: column;
+    min-width: 0;
+    min-height: max-content;
+    animation-name: w-marquee-y;
+  }
+
+  &.is-reverse &__track {
+    animation-direction: reverse;
+  }
+
+  &__copy {
+    display: flex;
+    flex: none;
+    gap: var(--w-marquee-gap);
+    min-width: max-content;
+  }
+
+  &--vertical &__copy {
+    flex-direction: column;
+    min-width: 0;
+    min-height: max-content;
+  }
+
+  /* Clones are decorative; `inert` already removes focus and pointer events. */
+  &__copy[inert] {
+    pointer-events: none;
+  }
+
+  &.is-pause-on-hover:hover &__track,
+  &:focus-within &__track {
+    animation-play-state: paused;
+  }
+}
+
+/*
+ * One track holds every copy, so adding copies at runtime never desynchronises
+ * the animation. Dividing the full track travel by the copy count yields
+ * exactly one copy width plus one gap.
+ */
+@keyframes w-marquee-x {
+  to {
+    transform: translate3d(calc((-100% - var(--w-marquee-gap)) / var(--w-marquee-copies)), 0, 0);
+  }
+}
+
+@keyframes w-marquee-y {
+  to {
+    transform: translate3d(0, calc((-100% - var(--w-marquee-gap)) / var(--w-marquee-copies)), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-marquee {
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .w-marquee__track {
+    animation: none;
+    transform: none;
+  }
+
+  .w-marquee__copy[aria-hidden='true'] {
+    display: none;
+  }
+}

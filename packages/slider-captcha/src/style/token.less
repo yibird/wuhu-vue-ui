@@ -1,8 +1,8 @@
 // Component-scoped semantic aliases on top of this package's own literal
 // tokens; no app-level theme variables are required.
 .w-slider-captcha {
-  --w-slider-captcha-success-text: var(--w-slider-captcha-color-success);
-  --w-slider-captcha-danger-text: var(--w-slider-captcha-color-danger);
+  --w-slider-captcha-success-text: var(--w-slider-captcha-color-success-text);
+  --w-slider-captcha-danger-text: var(--w-slider-captcha-color-danger-text);
 }
 
 /* Self-contained tokens: this package no longer reads theme variables from the app. */
@@ -18,6 +18,7 @@
   --w-slider-captcha-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 1px rgba(15, 23, 42, 0.03);
   --w-slider-captcha-duration-fast: 120ms;
   --w-slider-captcha-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --w-slider-captcha-easing-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --w-slider-captcha-z-sticky: 10;
   --w-slider-captcha-radius-full: 9999px;
   --w-slider-captcha-focus-ring-width: 2px;
@@ -31,11 +32,17 @@
   --w-slider-captcha-color-surface-hover: #f1f5f9;
   --w-slider-captcha-duration-slow: 400ms;
   --w-slider-captcha-easing-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
-  --w-slider-captcha-color-success: #047857;
-  --w-slider-captcha-color-danger-soft: rgba(220, 38, 38, 0.1);
-  --w-slider-captcha-color-danger-text: #b91c1c;
+  --w-slider-captcha-color-success: #16a34a;
+  --w-slider-captcha-color-success-bright: #22c55e;
+  --w-slider-captcha-color-success-soft: rgba(34, 197, 94, 0.16);
+  --w-slider-captcha-color-success-soft-strong: rgba(34, 197, 94, 0.28);
+  --w-slider-captcha-color-success-text: #15803d;
+  --w-slider-captcha-color-on-accent: #ffffff;
+  --w-slider-captcha-color-danger-soft: rgba(239, 68, 68, 0.12);
+  --w-slider-captcha-color-danger-soft-strong: rgba(239, 68, 68, 0.22);
+  --w-slider-captcha-color-danger-text: #dc2626;
   --w-slider-captcha-opacity-disabled: 0.55;
-  --w-slider-captcha-color-danger: #dc2626;
+  --w-slider-captcha-color-danger: #ef4444;
 }
 
 [data-w-theme='dark'] .w-slider-captcha {
@@ -49,10 +56,15 @@
   --w-slider-captcha-color-primary-soft-hover: rgba(129, 140, 248, 0.24);
   --w-slider-captcha-color-primary: #818cf8;
   --w-slider-captcha-color-surface-hover: #1c2940;
-  --w-slider-captcha-color-success: #34d399;
-  --w-slider-captcha-color-danger-soft: rgba(248, 113, 113, 0.14);
+  --w-slider-captcha-color-success: #16a34a;
+  --w-slider-captcha-color-success-bright: #22c55e;
+  --w-slider-captcha-color-success-soft: rgba(34, 197, 94, 0.18);
+  --w-slider-captcha-color-success-soft-strong: rgba(34, 197, 94, 0.32);
+  --w-slider-captcha-color-success-text: #4ade80;
+  --w-slider-captcha-color-danger-soft: rgba(248, 113, 113, 0.16);
+  --w-slider-captcha-color-danger-soft-strong: rgba(248, 113, 113, 0.28);
   --w-slider-captcha-color-danger-text: #f87171;
-  --w-slider-captcha-color-danger: #f87171;
+  --w-slider-captcha-color-danger: #ef4444;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -67,9 +79,14 @@
     --w-slider-captcha-color-primary-soft-hover: rgba(129, 140, 248, 0.24);
     --w-slider-captcha-color-primary: #818cf8;
     --w-slider-captcha-color-surface-hover: #1c2940;
-    --w-slider-captcha-color-success: #34d399;
-    --w-slider-captcha-color-danger-soft: rgba(248, 113, 113, 0.14);
+    --w-slider-captcha-color-success: #16a34a;
+    --w-slider-captcha-color-success-bright: #22c55e;
+    --w-slider-captcha-color-success-soft: rgba(34, 197, 94, 0.18);
+    --w-slider-captcha-color-success-soft-strong: rgba(34, 197, 94, 0.32);
+    --w-slider-captcha-color-success-text: #4ade80;
+    --w-slider-captcha-color-danger-soft: rgba(248, 113, 113, 0.16);
+    --w-slider-captcha-color-danger-soft-strong: rgba(248, 113, 113, 0.28);
     --w-slider-captcha-color-danger-text: #f87171;
-    --w-slider-captcha-color-danger: #f87171;
+    --w-slider-captcha-color-danger: #ef4444;
   }
 }

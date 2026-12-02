@@ -53,8 +53,8 @@ export interface LoadingProps {
   mask?: boolean
   /** Fullscreen overlay z-index. Defaults to 2000. */
   zIndex?: number
-  /** Teleport target used by the fullscreen overlay. Defaults to `body`. */
-  teleport?: string | HTMLElement
+  /** Teleport target used by the fullscreen overlay. Pass `false` to render in place. Defaults to `'body'`. */
+  teleportTo?: string | HTMLElement | false
   /** Semantic class names for the loading parts. */
   classes?: LoadingClasses
   /** Semantic inline styles for the loading parts. */

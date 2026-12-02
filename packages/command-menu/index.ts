@@ -4,13 +4,17 @@ export { default as CommandMenu } from './src/command-menu.vue'
 export type {
   CommandMenuClasses,
   CommandMenuClassValue,
+  CommandMenuCloseReason,
   CommandMenuEmptySlotProps,
-  CommandMenuEscapeBehavior,
+  CommandMenuExpose,
   CommandMenuFilter,
+  CommandMenuFooterSlotProps,
+  CommandMenuHeaderSlotProps,
   CommandMenuIcon,
   CommandMenuItem,
   CommandMenuItemSlotProps,
   CommandMenuKey,
   CommandMenuProps,
+  CommandMenuSlots,
   CommandMenuStyles,
 } from './src/types'

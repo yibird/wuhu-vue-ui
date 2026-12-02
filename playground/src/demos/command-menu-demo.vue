@@ -1,40 +1,52 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { CommandMenu } from '@wuhu-vue-ui/command-menu'
-import type { CommandMenuItem, CommandMenuKey } from '@wuhu-vue-ui/command-menu'
+import type {
+  CommandMenuCloseReason,
+  CommandMenuExpose,
+  CommandMenuItem,
+  CommandMenuKey,
+} from '@wuhu-vue-ui/command-menu'
 import DemoCard from '../components/demo-card.vue'
 
-const commandItems: CommandMenuItem[] = [
+const open = ref(false)
+const selected = ref<CommandMenuKey>()
+const feedback = ref('点击按钮打开，悬停或用方向键感受 SlidingHighlight 滑动高亮')
+
+const customOpen = ref(false)
+const customMenu = ref<CommandMenuExpose>()
+const customLog = ref<string[]>([])
+
+const items: CommandMenuItem[] = [
   {
     key: 'dashboard',
     label: '工作台',
     description: '查看今日概览与关键指标',
-    group: '导航',
-    keywords: ['首页', 'home', 'shouye'],
+    group: '最近访问',
+    keywords: ['首页', 'home', 'gzt'],
     shortcut: 'G D',
   },
   {
     key: 'users',
     label: '用户管理',
     description: '搜索、编辑与停用用户',
-    group: '导航',
+    group: '最近访问',
     keywords: ['账户', 'members'],
     shortcut: 'G U',
   },
   {
-    key: 'create-user',
-    label: '新建用户',
-    description: '邀请成员加入当前工作区',
+    key: 'release',
+    label: '发起发布',
+    description: '创建版本并通知相关负责人',
     group: '操作',
-    keywords: ['添加用户', '邀请'],
-    shortcut: 'N U',
+    keywords: ['发布', 'deploy'],
+    shortcut: 'N R',
   },
   {
     key: 'settings',
     label: '系统设置',
     description: '主题、通知与安全策略',
     group: '设置',
-    keywords: ['配置', 'settings'],
     shortcut: 'G S',
   },
   {
@@ -45,122 +57,93 @@ const commandItems: CommandMenuItem[] = [
     shortcut: 'G B',
   },
   {
-    key: 'help',
-    label: '帮助中心',
-    description: '查看文档或联系技术支持',
-    keywords: ['文档', 'docs'],
-  },
-  {
     key: 'legacy',
     label: '旧版控制台',
+    description: '已停用，仅保留记录',
     group: '设置',
-    shortcut: 'G L',
     disabled: true,
   },
 ]
 
-const flatItems: CommandMenuItem[] = [
-  { key: 'search', label: '全局搜索', description: '跨项目查找内容', shortcut: '/' },
-  { key: 'new', label: '新建文档', description: '创建空白文档', shortcut: 'N' },
-  { key: 'invite', label: '邀请成员', description: '发送工作区邀请', shortcut: 'I' },
-  { key: 'archive', label: '归档项目', description: '已归档项目不可再编辑', disabled: true },
-]
-
-const selected = ref<CommandMenuKey>()
-const query = ref('')
-const action = ref('试试输入“gzt”“yonghu”或“添加”')
-
-const flatSelected = ref<CommandMenuKey>()
-const flatLog = ref<string[]>([])
-
 function handleSelect(item: CommandMenuItem) {
-  action.value = `已选择「${item.label}」（${String(item.key)}）`
+  feedback.value = `已执行「${item.label}」（${String(item.key)}）`
 }
 
-function handleSearch(value: string) {
-  query.value = value
-  if (!value) action.value = '已清空搜索'
+function handleCustomSelect(item: CommandMenuItem) {
+  customLog.value = [`select · ${item.label}`, ...customLog.value].slice(0, 4)
 }
 
-function handleFlatSelect(item: CommandMenuItem) {
-  flatSelected.value = item.key
-  flatLog.value = [`select · ${item.label}`, ...flatLog.value].slice(0, 4)
-}
-
-function handleFlatSearch(value: string) {
-  flatLog.value = [`search · ${value || '（空）'}`, ...flatLog.value].slice(0, 4)
-}
-
-function handleFlatClose() {
-  flatLog.value = ['close · Escape 已触发', ...flatLog.value].slice(0, 4)
+function handleCustomClose(reason: CommandMenuCloseReason) {
+  customLog.value = [`close · ${reason}`, ...customLog.value].slice(0, 4)
 }
 </script>
 
 <template>
   <div class="demo-grid">
     <DemoCard
-      title="分组 + 搜索"
-      description="默认匹配标签、描述与关键词；方向键只移动活动项，Enter 才触发选择。"
+      title="模态命令面板（SlidingHighlight）"
+      description="通过 v-model:open 控制显示与隐藏，内置 backdrop 关闭、焦点循环与恢复、body 滚动锁，列表项接入 SlidingHighlight 滑动高亮。"
       wide
     >
-      <div class="command-demo">
-        <div class="command-demo__panel">
-          <CommandMenu
-            v-model:value="selected"
-            :items="commandItems"
-            placeholder="搜索命令..."
-            @select="handleSelect"
-            @search="handleSearch"
-          />
-        </div>
-
-        <div class="command-demo__meta">
-          <div class="command-demo__row">
-            <span>当前搜索</span>
-            <strong>{{ query || '（空）' }}</strong>
-          </div>
-          <div class="command-demo__row">
-            <span>选中 key</span>
-            <strong>{{ selected ?? '（未选择）' }}</strong>
-          </div>
-          <p class="command-demo__message">{{ action }}</p>
-          <p class="hint">
-            输入 “gzt” 或 “gongzuotai” 可匹配工作台；禁用项“旧版控制台”会被键盘导航跳过。
-          </p>
-        </div>
+      <div class="command-demo-bar">
+        <button type="button" class="button button--primary button--small" @click="open = true">
+          打开命令面板
+        </button>
+        <span class="hint">{{ feedback }}</span>
       </div>
+
+      <CommandMenu
+        v-model:open="open"
+        v-model:value="selected"
+        :items="items"
+        placeholder="搜索页面、操作或关键词..."
+        @select="handleSelect"
+      />
     </DemoCard>
 
     <DemoCard
-      title="无分组 + 自定义 Escape 行为"
-      description="items 不包含 group 字段时自动按扁平列表展示；escapeBehavior=close 时 Escape 触发 close 事件。"
+      title="自定义插槽与受控开关"
+      description="使用 #header / #item / #footer 定制面板结构，通过实例方法控制开关并记录关闭原因。"
       wide
     >
-      <div class="command-demo">
-        <div class="command-demo__panel">
-          <CommandMenu
-            v-model:value="flatSelected"
-            :items="flatItems"
-            escape-behavior="close"
-            placeholder="输入命令名称..."
-            @select="handleFlatSelect"
-            @search="handleFlatSearch"
-            @close="handleFlatClose"
-          />
-        </div>
-
-        <div class="command-demo__meta">
-          <div class="command-demo__row">
-            <span>选中 key</span>
-            <strong>{{ flatSelected ?? '（未选择）' }}</strong>
-          </div>
-          <div class="event-log">
-            <span v-if="flatLog.length === 0" class="hint">事件将显示在这里</span>
-            <span v-for="event in flatLog" :key="event" class="event-chip">{{ event }}</span>
-          </div>
-          <p class="hint">Escape 会发出 close 事件，由父组件决定是否真正关闭面板。</p>
+      <div class="command-demo-bar">
+        <button type="button" class="button button--small" @click="customMenu?.open()">
+          打开自定义面板
+        </button>
+        <div class="event-log">
+          <span v-if="customLog.length === 0" class="hint">操作事件将显示在这里</span>
+          <span v-for="entry in customLog" :key="entry" class="event-chip">{{ entry }}</span>
         </div>
       </div>
+
+      <CommandMenu
+        ref="customMenu"
+        v-model:open="customOpen"
+        :items="items"
+        :width="540"
+        @select="handleCustomSelect"
+        @close="handleCustomClose"
+      >
+        <template #header="{ close }">
+          <span style="font-weight: 600">工作区快捷命令</span>
+          <button type="button" class="button button--ghost button--small" @click="close">
+            关闭
+          </button>
+        </template>
+
+        <template #footer>
+          <span>Enter 执行 · ↑ ↓ 滑动切换 · Esc 退出</span>
+        </template>
+      </CommandMenu>
     </DemoCard>
   </div>
 </template>
+
+<style lang="less">
+.command-demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+</style>

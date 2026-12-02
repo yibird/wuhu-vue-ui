@@ -1,4 +1,16 @@
-export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right'
+export type TooltipPlacement =
+  | 'top'
+  | 'top-start'
+  | 'top-end'
+  | 'bottom'
+  | 'bottom-start'
+  | 'bottom-end'
+  | 'left'
+  | 'left-start'
+  | 'left-end'
+  | 'right'
+  | 'right-start'
+  | 'right-end'
 
 export interface TooltipProps {
   /** Text content. The `content` slot takes precedence when provided. */
@@ -7,6 +19,8 @@ export interface TooltipProps {
   placement?: TooltipPlacement
   /** Distance from the reference element, in pixels. */
   offset?: number
+  /** Show the directional triangle arrow pointing to the trigger. Defaults to `true`. */
+  arrow?: boolean
   /** Delay before showing, in milliseconds. */
   showDelay?: number
   /** Delay before hiding, in milliseconds. */
@@ -20,10 +34,8 @@ export interface TooltipProps {
    * Anchor mode renders only the floating layer; mount it conditionally.
    */
   anchor?: HTMLElement | null
-  /** Teleport the floating layer. Defaults to `true`. */
-  teleport?: boolean
-  /** Teleport target. Defaults to `body`. */
-  teleportTo?: string | HTMLElement
+  /** Teleport target. Pass `false` to disable teleporting and render in place. Defaults to `'body'`. */
+  teleportTo?: string | HTMLElement | false
 }
 
 export interface TooltipContentSlotProps {
@@ -34,6 +46,8 @@ export interface TooltipDirectiveOptions {
   content: string
   placement?: TooltipPlacement
   offset?: number
+  /** Show the directional triangle arrow pointing to the host element. Defaults to `true`. */
+  arrow?: boolean
   showDelay?: number
   hideDelay?: number
   disabled?: boolean

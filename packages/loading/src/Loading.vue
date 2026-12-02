@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<LoadingProps>(), {
   description: undefined,
   mask: true,
   zIndex: 2000,
-  teleport: 'body',
+  teleportTo: 'body',
 })
 
 const emit = defineEmits<{
@@ -92,7 +92,10 @@ const restAttrs = computed(() => {
   return rest
 })
 
-const teleportTarget = computed(() => props.teleport ?? 'body')
+const teleportTarget = computed(() =>
+  props.teleportTo === false ? 'body' : (props.teleportTo ?? 'body'),
+)
+const teleportDisabled = computed(() => !props.full || props.teleportTo === false)
 
 function toCssUnit(value: string | number | undefined): string | undefined {
   return typeof value === 'number' ? `${value}px` : value
@@ -130,7 +133,7 @@ defineExpose({
 </script>
 
 <template>
-  <Teleport :to="teleportTarget" :disabled="!full">
+  <Teleport :to="teleportTarget" :disabled="teleportDisabled">
     <Transition name="w-loading-fade" @after-leave="emit('after-leave')">
       <div
         v-if="open"

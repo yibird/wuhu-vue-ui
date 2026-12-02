@@ -9,8 +9,10 @@ export type ContextMenuClassValue =
   | (string | Record<string, boolean>)[]
 
 export interface ContextMenuClasses {
-  /** Menu panel. */
+  /** Root menu panel. */
   root?: ContextMenuClassValue
+  /** Nested submenu panel. */
+  submenu?: ContextMenuClassValue
   /** Every actionable item. */
   item?: ContextMenuClassValue
   /** Icon wrapper inside an item. */
@@ -19,6 +21,8 @@ export interface ContextMenuClasses {
   label?: ContextMenuClassValue
   /** Suffix slot at the end of an item. */
   suffix?: ContextMenuClassValue
+  /** Submenu arrow indicator at the end of a parent item. */
+  arrow?: ContextMenuClassValue
   /** Group heading. */
   groupLabel?: ContextMenuClassValue
   /** Separator line. */
@@ -27,10 +31,12 @@ export interface ContextMenuClasses {
 
 export interface ContextMenuStyles {
   root?: StyleValue
+  submenu?: StyleValue
   item?: StyleValue
   icon?: StyleValue
   label?: StyleValue
   suffix?: StyleValue
+  arrow?: StyleValue
   groupLabel?: StyleValue
   separator?: StyleValue
 }
@@ -47,6 +53,12 @@ export interface ContextMenuActionItem {
   suffix?: VNode
   disabled?: boolean
   danger?: boolean
+  /**
+   * Optional nested submenu items. When non-empty, this item acts as a submenu
+   * trigger and opens a child panel on hover or keyboard navigation instead of
+   * emitting `select`.
+   */
+  children?: ContextMenuItem[]
 }
 
 export interface ContextMenuHeaderItem {
@@ -81,7 +93,7 @@ export interface ContextMenuSelectDetails {
 }
 
 export interface ContextMenuProps {
-  /** Actions, group headings and separators. */
+  /** Actions, group headings, separators and nested submenus. */
   items?: ContextMenuItems
   /** Controlled visibility. Omit for imperative internal state. */
   open?: boolean
@@ -104,7 +116,7 @@ export interface ContextMenuExpose {
    */
   open: (event: MouseEvent) => boolean
   close: () => void
-  /** Focus the first enabled item, or the panel when none is enabled. */
+  /** Focus the menu panel for keyboard navigation. */
   focus: () => void
   readonly isOpen: boolean
 }

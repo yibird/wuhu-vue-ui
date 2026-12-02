@@ -48,3 +48,19 @@ export function colorWithAlpha(color: string, alpha: number): string | null {
   if (!rgb) return null
   return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`
 }
+
+function linearizeChannel(channel: number): number {
+  const s = channel / 255
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+}
+
+/** Pick high-contrast foreground text (`#ffffff` or `#18181b`) for a solid fill color. */
+export function pickContrastText(color: string): string {
+  const rgb = parseColor(color)
+  if (!rgb) return '#ffffff'
+  const luminance =
+    0.2126 * linearizeChannel(rgb.r) +
+    0.7152 * linearizeChannel(rgb.g) +
+    0.0722 * linearizeChannel(rgb.b)
+  return luminance >= 0.45 ? '#18181b' : '#ffffff'
+}

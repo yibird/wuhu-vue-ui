@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { autoUpdate, useFloating } from '@floating-ui/vue'
-import { computed, onBeforeUnmount, ref, useId, useSlots, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { addDescribedBy, removeDescribedBy, resolveTheme } from './a11y'
-import { createTooltipMiddleware } from './positioning'
+import { createTooltipMiddleware, getArrowStyles } from './positioning'
 import type { TooltipContentSlotProps, TooltipProps } from './types'
 
 defineOptions({ inheritAttrs: false })
@@ -11,13 +11,13 @@ const props = withDefaults(defineProps<TooltipProps>(), {
   content: undefined,
   placement: 'top',
   offset: 8,
+  arrow: true,
   showDelay: 0,
   hideDelay: 0,
   disabled: false,
   // Keep `undefined` so Vue's boolean casting does not force the tooltip closed.
   open: undefined,
   anchor: undefined,
-  teleport: true,
   teleportTo: 'body',
 })
 
@@ -25,9 +25,7 @@ const emit = defineEmits<{
   'update:open': [open: boolean]
 }>()
 
-const slots = useSlots()
-
-defineSlots<{
+const slots = defineSlots<{
   default?: () => unknown
   content?: (props: TooltipContentSlotProps) => unknown
 }>()
@@ -35,6 +33,7 @@ defineSlots<{
 const tooltipId = useId()
 const triggerRef = ref<HTMLElement | null>(null)
 const floatingRef = ref<HTMLElement | null>(null)
+const arrowRef = ref<HTMLElement | null>(null)
 const internalOpen = ref(false)
 const mirroredTheme = ref<string | null>(null)
 
@@ -53,12 +52,41 @@ const visible = computed(() => {
 
 const slotProps = computed<TooltipContentSlotProps>(() => ({ content: props.content }))
 
-const { floatingStyles, placement } = useFloating(reference, floatingRef, {
-  open: visible,
-  placement: () => props.placement,
-  strategy: 'fixed',
-  middleware: createTooltipMiddleware(() => props.offset),
-  whileElementsMounted: autoUpdate,
+const middleware = computed(() =>
+  createTooltipMiddleware(
+    () => props.offset,
+    props.arrow
+      ? () =>
+          arrowRef.value ??
+          floatingRef.value?.querySelector<HTMLElement>('.w-tooltip__arrow') ??
+          null
+      : undefined,
+  ),
+)
+
+const { floatingStyles, placement, middlewareData, isPositioned, update } = useFloating(
+  reference,
+  floatingRef,
+  {
+    open: visible,
+    placement: () => props.placement,
+    strategy: 'fixed',
+    middleware,
+    whileElementsMounted: autoUpdate,
+  },
+)
+
+const arrowStyles = computed(() => getArrowStyles(placement.value, middlewareData.value.arrow))
+
+const isReady = computed(() => {
+  if (!isPositioned.value) return false
+  if (!props.arrow) return true
+  const data = middlewareData.value.arrow
+  return data?.x != null || data?.y != null
+})
+
+watch(arrowRef, (element) => {
+  if (element && visible.value) update()
 })
 
 function clearTimers() {
@@ -184,18 +212,28 @@ onBeforeUnmount(() => {
     <slot />
   </span>
 
-  <Teleport :to="teleportTo" :disabled="!teleport">
+  <Teleport :to="teleportTo === false ? 'body' : teleportTo" :disabled="teleportTo === false">
     <div
       v-if="visible"
       :id="tooltipId"
       ref="floatingRef"
       class="w-tooltip"
+      :class="{ 'has-arrow': arrow, 'is-ready': isReady }"
       role="tooltip"
       :data-placement="placement"
       :data-w-theme="mirroredTheme ?? undefined"
       :style="floatingStyles"
     >
-      <slot name="content" v-bind="slotProps">{{ content }}</slot>
+      <span class="w-tooltip__content">
+        <slot name="content" v-bind="slotProps">{{ content }}</slot>
+      </span>
+      <span
+        v-if="arrow"
+        ref="arrowRef"
+        class="w-tooltip__arrow"
+        aria-hidden="true"
+        :style="arrowStyles"
+      />
     </div>
   </Teleport>
 </template>

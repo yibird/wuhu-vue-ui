@@ -40,6 +40,26 @@ const items = computed<ContextMenuItem[]>(() => {
       disabled: row.locked,
     },
     { key: 'duplicate', label: '创建副本', disabled: row.locked },
+    {
+      key: 'export',
+      label: '导出为',
+      children: [
+        { key: 'export-pdf', label: 'PDF 文档' },
+        { key: 'export-md', label: 'Markdown' },
+        { key: 'export-html', label: 'HTML 页面' },
+      ],
+    },
+    {
+      key: 'move',
+      label: '移动到',
+      disabled: row.locked,
+      children: [
+        { key: 'move-docs', label: '项目文档' },
+        { key: 'move-assets', label: '设计资源' },
+        { type: 'separator' },
+        { key: 'move-archive', label: '历史归档' },
+      ],
+    },
     { type: 'separator' },
     { key: 'delete', label: '删除', danger: true, disabled: row.locked },
   ]

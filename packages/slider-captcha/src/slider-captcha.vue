@@ -87,6 +87,12 @@ const handleStyle = computed<CSSProperties>(() => ({
 const fillStyle = computed<CSSProperties>(() => ({
   width: `${handleOffset.value + HANDLE_SIZE / 2}px`,
 }))
+const statusKey = computed<'loading' | 'success' | 'error' | 'idle'>(() => {
+  if (loading.value) return 'loading'
+  if (solved.value) return 'success'
+  if (failed.value) return 'error'
+  return 'idle'
+})
 const statusText = computed(() => {
   if (loading.value) return props.loadingText
   if (solved.value) return props.successText
@@ -611,8 +617,9 @@ defineExpose({
         :class="props.classes?.tip"
         :style="props.styles?.tip"
         aria-hidden="true"
-        >{{ statusText }}</span
       >
+        <span :key="statusKey" class="w-slider-captcha__tip-text">{{ statusText }}</span>
+      </span>
 
       <button
         type="button"
@@ -633,29 +640,41 @@ defineExpose({
       >
         <svg
           v-if="solved"
+          class="w-slider-captcha__icon w-slider-captcha__icon--success"
           viewBox="0 0 20 20"
           fill="none"
           stroke="currentColor"
-          stroke-width="1.8"
+          stroke-width="2.2"
           stroke-linecap="round"
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="m4.5 10.5 3.5 3.5 7.5-8" />
+          <path class="w-slider-captcha__icon-path" pathLength="1" d="m4.5 10.5 3.5 3.5 7.5-8" />
         </svg>
         <svg
           v-else-if="failed"
+          class="w-slider-captcha__icon w-slider-captcha__icon--error"
           viewBox="0 0 20 20"
           fill="none"
           stroke="currentColor"
-          stroke-width="1.8"
+          stroke-width="2.2"
           stroke-linecap="round"
           aria-hidden="true"
         >
-          <path d="m5 5 10 10M15 5 5 15" />
+          <path
+            class="w-slider-captcha__icon-path w-slider-captcha__icon-path--first"
+            pathLength="1"
+            d="m5.5 5.5 9 9"
+          />
+          <path
+            class="w-slider-captcha__icon-path w-slider-captcha__icon-path--second"
+            pathLength="1"
+            d="m14.5 5.5-9 9"
+          />
         </svg>
         <svg
           v-else
+          class="w-slider-captcha__icon w-slider-captcha__icon--arrow"
           viewBox="0 0 20 20"
           fill="none"
           stroke="currentColor"

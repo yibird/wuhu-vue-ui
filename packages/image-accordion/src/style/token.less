@@ -1,0 +1,19 @@
+.w-image-accordion {
+  --w-image-accordion-duration: 460ms;
+  --w-image-accordion-image-duration: 600ms;
+  --w-image-accordion-placeholder: #e2e8f0;
+  --w-image-accordion-focus-color: #4f46e5;
+  --w-image-accordion-focus-offset: -3px;
+}
+
+[data-w-theme='dark'] .w-image-accordion {
+  --w-image-accordion-placeholder: #1e293b;
+  --w-image-accordion-focus-color: #a5b4fc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-w-theme]) .w-image-accordion {
+    --w-image-accordion-placeholder: #1e293b;
+    --w-image-accordion-focus-color: #a5b4fc;
+  }
+}

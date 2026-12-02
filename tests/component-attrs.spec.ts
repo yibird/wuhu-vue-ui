@@ -56,7 +56,7 @@ import WuFileViewer from '../packages/file-viewer/src/FileViewer.vue'
 import WuGantt from '../packages/gantt/src/Gantt.vue'
 import WuGradientText from '../packages/gradient-text/src/GradientText.vue'
 import WuHighlight from '../packages/highlight/src/Highlight.vue'
-import WuImgComparisonSlider from '../packages/img-comparison-slider/src/ImgComparisonSlider.vue'
+import WuImageComparisonSlider from '../packages/img-comparison-slider/src/ImageComparisonSlider.vue'
 import WuLazyContainer from '../packages/lazy-container/src/LazyContainer.vue'
 import WuNumberTicker from '../packages/number-ticker/src/NumberTicker.vue'
 import WuResizeContainer from '../packages/resize-container/src/ResizeContainer.vue'
@@ -76,8 +76,11 @@ import SliderCaptcha from '../packages/slider-captcha/src/slider-captcha.vue'
 import IconPicker from '../packages/icon-picker/src/IconPicker.vue'
 import JsonViewer from '../packages/json-viewer/src/JsonViewer.vue'
 import ContextMenu from '../packages/context-menu/src/ContextMenu.vue'
-import SearchPanel from '../packages/search-panel/src/SearchPanel.vue'
+import TextAnimate from '../packages/text-animate/src/TextAnimate.vue'
 import Tooltip from '../packages/tooltip/src/Tooltip.vue'
+import TypingAnimation from '../packages/typing-animation/src/TypingAnimation.vue'
+import Lens from '../packages/lens/src/Lens.vue'
+import ImageAccordion from '../packages/image-accordion/src/ImageAccordion.vue'
 
 interface AttrCase {
   name: string
@@ -104,11 +107,15 @@ const components: AttrCase[] = [
   { name: 'WuNumberTicker', component: WuNumberTicker, props: { value: 42 } },
   { name: 'WuSlidingHighlight', component: WuSlidingHighlight },
   {
-    name: 'WuImgComparisonSlider',
-    component: WuImgComparisonSlider,
+    name: 'WuImageComparisonSlider',
+    component: WuImageComparisonSlider,
     props: { value: 50 },
   },
-  { name: 'WuCommandMenu', component: WuCommandMenu, props: { items: [] } },
+  {
+    name: 'WuCommandMenu',
+    component: WuCommandMenu,
+    props: { open: true, items: [{ key: 'a', label: 'A' }] },
+  },
   { name: 'WuCropper', component: WuCropper, props: { src: '/photo.jpg' } },
   {
     name: 'WuMotionGroup',
@@ -146,15 +153,19 @@ const components: AttrCase[] = [
       items: [{ key: 'a', label: 'A' }],
     },
   },
-  {
-    name: 'SearchPanel',
-    component: SearchPanel,
-    props: {
-      open: true,
-      items: [{ key: 'a', label: 'A' }],
-    },
-  },
+  { name: 'TextAnimate', component: TextAnimate, props: { text: 'Hello world' } },
   { name: 'Tooltip', component: Tooltip, props: { content: 'tip' } },
+  {
+    name: 'TypingAnimation',
+    component: TypingAnimation,
+    props: { text: 'Hello World', startOnView: false },
+  },
+  { name: 'Lens', component: Lens },
+  {
+    name: 'ImageAccordion',
+    component: ImageAccordion,
+    props: { items: [{ src: '/a.svg', alt: 'A' }] },
+  },
 ]
 
 describe('class / style pass-through contract', () => {
@@ -180,13 +191,13 @@ describe('class / style pass-through contract', () => {
       const loading = wrapper.find('.w-loading')
       // ContextMenu teleports its panel to body, so it is outside the wrapper tree.
       const contextMenu = document.querySelector<HTMLElement>('.w-context-menu')
-      // SearchPanel teleports its dialog to body; consumer attrs land on the panel.
-      const searchPanel = document.querySelector<HTMLElement>('.w-search-panel__panel')
+      // CommandMenu teleports its dialog to body; consumer attrs land on the panel.
+      const commandMenuPanel = document.querySelector<HTMLElement>('.w-command-menu__panel')
       // Tooltip renders a fragment (trigger wrapper + teleport), so expose it explicitly.
       const tooltipTrigger = wrapper.find('.w-tooltip__trigger')
       const first = wrapper.find('*')
       const root = (contextMenu ??
-        searchPanel ??
+        commandMenuPanel ??
         (tooltipTrigger.exists()
           ? tooltipTrigger.element
           : wrapper.element instanceof Element

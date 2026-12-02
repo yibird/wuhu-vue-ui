@@ -9,16 +9,9 @@
   background: var(--w-img-comparison-slider-color-surface-subtle);
   isolation: isolate;
   user-select: none;
-  touch-action: pan-y;
-  cursor: ew-resize;
 
-  --w-img-comparison-slider-knob-size: 36px;
-  --w-img-comparison-slider-line: var(--w-img-comparison-slider-color-surface);
-  --w-img-comparison-slider-knob-ring: color-mix(
-    in srgb,
-    var(--w-img-comparison-slider-color-primary) 32%,
-    transparent
-  );
+  --w-img-comparison-slider-knob-size: 38px;
+  --w-img-comparison-slider-line: #ffffff;
 
   /* Crisp inner edge so the media never bleeds into the page. */
   &::after {
@@ -32,17 +25,7 @@
     pointer-events: none;
   }
 
-  &--vertical {
-    cursor: ns-resize;
-    touch-action: pan-x;
-  }
-
-  &.is-dragging {
-    cursor: grabbing;
-  }
-
   &.is-disabled {
-    cursor: default;
     opacity: var(--w-img-comparison-slider-opacity-disabled);
   }
 
@@ -89,6 +72,31 @@
     }
   }
 
+  /* Elastic Bezier divider rendered while the jelly spring is bending. */
+  &__curve {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  &__curve-outline {
+    fill: none;
+    stroke: var(--w-img-comparison-slider-color-outline);
+    stroke-width: 4;
+    stroke-opacity: 0.45;
+  }
+
+  &__curve-stroke {
+    fill: none;
+    stroke: var(--w-img-comparison-slider-line, #ffffff);
+    stroke-width: 2;
+    filter: drop-shadow(0 0 6px var(--w-img-comparison-slider-color-line-glow));
+  }
+
   &__handle {
     position: absolute;
     z-index: 4;
@@ -96,18 +104,17 @@
     bottom: 0;
     width: 0;
     outline: none;
-    cursor: ew-resize;
+    touch-action: none;
 
-    /* Enlarge the pointer target without affecting layout. */
+    /* Enlarge the pointer target along the divider strip without affecting layout. */
     &::before {
       position: absolute;
-      top: 50%;
+      top: 0;
+      bottom: 0;
       left: 50%;
-      width: 48px;
-      height: 48px;
-      border-radius: var(--w-img-comparison-slider-radius-full);
+      width: 20px;
       content: '';
-      transform: translate(-50%, -50%);
+      transform: translateX(-50%);
     }
   }
 
@@ -118,7 +125,16 @@
     left: 0;
     width: auto;
     height: 0;
-    cursor: ns-resize;
+
+    &::before {
+      top: 50%;
+      right: 0;
+      bottom: auto;
+      left: 0;
+      width: auto;
+      height: 20px;
+      transform: translateY(-50%);
+    }
   }
 
   &__line {
@@ -126,18 +142,6 @@
     top: 0;
     bottom: 0;
     left: 50%;
-    width: 2px;
-    border-radius: var(--w-img-comparison-slider-radius-full);
-    background: linear-gradient(
-      180deg,
-      transparent 0%,
-      var(--w-img-comparison-slider-line, #ffffff) 12%,
-      var(--w-img-comparison-slider-line, #ffffff) 88%,
-      transparent 100%
-    );
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 26%, transparent),
-      0 0 16px color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 34%, transparent);
     transform: translateX(-50%);
     pointer-events: none;
   }
@@ -147,16 +151,12 @@
     right: 0;
     bottom: auto;
     left: 0;
-    width: auto;
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      var(--w-img-comparison-slider-line, #ffffff) 12%,
-      var(--w-img-comparison-slider-line, #ffffff) 88%,
-      transparent 100%
-    );
     transform: translateY(-50%);
+  }
+
+  /* Hand off seamlessly to the curved SVG stroke while bent. */
+  &.is-bent &__line {
+    opacity: 0;
   }
 
   &__knob {
@@ -166,41 +166,20 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: var(--w-img-comparison-slider-knob-size, 30px);
-    height: var(--w-img-comparison-slider-knob-size, 30px);
-    border: 1px solid color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 22%, transparent);
-    border-radius: var(--w-img-comparison-slider-radius-full);
-    background:
-      radial-gradient(
-        circle at 32% 24%,
-        color-mix(in srgb, var(--w-img-comparison-slider-color-surface) 74%, #ffffff) 0%,
-        transparent 62%
-      ),
-      color-mix(in srgb, var(--w-img-comparison-slider-color-surface) 94%, transparent);
-    color: var(--w-img-comparison-slider-color-primary);
-    backdrop-filter: blur(10px) saturate(1.15);
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 8%, transparent),
-      0 6px 14px -4px color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 38%, transparent),
-      0 16px 32px -12px
-        color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 52%, transparent),
-      0 0 0 4px var(--w-img-comparison-slider-knob-ring),
-      inset 0 1px 0 color-mix(in srgb, var(--w-img-comparison-slider-color-surface) 92%, #ffffff);
-    transform: translate(-50%, -50%);
-    transition:
-      box-shadow var(--w-img-comparison-slider-duration-fast)
-        var(--w-img-comparison-slider-easing-standard),
-      transform var(--w-img-comparison-slider-duration-fast)
-        var(--w-img-comparison-slider-easing-standard),
-      color var(--w-img-comparison-slider-duration-fast)
-        var(--w-img-comparison-slider-easing-standard);
+    translate: -50% -50%;
+
+    /* Enlarge the knob hit area for touch and pointer precision. */
+    &::before {
+      position: absolute;
+      inset: -7px;
+      border-radius: inherit;
+      content: '';
+    }
 
     svg {
-      width: 20px;
-      height: 20px;
-      filter: drop-shadow(
-        0 1px 0 color-mix(in srgb, var(--w-img-comparison-slider-color-surface) 82%, transparent)
-      );
+      width: 16px;
+      height: 10px;
+      overflow: visible;
     }
   }
 
@@ -208,38 +187,10 @@
     transform: rotate(90deg);
   }
 
-  &__handle:hover &__knob {
-    color: var(--w-img-comparison-slider-color-primary-hover);
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 10%, transparent),
-      0 10px 22px -6px
-        color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 44%, transparent),
-      0 24px 44px -16px
-        color-mix(in srgb, var(--w-img-comparison-slider-color-mask) 58%, transparent),
-      0 0 0 6px var(--w-img-comparison-slider-knob-ring),
-      inset 0 1px 0 color-mix(in srgb, var(--w-img-comparison-slider-color-surface) 92%, #ffffff);
-    transform: translate(-50%, -50%) scale(1.06);
-  }
-
-  &.is-dragging &__knob {
-    transform: translate(-50%, -50%) scale(0.97);
-  }
-
   &__handle:focus-visible &__knob {
-    box-shadow:
-      0 0 0 var(--w-img-comparison-slider-focus-ring-width)
-        var(--w-img-comparison-slider-color-surface),
-      0 0 0
-        calc(
-          var(--w-img-comparison-slider-focus-ring-width) +
-            var(--w-img-comparison-slider-focus-ring-offset)
-        )
-        var(--w-img-comparison-slider-focus-ring-color),
-      var(--w-img-comparison-slider-shadow-md);
-  }
-
-  &.is-disabled &__handle {
-    cursor: default;
+    outline: var(--w-img-comparison-slider-focus-ring-width) solid
+      var(--w-img-comparison-slider-focus-ring-color);
+    outline-offset: var(--w-img-comparison-slider-focus-ring-offset);
   }
 
   &.is-disabled &__knob {
@@ -247,19 +198,127 @@
   }
 }
 
+/*
+ * Keep default visual & interactive styles at zero specificity (`:where(...)`)
+ * so consumer semantic `classes` (single-class selectors) and `styles` always
+ * win in idle, hover, and dragging states.
+ */
+:where(.w-img-comparison-slider__handle) {
+  cursor: ew-resize;
+}
+
+:where(.w-img-comparison-slider--vertical .w-img-comparison-slider__handle) {
+  cursor: ns-resize;
+}
+
+:where(.w-img-comparison-slider.is-dragging),
+:where(.w-img-comparison-slider.is-dragging .w-img-comparison-slider__handle) {
+  cursor: grabbing;
+}
+
+:where(.w-img-comparison-slider.is-disabled .w-img-comparison-slider__handle) {
+  cursor: default;
+}
+
+:where(.w-img-comparison-slider__line) {
+  width: 2px;
+  background: var(--w-img-comparison-slider-line, #ffffff);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--w-img-comparison-slider-color-outline) 65%, transparent),
+    0 0 8px var(--w-img-comparison-slider-color-line-glow);
+}
+
+:where(.w-img-comparison-slider--vertical .w-img-comparison-slider__line) {
+  width: auto;
+  height: 2px;
+}
+
+:where(.w-img-comparison-slider__knob) {
+  width: var(--w-img-comparison-slider-knob-size, 38px);
+  height: var(--w-img-comparison-slider-knob-size, 38px);
+  border-radius: var(--w-img-comparison-slider-radius-full);
+  background: var(--w-img-comparison-slider-color-surface);
+  color: var(--w-img-comparison-slider-color-ink);
+  box-shadow: var(--w-img-comparison-slider-knob-shadow);
+  scale: 1;
+}
+
+:where(
+  .w-img-comparison-slider:not(.is-disabled)
+    .w-img-comparison-slider__handle:hover
+    .w-img-comparison-slider__knob
+) {
+  scale: 1.08;
+  color: var(--w-img-comparison-slider-color-primary);
+  box-shadow: var(--w-img-comparison-slider-knob-shadow-active);
+}
+
+:where(
+  .w-img-comparison-slider:not(.is-disabled)
+    .w-img-comparison-slider__handle:hover
+    .w-img-comparison-slider__arrow--prev
+) {
+  transform: translateX(-1px);
+}
+
+:where(
+  .w-img-comparison-slider:not(.is-disabled)
+    .w-img-comparison-slider__handle:hover
+    .w-img-comparison-slider__arrow--next
+) {
+  transform: translateX(1px);
+}
+
+:where(.w-img-comparison-slider.is-dragging .w-img-comparison-slider__knob) {
+  scale: 0.9;
+  color: var(--w-img-comparison-slider-color-primary);
+  box-shadow: var(--w-img-comparison-slider-knob-shadow-active);
+}
+
+:where(.w-img-comparison-slider.is-dragging .w-img-comparison-slider__arrow--prev) {
+  transform: translateX(-1.5px);
+}
+
+:where(.w-img-comparison-slider.is-dragging .w-img-comparison-slider__arrow--next) {
+  transform: translateX(1.5px);
+}
+
 @media (max-width: 640px) {
   .w-img-comparison-slider {
-    --w-img-comparison-slider-knob-size: 40px;
+    --w-img-comparison-slider-knob-size: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .w-img-comparison-slider {
+    &__knob {
+      transition:
+        scale var(--w-img-comparison-slider-duration-normal)
+          var(--w-img-comparison-slider-easing-overshoot),
+        color var(--w-img-comparison-slider-duration-fast)
+          var(--w-img-comparison-slider-easing-standard),
+        box-shadow var(--w-img-comparison-slider-duration-fast)
+          var(--w-img-comparison-slider-easing-standard);
+    }
+
+    &__arrow {
+      transition: transform var(--w-img-comparison-slider-duration-fast)
+        var(--w-img-comparison-slider-easing-overshoot);
+    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-img-comparison-slider__knob {
-    transition: none;
+  :where(
+    .w-img-comparison-slider:not(.is-disabled)
+      .w-img-comparison-slider__handle:hover
+      .w-img-comparison-slider__knob
+  ),
+  :where(.w-img-comparison-slider.is-dragging .w-img-comparison-slider__knob) {
+    scale: 1;
   }
 
-  .w-img-comparison-slider__handle:hover .w-img-comparison-slider__knob,
-  .w-img-comparison-slider.is-dragging .w-img-comparison-slider__knob {
-    transform: translate(-50%, -50%);
+  .w-img-comparison-slider__arrow {
+    transform: none !important;
   }
 }

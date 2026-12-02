@@ -1,85 +1,103 @@
 @import './token.less';
 
 .w-command-menu {
-  /* Theme-tinted state hierarchy: hover < selected < pressed. */
-  --w-command-menu-hover-bg: color-mix(
-    in srgb,
-    var(--w-command-menu-color-primary) 6%,
-    transparent
-  );
-  --w-command-menu-selected-bg: var(--w-command-menu-color-primary-soft);
-  --w-command-menu-active-bg: var(--w-command-menu-color-primary-soft-hover);
-
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--w-command-menu-color-border);
-  border-radius: var(--w-command-menu-radius-lg);
-  background: var(--w-command-menu-color-surface-elevated);
-  box-shadow: var(--w-command-menu-shadow-overlay);
-  color: var(--w-command-menu-color-text);
-  font-family: var(--w-command-menu-font-family);
-  font-size: var(--w-command-menu-font-size-md);
-  line-height: var(--w-command-menu-line-height-normal);
-  animation: w-command-menu-in var(--w-command-menu-duration-enter) var(--w-command-menu-easing-out)
-    both;
-  transition:
-    border-color var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard),
-    box-shadow var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard);
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(48px, 11vh, 108px) 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 
-  /*
-   * A single calm focus treatment: the border tint carries the state, the halo
-   * only widens it. Avoids the double ring you get from outlining the input.
-   */
-  &:focus-within {
-    border-color: color-mix(
-      in srgb,
-      var(--w-command-menu-color-primary) 40%,
-      var(--w-command-menu-color-border)
-    );
-    box-shadow:
-      0 0 0 3px var(--w-command-menu-color-primary-soft),
-      var(--w-command-menu-shadow-overlay);
+  &__backdrop {
+    position: fixed;
+    inset: 0;
+    background: var(--w-command-menu-backdrop);
+    backdrop-filter: blur(2px);
   }
 
-  &.is-disabled {
-    opacity: var(--w-command-menu-opacity-disabled);
+  &__panel {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: 500px;
+    max-width: calc(100vw - 32px);
+    max-height: min(560px, calc(100vh - 96px));
+    overflow: hidden;
+    border: 1px solid var(--w-command-menu-border);
+    border-radius: var(--w-command-menu-radius);
+    background: var(--w-command-menu-bg);
+    box-shadow: var(--w-command-menu-shadow);
+    color: var(--w-command-menu-text);
+    color-scheme: light;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    outline: none;
+
+    &:focus-visible {
+      outline: 2px solid var(--w-command-menu-accent);
+      outline-offset: -2px;
+    }
+
+    &:focus-within {
+      .w-command-menu__search-icon {
+        color: var(--w-command-menu-text);
+      }
+    }
+  }
+
+  &.is-disabled &__panel {
+    opacity: 0.6;
+  }
+
+  &__header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--w-command-menu-border);
   }
 
   &__search {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     flex: none;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--w-command-menu-color-border-subtle);
+    padding: 0 14px;
+    border-bottom: 1px solid var(--w-command-menu-border);
   }
 
   &__search-icon {
     width: 16px;
     height: 16px;
     flex: none;
-    color: var(--w-command-menu-color-text-tertiary);
-    transition: color var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard);
+    color: var(--w-command-menu-text-muted);
+    transition: color 140ms cubic-bezier(0.2, 0, 0, 1);
   }
 
   &__input {
     flex: 1 1 auto;
     min-width: 0;
-    height: 52px;
+    height: 48px;
     padding: 0;
     border: 0;
     outline: none;
     background: transparent;
     color: inherit;
     font-family: inherit;
-    font-size: var(--w-command-menu-font-size-md);
-    letter-spacing: -0.006em;
+    font-size: 14px;
+    letter-spacing: -0.008em;
     line-height: 1.4;
     appearance: none;
 
     &::placeholder {
-      color: var(--w-command-menu-color-text-tertiary);
+      color: var(--w-command-menu-text-muted);
     }
 
     &:disabled {
@@ -91,28 +109,28 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     flex: none;
     padding: 0;
     border: 0;
-    border-radius: var(--w-command-menu-radius-full);
+    border-radius: 9999px;
     background: transparent;
-    color: var(--w-command-menu-color-text-tertiary);
+    color: var(--w-command-menu-text-muted);
     cursor: pointer;
     transition:
-      background-color var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard),
-      color var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard),
-      transform var(--w-command-menu-duration-press) var(--w-command-menu-easing-standard);
+      background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+      color 120ms cubic-bezier(0.2, 0, 0, 1),
+      transform 80ms cubic-bezier(0.2, 0, 0, 1);
 
     svg {
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
     }
 
     &:hover {
-      background: var(--w-command-menu-color-surface-hover);
-      color: var(--w-command-menu-color-text);
+      background: color-mix(in srgb, var(--w-command-menu-text) 8%, transparent);
+      color: var(--w-command-menu-text);
     }
 
     &:active {
@@ -120,48 +138,41 @@
     }
 
     &:focus-visible {
-      outline: var(--w-command-menu-focus-ring-width) solid var(--w-command-menu-focus-ring-color);
-      outline-offset: var(--w-command-menu-focus-ring-offset);
+      outline: 2px solid var(--w-command-menu-accent);
+      outline-offset: 2px;
     }
   }
 
   &__list {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 6px;
     scrollbar-width: thin;
-    scrollbar-color: var(--w-command-menu-scrollbar-thumb) transparent;
+    scrollbar-color: color-mix(in srgb, var(--w-command-menu-text) 20%, transparent) transparent;
+  }
 
-    &::-webkit-scrollbar {
-      width: var(--w-command-menu-scrollbar-size);
-    }
-
-    &::-webkit-scrollbar-track {
-      background: var(--w-command-menu-scrollbar-track);
-    }
-
-    &::-webkit-scrollbar-thumb {
-      border-radius: var(--w-command-menu-radius-full);
-      background: var(--w-command-menu-scrollbar-thumb);
-    }
-
-    &::-webkit-scrollbar-thumb:hover {
-      background: var(--w-command-menu-scrollbar-thumb-hover);
-    }
+  /* SlidingHighlight gliding pill behind hovered / active command items. */
+  &__highlight-pill {
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--w-command-menu-text) 7.5%, transparent);
   }
 
   &__group + &__group {
-    margin-top: 4px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid color-mix(in srgb, var(--w-command-menu-border) 75%, transparent);
   }
 
   &__group-label {
-    padding: 10px 10px 6px;
-    color: var(--w-command-menu-color-text-tertiary);
-    font-size: var(--w-command-menu-font-size-2xs);
-    font-weight: var(--w-command-menu-font-weight-semibold);
-    letter-spacing: 0.08em;
-    line-height: 1.4;
-    text-transform: uppercase;
+    padding: 4px 10px 6px;
+    color: var(--w-command-menu-text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
     user-select: none;
   }
 
@@ -171,47 +182,25 @@
     align-items: center;
     gap: 10px;
     min-height: 38px;
-    padding: 8px 10px;
-    border-radius: var(--w-command-menu-radius-md);
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: transparent;
     cursor: pointer;
     user-select: none;
-    /* Skip layout/paint for rows far outside the scroll viewport. `auto`
-       remembers the real rendered height after the first paint. */
-    content-visibility: auto;
-    contain-intrinsic-size: auto 40px;
-    transition:
-      background-color var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard),
-      box-shadow var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard);
+    transition: color 110ms cubic-bezier(0.2, 0, 0, 1);
 
     & + & {
-      margin-top: 2px;
+      margin-top: 1px;
     }
 
-    /* Keyboard cursor is the strongest ambient state. Pointer hover below is
-       lighter, and an actual press is the darkest state of all. */
     &.is-active:not(.is-disabled) {
-      background-color: var(--w-command-menu-active-bg);
-
       .w-command-menu__item-icon {
-        color: var(--w-command-menu-color-primary);
-      }
-    }
-
-    &.is-hovered:not(.is-disabled),
-    &:hover:not(.is-disabled) {
-      background-color: var(--w-command-menu-hover-bg);
-    }
-
-    &.is-selected:not(.is-disabled) {
-      background-color: var(--w-command-menu-selected-bg);
-
-      .w-command-menu__item-label {
-        color: var(--w-command-menu-color-selected-text);
+        color: var(--w-command-menu-text);
       }
     }
 
     &:active:not(.is-disabled) {
-      background-color: var(--w-command-menu-active-bg);
+      background-color: color-mix(in srgb, var(--w-command-menu-text) 6%, transparent);
     }
 
     &.is-disabled {
@@ -219,12 +208,13 @@
 
       .w-command-menu__item-label,
       .w-command-menu__item-icon {
-        color: var(--w-command-menu-color-text-tertiary);
+        color: var(--w-command-menu-text-muted);
+        opacity: 0.58;
       }
 
       .w-command-menu__item-description,
       .w-command-menu__shortcut {
-        opacity: 0.7;
+        opacity: 0.52;
       }
     }
   }
@@ -236,15 +226,15 @@
     width: 18px;
     height: 18px;
     flex: none;
-    color: var(--w-command-menu-color-text-secondary);
-    font-size: var(--w-command-menu-font-size-sm);
-    font-weight: var(--w-command-menu-font-weight-semibold);
+    color: var(--w-command-menu-text-muted);
+    font-size: 13px;
+    font-weight: 600;
     line-height: 1;
-    transition: color var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard);
+    transition: color 120ms cubic-bezier(0.2, 0, 0, 1);
 
     > svg {
-      width: 17px;
-      height: 17px;
+      width: 16px;
+      height: 16px;
     }
   }
 
@@ -258,20 +248,19 @@
 
   &__item-label {
     overflow: hidden;
-    font-size: var(--w-command-menu-font-size-md);
-    font-weight: var(--w-command-menu-font-weight-medium);
+    font-size: 13.5px;
+    font-weight: 500;
     letter-spacing: -0.006em;
     line-height: 1.4;
     text-overflow: ellipsis;
     white-space: nowrap;
-    transition: color var(--w-command-menu-duration-fast) var(--w-command-menu-easing-standard);
   }
 
   &__item-description {
     overflow: hidden;
-    color: var(--w-command-menu-color-text-tertiary);
-    font-size: var(--w-command-menu-font-size-xs);
-    line-height: 1.45;
+    color: var(--w-command-menu-text-muted);
+    font-size: 12px;
+    line-height: 1.4;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -279,15 +268,15 @@
   &__shortcut {
     flex: none;
     padding: 1px 6px 2px;
-    border: 1px solid var(--w-command-menu-color-border);
-    border-radius: var(--w-command-menu-radius-xs);
-    background: var(--w-command-menu-color-surface-subtle);
-    box-shadow: inset 0 -1px 0 var(--w-command-menu-color-border);
-    color: var(--w-command-menu-color-text-secondary);
-    font-family: var(--w-command-menu-font-family-mono);
-    font-size: var(--w-command-menu-font-size-2xs);
-    font-weight: var(--w-command-menu-font-weight-normal);
-    line-height: 1.5;
+    border: 1px solid var(--w-command-menu-border);
+    border-radius: 5px;
+    background: var(--w-command-menu-surface-subtle);
+    box-shadow: 0 1px 0 var(--w-command-menu-border);
+    color: var(--w-command-menu-text-muted);
+    font-family: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.45;
     white-space: nowrap;
   }
 
@@ -297,9 +286,9 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 180px;
-    padding: 32px 16px;
-    color: var(--w-command-menu-color-text-tertiary);
+    min-height: 160px;
+    padding: 28px 16px;
+    color: var(--w-command-menu-text-muted);
     line-height: 1.6;
     text-align: center;
 
@@ -310,29 +299,97 @@
   }
 
   &__footer {
+    display: flex;
     flex: none;
-    padding: 8px 12px;
-    border-top: 1px solid var(--w-command-menu-color-border-subtle);
-    background: var(--w-command-menu-color-surface-elevated);
-    color: var(--w-command-menu-color-text-tertiary);
-    font-size: var(--w-command-menu-font-size-xs);
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--w-command-menu-border);
+    background: var(--w-command-menu-surface-subtle);
+    color: var(--w-command-menu-text-muted);
+    font-size: 12px;
   }
 }
 
-@keyframes w-command-menu-in {
-  from {
+/* Match panel color-scheme in dark mode so native scrollbars/carets adapt. */
+.w-command-menu.is-dark .w-command-menu__panel,
+.w-command-menu[data-theme='dark'] .w-command-menu__panel,
+.w-command-menu[data-w-theme='dark'] .w-command-menu__panel,
+[data-w-theme='dark'] .w-command-menu:not(.is-light) .w-command-menu__panel,
+[data-theme='dark'] .w-command-menu:not(.is-light) .w-command-menu__panel,
+.dark .w-command-menu:not(.is-light) .w-command-menu__panel {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-w-theme='light']):not([data-theme='light'])
+    .w-command-menu:not(.is-light)
+    .w-command-menu__panel {
+    color-scheme: dark;
+  }
+}
+
+/* Legacy WebKit scrollbar fallback gated so standard scrollbar-color is never suppressed. */
+@supports not (scrollbar-color: auto) {
+  .w-command-menu__list {
+    scrollbar-width: auto;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--w-command-menu-text) 20%, transparent);
+    }
+
+    &::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in srgb, var(--w-command-menu-text) 32%, transparent);
+    }
+  }
+}
+
+.w-command-menu-enter-active {
+  transition: opacity 150ms cubic-bezier(0.2, 0, 0, 1);
+
+  .w-command-menu__panel {
+    transition:
+      opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 170ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+.w-command-menu-leave-active {
+  transition: opacity 110ms cubic-bezier(0.2, 0, 0, 1);
+
+  .w-command-menu__panel {
+    transition:
+      opacity 110ms cubic-bezier(0.2, 0, 0, 1),
+      transform 110ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+.w-command-menu-enter-from,
+.w-command-menu-leave-to {
+  opacity: 0;
+
+  .w-command-menu__panel {
     opacity: 0;
-    transform: translateY(-4px) scale(0.99);
+    transform: translateY(-8px) scale(0.985);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-command-menu {
-    animation: none;
-  }
-
+  .w-command-menu-enter-active,
+  .w-command-menu-leave-active,
+  .w-command-menu-enter-active .w-command-menu__panel,
+  .w-command-menu-leave-active .w-command-menu__panel,
   .w-command-menu__item,
-  .w-command-menu__item::before,
   .w-command-menu__clear {
     transition: none;
   }

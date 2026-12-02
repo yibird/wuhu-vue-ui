@@ -11,6 +11,7 @@ import { lastSyncedAt, releaseCommands, releaseTasks } from './fixtures'
 
 const ganttRef = ref<InstanceType<typeof Gantt>>()
 const selectedId = ref<GanttTaskId | null>('frontend')
+const commandOpen = ref(false)
 
 function findTask(tasks: GanttTask[], id: GanttTaskId | null): GanttTask | undefined {
   if (id === null) return undefined
@@ -81,7 +82,15 @@ async function locateTask(item: CommandMenuItem) {
 
         <section class="scenario-app__section">
           <h3 class="scenario-app__section-title">快速定位</h3>
+          <button
+            type="button"
+            class="button button--ghost button--small"
+            @click="commandOpen = true"
+          >
+            搜索任务或负责人…
+          </button>
           <CommandMenu
+            v-model:open="commandOpen"
             :items="releaseCommands"
             placeholder="搜索任务或负责人..."
             aria-label="定位发布任务"

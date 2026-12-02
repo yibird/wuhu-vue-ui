@@ -1,8 +1,12 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { nextTick } from 'vue'
+import { h, nextTick } from 'vue'
+import { computePopoverPosition } from '../composables/useGanttPopover'
 import Gantt from '../Gantt.vue'
 import type { GanttContextMenuSelectEvent, GanttTask } from '../types'
+import { pickContrastText } from '../utils/color'
+import { DEFAULT_DAY_WIDTH } from '../utils/layout'
+import { DEFAULT_GROUP_COLOR, DEFAULT_TASK_COLOR } from '../utils/tasks'
 
 const tasks: GanttTask[] = [
   {
@@ -60,6 +64,7 @@ async function openContextMenu(wrapper: ReturnType<typeof mountGantt>, index = 1
   await nextTick()
 }
 
+const popover = () => document.body.querySelector<HTMLElement>('.w-gantt__popover')
 const contextMenu = () => document.body.querySelector<HTMLElement>('.w-gantt__context-menu')
 const menuItemElements = () =>
   Array.from(document.body.querySelectorAll<HTMLElement>('.w-gantt__context-menu-item'))
@@ -78,21 +83,225 @@ describe('Gantt', () => {
     wrapper.unmount()
   })
 
-  it('shows the shared tooltip while hovering a task bar', async () => {
-    const wrapper = mountGantt()
-    const bar = wrapper.findAll('.w-gantt__bar')[1]!
+  it('opens a comprehensive detail popover on task click instead of hover', async () => {
+    const richTasks: GanttTask[] = [
+      {
+        id: 'group',
+        name: '产品研发',
+        children: [
+          {
+            id: 'a',
+            name: '需求设计',
+            start: '2026-10-01',
+            end: '2026-10-04',
+            progress: 100,
+            assignee: 'Lin',
+          },
+          {
+            id: 'b',
+            name: '功能开发',
+            start: '2026-10-05',
+            end: '2026-10-08',
+            progress: 45,
+            assignee: 'Chen',
+            dependencies: ['a'],
+          },
+        ],
+      },
+    ]
 
+    const wrapper = mountGantt({ tasks: richTasks })
+    const bar = wrapper.findAll('.w-gantt__bar')[2]!
+
+    // Hovering should not open the popover.
     await bar.trigger('mouseenter')
     await nextTick()
+    expect(popover()).toBeNull()
 
-    const tooltip = document.body.querySelector('.w-tooltip')
-    expect(tooltip?.textContent).toContain('Task A')
-    expect(wrapper.find('.w-gantt__tooltip').exists()).toBe(false)
-
-    await bar.trigger('mouseleave')
+    // Clicking opens the detail popover with comprehensive task information.
+    await bar.trigger('click')
     await nextTick()
-    expect(document.body.querySelector('.w-tooltip')).toBeNull()
 
+    const panel = popover()
+    expect(panel).not.toBeNull()
+    expect(panel?.dataset.placement).toBe('bottom')
+    expect(panel?.textContent).toContain('功能开发')
+    expect(panel?.textContent).toContain('进行中')
+    expect(panel?.textContent).toContain('45%')
+    expect(panel?.textContent).toContain('4 天')
+    expect(panel?.textContent).toContain('Chen')
+    expect(panel?.textContent).toContain('产品研发')
+    expect(panel?.textContent).toContain('需求设计')
+
+    // Clicking the same task bar toggles it closed.
+    await bar.trigger('click')
+    await nextTick()
+    await vi.waitFor(() => expect(popover()).toBeNull())
+
+    // Re-open and verify Escape & outside click dismissal.
+    await bar.trigger('click')
+    await nextTick()
+    expect(popover()).not.toBeNull()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await vi.waitFor(() => expect(popover()).toBeNull())
+
+    await bar.trigger('click')
+    await nextTick()
+    expect(popover()).not.toBeNull()
+
+    window.dispatchEvent(new Event('pointerdown'))
+    await vi.waitFor(() => expect(popover()).toBeNull())
+
+    wrapper.unmount()
+  })
+
+  it('positions the task popover below by default and respects viewport boundaries', () => {
+    const viewport = { width: 1000, height: 600 }
+    const size = { width: 288, height: 220 }
+
+    // Plenty of room below -> bottom placement, centered on anchor.
+    const bottom = computePopoverPosition(
+      { left: 400, right: 560, top: 120, bottom: 144, width: 160, height: 24 },
+      size,
+      { viewport },
+    )
+    expect(bottom.placement).toBe('bottom')
+    expect(bottom.y).toBe(152)
+    expect(bottom.x).toBe(336)
+
+    // Near bottom edge -> flips above the anchor.
+    const flipped = computePopoverPosition(
+      { left: 400, right: 560, top: 480, bottom: 504, width: 160, height: 24 },
+      size,
+      { viewport },
+    )
+    expect(flipped.placement).toBe('top')
+    expect(flipped.y).toBe(252)
+
+    // Near right edge -> clamped inside right viewport margin.
+    const rightClamped = computePopoverPosition(
+      { left: 920, right: 990, top: 120, bottom: 144, width: 70, height: 24 },
+      size,
+      { viewport },
+    )
+    expect(rightClamped.x).toBe(1000 - 288 - 8)
+
+    // Near left edge -> clamped inside left viewport margin.
+    const leftClamped = computePopoverPosition(
+      { left: 0, right: 40, top: 120, bottom: 144, width: 40, height: 24 },
+      size,
+      { viewport },
+    )
+    expect(leftClamped.x).toBe(8)
+  })
+
+  it('uses wider default day cells and contrast-aware solid bar colors', () => {
+    expect(DEFAULT_DAY_WIDTH.day).toBeGreaterThanOrEqual(48)
+    expect(DEFAULT_TASK_COLOR).toBe('#5a54f9')
+    expect(DEFAULT_GROUP_COLOR).toBe('#8b86fb')
+    expect(pickContrastText('#5a54f9')).toBe('#ffffff')
+    expect(pickContrastText('#fde047')).toBe('#18181b')
+
+    const wrapper = mountGantt()
+    const groupBar = wrapper.findAll('.w-gantt__bar')[0]!
+    expect((groupBar.element as HTMLElement).style.getPropertyValue('--w-gantt-task-color')).toBe(
+      '#8b86fb',
+    )
+    const bar = wrapper.findAll('.w-gantt__bar')[1]!
+    expect((bar.element as HTMLElement).style.getPropertyValue('--w-gantt-task-color')).toBe(
+      '#4f46e5',
+    )
+    expect((bar.element as HTMLElement).style.getPropertyValue('--w-gantt-task-text')).toBe(
+      '#ffffff',
+    )
+    wrapper.unmount()
+  })
+
+  it('supports per-task custom color, textColor, and progressColor overrides', () => {
+    const customTasks: GanttTask[] = [
+      {
+        id: 'custom',
+        name: 'Custom Colored',
+        start: '2026-10-02',
+        end: '2026-10-06',
+        progress: 60,
+        color: '#10b981',
+        textColor: '#052e16',
+        progressColor: 'rgba(5, 46, 22, 0.25)',
+      },
+    ]
+
+    const wrapper = mountGantt({ tasks: customTasks })
+    const style = (wrapper.get('.w-gantt__bar').element as HTMLElement).style
+    expect(style.getPropertyValue('--w-gantt-task-color')).toBe('#10b981')
+    expect(style.getPropertyValue('--w-gantt-task-text')).toBe('#052e16')
+    expect(style.getPropertyValue('--w-gantt-task-progress')).toBe('rgba(5, 46, 22, 0.25)')
+    wrapper.unmount()
+  })
+
+  it('exposes extensible header, milestone, popover, popover-footer, and loading slots', async () => {
+    const slotTasks: GanttTask[] = [
+      { id: 't1', name: 'Task 1', start: '2026-10-02', end: '2026-10-05', progress: 50 },
+      { id: 'm1', name: 'Release', start: '2026-10-06', milestone: true },
+    ]
+
+    const wrapper = mount(Gantt, {
+      props: {
+        tasks: slotTasks,
+        startDate: '2026-10-01',
+        endDate: '2026-10-10',
+        view: 'day',
+        loading: true,
+      },
+      slots: {
+        'header-primary': ({ segment }) => h('span', { class: 'custom-primary' }, segment.label),
+        'header-secondary': ({ segment }) =>
+          h('span', { class: 'custom-secondary' }, segment.label),
+        milestone: ({ task }) => h('span', { class: 'custom-milestone' }, task.name),
+        'popover-footer': ({ close }) =>
+          h('button', { type: 'button', class: 'custom-footer-btn', onClick: close }, '完成'),
+        loading: () => h('span', { class: 'custom-loading' }, '载入中'),
+      },
+      attachTo: document.body,
+    })
+
+    expect(wrapper.find('.custom-primary').exists()).toBe(true)
+    expect(wrapper.find('.custom-secondary').exists()).toBe(true)
+    expect(wrapper.find('.custom-milestone').text()).toBe('Release')
+    expect(wrapper.find('.custom-loading').text()).toBe('载入中')
+
+    await wrapper.setProps({ loading: false })
+    await wrapper.findAll('.w-gantt__bar')[0]!.trigger('click')
+    await nextTick()
+
+    const footerBtn = document.body.querySelector<HTMLButtonElement>('.custom-footer-btn')
+    expect(footerBtn?.textContent).toBe('完成')
+    footerBtn?.click()
+    await vi.waitFor(() => expect(popover()).toBeNull())
+
+    wrapper.unmount()
+  })
+
+  it('allows replacing the full popover content via the #popover slot', async () => {
+    const wrapper = mount(Gantt, {
+      props: {
+        tasks,
+        startDate: '2026-10-01',
+        endDate: '2026-10-10',
+        view: 'day',
+      },
+      slots: {
+        popover: ({ task, duration }) =>
+          h('div', { class: 'custom-popover' }, `${task.name} (${duration}d)`),
+      },
+      attachTo: document.body,
+    })
+
+    await wrapper.findAll('.w-gantt__bar')[1]!.trigger('click')
+    await nextTick()
+
+    expect(document.body.querySelector('.custom-popover')?.textContent).toBe('Task A (4d)')
     wrapper.unmount()
   })
 
@@ -202,11 +411,12 @@ describe('Gantt', () => {
 
   it('switches view density and uses the supplied range', async () => {
     const wrapper = mountGantt()
-    const headers = wrapper.findAll('.w-gantt__header-cell--secondary')
-    expect(headers).toHaveLength(31)
+    const timeline = wrapper.get('.w-gantt__header-timeline').element as HTMLElement
+    expect(timeline.style.width).toBe(`${31 * DEFAULT_DAY_WIDTH.day}px`)
+    const dayHeaders = wrapper.findAll('.w-gantt__header-cell--secondary').length
 
     await wrapper.setProps({ view: 'week' })
-    expect(wrapper.findAll('.w-gantt__header-cell--secondary').length).toBeLessThan(31)
+    expect(wrapper.findAll('.w-gantt__header-cell--secondary').length).toBeLessThan(dayHeaders)
     wrapper.unmount()
   })
 
@@ -439,7 +649,8 @@ describe('Gantt', () => {
       },
     })
 
-    expect(wrapper.findAll('.w-gantt__header-cell--secondary')).toHaveLength(30)
+    const timeline = wrapper.get('.w-gantt__header-timeline').element as HTMLElement
+    expect(timeline.style.width).toBe(`${30 * DEFAULT_DAY_WIDTH.day}px`)
     wrapper.unmount()
   })
 

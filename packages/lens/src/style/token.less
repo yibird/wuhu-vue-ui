@@ -1,0 +1,32 @@
+/* Component-scoped tokens. Override them on `.w-lens` (or any ancestor). */
+.w-lens {
+  --w-lens-radius: 12px;
+  --w-lens-size: 170px;
+  --w-lens-zoom: 1.3;
+  --w-lens-duration: 0.1s;
+  --w-lens-easing: cubic-bezier(0.2, 0, 0, 1);
+  --w-lens-mask-color: #000000;
+  --w-lens-ring-border: rgba(255, 255, 255, 0.72);
+  --w-lens-ring-inner: rgba(255, 255, 255, 0.32);
+  --w-lens-ring-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.28), 0 2px 6px rgba(15, 23, 42, 0.14);
+  --w-lens-focus-ring-width: 2px;
+  --w-lens-focus-ring-offset: 2px;
+  --w-lens-focus-ring-color: #4f46e5;
+  --w-lens-opacity-disabled: 0.55;
+}
+
+[data-w-theme='dark'] .w-lens {
+  --w-lens-ring-border: rgba(226, 232, 240, 0.56);
+  --w-lens-ring-inner: rgba(255, 255, 255, 0.18);
+  --w-lens-ring-shadow: 0 12px 28px -6px rgba(2, 6, 23, 0.62), 0 2px 8px rgba(2, 6, 23, 0.36);
+  --w-lens-focus-ring-color: #8e98f9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-w-theme]) .w-lens {
+    --w-lens-ring-border: rgba(226, 232, 240, 0.56);
+    --w-lens-ring-inner: rgba(255, 255, 255, 0.18);
+    --w-lens-ring-shadow: 0 12px 28px -6px rgba(2, 6, 23, 0.62), 0 2px 8px rgba(2, 6, 23, 0.36);
+    --w-lens-focus-ring-color: #8e98f9;
+  }
+}

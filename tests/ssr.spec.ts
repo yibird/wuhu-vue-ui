@@ -12,7 +12,7 @@ import ErrorBoundary from '../packages/error-boundary/src/ErrorBoundary.vue'
 import GradientText from '../packages/gradient-text/src/GradientText.vue'
 import NumberTicker from '../packages/number-ticker/src/NumberTicker.vue'
 import SlidingHighlight from '../packages/sliding-highlight/src/SlidingHighlight.vue'
-import ImgComparisonSlider from '../packages/img-comparison-slider/src/ImgComparisonSlider.vue'
+import ImageComparisonSlider from '../packages/img-comparison-slider/src/ImageComparisonSlider.vue'
 import SliderCaptcha from '../packages/slider-captcha/src/slider-captcha.vue'
 import CommandMenu from '../packages/command-menu/src/command-menu.vue'
 import Cropper from '../packages/cropper/src/Cropper.vue'
@@ -32,8 +32,11 @@ import IconPicker from '../packages/icon-picker/src/IconPicker.vue'
 import OrgTree from '../packages/org-tree/src/OrgTree.vue'
 import JsonViewer from '../packages/json-viewer/src/JsonViewer.vue'
 import ContextMenu from '../packages/context-menu/src/ContextMenu.vue'
-import SearchPanel from '../packages/search-panel/src/SearchPanel.vue'
+import TextAnimate from '../packages/text-animate/src/TextAnimate.vue'
 import Tooltip from '../packages/tooltip/src/Tooltip.vue'
+import TypingAnimation from '../packages/typing-animation/src/TypingAnimation.vue'
+import Lens from '../packages/lens/src/Lens.vue'
+import ImageAccordion from '../packages/image-accordion/src/ImageAccordion.vue'
 
 interface SsrCase {
   name: string
@@ -52,9 +55,13 @@ const cases: SsrCase[] = [
   { name: 'GradientText', component: GradientText, props: {} },
   { name: 'NumberTicker', component: NumberTicker, props: { value: 42 } },
   { name: 'SlidingHighlight', component: SlidingHighlight, props: {} },
-  { name: 'ImgComparisonSlider', component: ImgComparisonSlider, props: {} },
+  { name: 'ImageComparisonSlider', component: ImageComparisonSlider, props: {} },
   { name: 'SliderCaptcha', component: SliderCaptcha, props: {} },
-  { name: 'CommandMenu', component: CommandMenu, props: { items: [] } },
+  {
+    name: 'CommandMenu',
+    component: CommandMenu,
+    props: { open: true, items: [{ key: 'a', label: 'A' }] },
+  },
   { name: 'Cropper', component: Cropper, props: { src: '/photo.jpg' } },
   { name: 'MotionGroup', component: MotionGroup, props: {} },
   { name: 'Gantt', component: Gantt, props: { tasks: [] } },
@@ -79,15 +86,15 @@ const cases: SsrCase[] = [
       items: [{ key: 'a', label: 'A' }],
     },
   },
-  {
-    name: 'SearchPanel',
-    component: SearchPanel,
-    props: {
-      open: true,
-      items: [{ key: 'a', label: 'A' }],
-    },
-  },
+  { name: 'TextAnimate', component: TextAnimate, props: { text: 'Hello world' } },
   { name: 'Tooltip', component: Tooltip, props: { content: 'tip' } },
+  { name: 'TypingAnimation', component: TypingAnimation, props: { text: 'Hello World' } },
+  { name: 'Lens', component: Lens, props: {} },
+  {
+    name: 'ImageAccordion',
+    component: ImageAccordion,
+    props: { items: [{ src: '/a.svg', alt: 'A' }] },
+  },
 ]
 
 describe('SSR rendering', () => {

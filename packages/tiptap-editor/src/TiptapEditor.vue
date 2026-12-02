@@ -129,6 +129,7 @@ function handleSplitterKeydown(event: KeyboardEvent) {
 }
 const ariaLabel = computed(() => props.ariaLabel ?? labels.value.editor)
 const fullscreen = ref(false)
+const toolbarPopoverOpen = ref(false)
 const stats = ref({ characters: 0, words: 0 })
 const previewHtml = ref(props.value)
 const uploadingCount = ref(0)
@@ -167,14 +168,22 @@ function readFileAsDataUrl(file: File, signal: AbortSignal): Promise<string> {
     }
 
     signal.addEventListener('abort', onAbort, { once: true })
-    reader.onload = () => {
-      signal.removeEventListener('abort', onAbort)
-      resolve(String(reader.result ?? ''))
-    }
-    reader.onerror = () => {
-      signal.removeEventListener('abort', onAbort)
-      reject(reader.error ?? new Error(labels.value.imageUploadFailed))
-    }
+    reader.addEventListener(
+      'load',
+      () => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(String(reader.result ?? ''))
+      },
+      { once: true },
+    )
+    reader.addEventListener(
+      'error',
+      () => {
+        signal.removeEventListener('abort', onAbort)
+        reject(reader.error ?? new Error(labels.value.imageUploadFailed))
+      },
+      { once: true },
+    )
     reader.readAsDataURL(file)
   })
 }
@@ -300,7 +309,7 @@ function countWords(text: string): number {
 function updateStats(instance: CoreEditor | undefined = editor.value) {
   if (!instance) return
   const text = instance.getText({ blockSeparator: '\n' })
-  stats.value = { characters: text.length, words: countWords(text) }
+  stats.value = { characters: text.replace(/\n/g, '').length, words: countWords(text) }
 }
 
 function scheduleStats(instance: CoreEditor) {
@@ -516,6 +525,7 @@ defineExpose<TiptapEditorExpose>({
         @ai="emit('ai', $event)"
         @toggle-fullscreen="toggleFullscreen"
         @toggle-preview="togglePreview"
+        @popover-change="toolbarPopoverOpen = $event"
       />
     </slot>
 
@@ -546,7 +556,12 @@ defineExpose<TiptapEditorExpose>({
       </div>
     </div>
 
-    <TableBubbleMenu v-if="editor" :editor="editor" :labels="labels" />
+    <TableBubbleMenu
+      v-if="editor"
+      :editor="editor"
+      :labels="labels"
+      :suppressed="toolbarPopoverOpen || !editable"
+    />
 
     <div v-if="dragging && editable" class="w-tiptap-editor__dropzone" aria-hidden="true">
       {{ labels.dropImage }}

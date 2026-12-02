@@ -1,4 +1,4 @@
-import type { Component, StyleValue } from 'vue'
+import type { Component, StyleValue, VNodeChild } from 'vue'
 
 export type CommandMenuKey = string | number
 
@@ -7,9 +7,15 @@ export type CommandMenuClassValue =
   | Record<string, boolean>
   | (string | Record<string, boolean>)[]
 
-/** Semantic class names for the menu's internal parts. */
+export type CommandMenuCloseReason = 'escape' | 'backdrop' | 'select' | 'api'
+
+/** Semantic class names for the modal command menu's internal parts. */
 export interface CommandMenuClasses {
-  root?: CommandMenuClassValue
+  overlay?: CommandMenuClassValue
+  backdrop?: CommandMenuClassValue
+  panel?: CommandMenuClassValue
+  /** Wrapper rendered only when the `header` slot is used. */
+  header?: CommandMenuClassValue
   search?: CommandMenuClassValue
   input?: CommandMenuClassValue
   clear?: CommandMenuClassValue
@@ -21,9 +27,13 @@ export interface CommandMenuClasses {
   footer?: CommandMenuClassValue
 }
 
-/** Semantic inline styles for the menu's internal parts. */
+/** Semantic inline styles for the modal command menu's internal parts. */
 export interface CommandMenuStyles {
-  root?: StyleValue
+  overlay?: StyleValue
+  backdrop?: StyleValue
+  panel?: StyleValue
+  /** Wrapper rendered only when the `header` slot is used. */
+  header?: StyleValue
   search?: StyleValue
   input?: StyleValue
   clear?: StyleValue
@@ -37,12 +47,10 @@ export interface CommandMenuStyles {
 
 /**
  * Icons follow the component library's inline-SVG convention: pass a Vue
- * component (its root will receive sizing/colour from the menu) or a short
- * text glyph for simple cases.
+ * component (its root receives sizing/colour from the menu) or a short text
+ * glyph for simple cases.
  */
 export type CommandMenuIcon = Component | string
-
-export type CommandMenuEscapeBehavior = 'clear' | 'close' | 'none'
 
 export interface CommandMenuItem {
   /** Stable, unique identifier used for selection and `v-model:value`. */
@@ -71,35 +79,46 @@ export interface CommandMenuProps {
   items: CommandMenuItem[]
   /** Currently selected item key. Supports `v-model:value`. */
   value?: CommandMenuKey
+  /**
+   * Controlled visibility. Omit for imperative internal state.
+   * Supports `v-model:open`.
+   */
+  open?: boolean
+  /** Forwarded to the `header` slot only; no default header UI is rendered. */
+  description?: string
   /** Search input placeholder. */
   placeholder?: string
-  /** Message shown when filtering yields no items. */
-  emptyText?: string
-  /** Focus the search input after mounting. */
-  autoFocus?: boolean
   /** Filter items as the user types. When false, every item stays visible. */
   filterable?: boolean
   /**
    * Custom matcher for the normalized (trimmed, lowercased) query. Return
-   * `true` to keep the item. When omitted, the label, description and keywords
-   * are matched with case-insensitive substring search.
+   * `true` to keep the item. When omitted, label, description and keywords
+   * are matched with case-insensitive token search.
    */
   filter?: CommandMenuFilter
-  /** Disable search, navigation and selection. */
+  /** Disable the panel, search and navigation. */
   disabled?: boolean
-  /**
-   * What Escape does:
-   * - `clear`: clear the current query (no-op when already empty).
-   * - `close`: emit `close` so the host can hide the panel.
-   * - `none`: leave the key to the host application.
-   */
-  escapeBehavior?: CommandMenuEscapeBehavior
-  /** Maximum height of the scrollable result list. Numbers are pixels. */
+  /** Close after selecting a command. Defaults to true. */
+  closeOnSelect?: boolean
+  /** Panel width. Numbers are pixels. Defaults to 500. */
+  width?: string | number
+  /** Panel height. Numbers are pixels. Defaults to auto, capped by max-height. */
+  height?: string | number
+  /** Maximum height of the scrollable result list. Numbers are pixels. Defaults to 320. */
   maxHeight?: string | number
-  /** Semantic class names for the menu's internal parts. */
+  /** Overlay stacking order. Defaults to 1001. */
+  zIndex?: number | string
+  /** Teleport target. Pass `false` to disable teleporting and render in place. Defaults to `'body'`. */
+  teleportTo?: string | HTMLElement | false
+  /** Semantic class names for internal parts. */
   classes?: CommandMenuClasses
-  /** Semantic inline styles for the menu's internal parts. */
+  /** Semantic inline styles for internal parts. */
   styles?: CommandMenuStyles
+}
+
+export interface CommandMenuHeaderSlotProps {
+  description?: string
+  close: () => void
 }
 
 /** Slot props for customizing a single command row. */
@@ -120,4 +139,26 @@ export interface CommandMenuItemSlotProps {
 export interface CommandMenuEmptySlotProps {
   /** Current raw search query. */
   query: string
+}
+
+export interface CommandMenuFooterSlotProps {
+  close: () => void
+}
+
+export interface CommandMenuSlots {
+  header?: (props: CommandMenuHeaderSlotProps) => VNodeChild
+  item?: (props: CommandMenuItemSlotProps) => VNodeChild
+  empty?: (props: CommandMenuEmptySlotProps) => VNodeChild
+  footer?: (props: CommandMenuFooterSlotProps) => VNodeChild
+}
+
+export interface CommandMenuExpose {
+  /** Request opening. In controlled mode this only emits `update:open`. */
+  open: () => void
+  close: (reason?: CommandMenuCloseReason) => void
+  /** Focus the search input, or the panel when disabled. */
+  focus: () => void
+  /** Clear the current search query. */
+  clearSearch: () => void
+  readonly isOpen: boolean
 }

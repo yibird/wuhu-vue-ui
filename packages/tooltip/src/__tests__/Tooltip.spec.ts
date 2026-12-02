@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue'
 import Tooltip from '../Tooltip.vue'
@@ -138,10 +138,10 @@ describe('Tooltip', () => {
     wrapper.unmount()
   })
 
-  it('renders custom content and supports in-place teleport', async () => {
+  it('renders custom content and supports disabling teleport via teleportTo', async () => {
     const wrapper = mount(Tooltip, {
       attachTo: document.body,
-      props: { content: 'ignored', open: true, teleport: false },
+      props: { content: 'ignored', open: true, teleportTo: false },
       slots: {
         default: '<button type="button">触发</button>',
         content: '<strong class="custom-tip">富文本</strong>',
@@ -150,7 +150,40 @@ describe('Tooltip', () => {
 
     await nextTick()
 
-    expect(document.body.querySelector('.w-tooltip .custom-tip')?.textContent).toBe('富文本')
+    expect(wrapper.find('.w-tooltip .custom-tip').text()).toBe('富文本')
+
+    wrapper.unmount()
+  })
+
+  it('renders a directional arrow by default and toggles it via the arrow prop', async () => {
+    const wrapper = mount(Tooltip, {
+      props: { content: 'prompt text', placement: 'top-start', open: true },
+      slots: { default: '<button type="button">触发</button>' },
+    })
+
+    await flushPromises()
+    await nextTick()
+
+    const tooltip = queryTooltip()
+    expect(tooltip?.classList.contains('has-arrow')).toBe(true)
+    expect(tooltip?.classList.contains('is-ready')).toBe(true)
+    expect(tooltip?.dataset.placement).toBe('top-start')
+    const arrow = tooltip?.querySelector<HTMLElement>('.w-tooltip__arrow')
+    expect(arrow).not.toBeNull()
+    expect(arrow?.getAttribute('aria-hidden')).toBe('true')
+    expect(arrow?.style.left).toMatch(/px$/)
+
+    await wrapper.setProps({ arrow: false })
+    await nextTick()
+
+    expect(tooltip?.classList.contains('has-arrow')).toBe(false)
+    expect(tooltip?.querySelector('.w-tooltip__arrow')).toBeNull()
+
+    await wrapper.setProps({ arrow: true })
+    await nextTick()
+
+    expect(tooltip?.classList.contains('has-arrow')).toBe(true)
+    expect(tooltip?.querySelector('.w-tooltip__arrow')).not.toBeNull()
 
     wrapper.unmount()
   })

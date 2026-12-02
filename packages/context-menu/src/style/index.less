@@ -1,44 +1,36 @@
 @import './token.less';
 
 .w-context-menu {
-  --w-context-menu-bg: var(--w-context-menu-color-surface-elevated);
-  --w-context-menu-hover-bg: color-mix(
-    in srgb,
-    var(--w-context-menu-color-text) 6%,
-    var(--w-context-menu-color-surface-elevated)
-  );
-  --w-context-menu-danger: var(--w-context-menu-color-danger-text);
-  --w-context-menu-danger-soft: var(--w-context-menu-color-danger-soft);
-  --w-context-menu-disabled-color: var(--w-context-menu-color-text-tertiary);
-  --w-context-menu-z-index: var(--w-context-menu-z-dropdown);
-  /* Borderless panel: the shadow alone separates it, so keep it very light. */
-  --w-context-menu-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 24px -12px rgba(15, 23, 42, 0.14);
-
   position: fixed;
   top: 0;
   left: 0;
-  z-index: var(--w-context-menu-z-index);
+  z-index: calc(var(--w-context-menu-z-index) + var(--w-context-menu-level, 0));
   box-sizing: border-box;
   transform: translate3d(var(--w-context-menu-x, 0px), var(--w-context-menu-y, 0px), 0);
   transform-origin: top left;
-  will-change: transform;
-  min-width: 180px;
-  max-width: min(320px, calc(100vw - 16px));
-  padding: 6px;
+  will-change: transform, opacity;
+  min-width: 192px;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: var(--w-context-menu-radius-lg);
+  border: 1px solid var(--w-context-menu-border);
+  border-radius: var(--w-context-menu-radius);
   background: var(--w-context-menu-bg);
+  backdrop-filter: blur(12px);
   box-shadow: var(--w-context-menu-shadow);
-  color: var(--w-context-menu-color-text);
-  font-family: var(--w-context-menu-font-family);
-  font-size: var(--w-context-menu-font-size-md);
+  color: var(--w-context-menu-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--w-context-menu-text) 20%, transparent) transparent;
 
-  /*
-   * The panel receives focus for screen-reader navigation. Suppress the UA ring,
-   * which would otherwise draw a hard black outline around the whole panel.
-   */
+  &--submenu[data-side='left'] {
+    transform-origin: top right;
+  }
+
+  /* Focus rests on the panel for screen-reader navigation; suppress the UA ring. */
   &:focus,
   &:focus-visible {
     outline: none;
@@ -48,52 +40,72 @@
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
-    min-height: 34px;
-    padding: 7px 10px;
+    min-height: 30px;
+    padding: 5px 8px;
     border: 0;
-    border-radius: var(--w-context-menu-radius-md);
+    border-radius: calc(var(--w-context-menu-radius) - 4px);
     background: transparent;
     color: inherit;
     font: inherit;
+    font-weight: 450;
     text-align: left;
     white-space: nowrap;
+    user-select: none;
     cursor: pointer;
     transition:
-      background-color var(--w-context-menu-duration-fast) var(--w-context-menu-easing-standard),
-      color var(--w-context-menu-duration-fast) var(--w-context-menu-easing-standard);
+      background-color 90ms cubic-bezier(0.2, 0, 0, 1),
+      color 90ms cubic-bezier(0.2, 0, 0, 1);
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled),
+    &.is-active:not(:disabled),
+    &.is-expanded:not(:disabled) {
       background: var(--w-context-menu-hover-bg);
+
+      .w-context-menu__item-icon,
+      .w-context-menu__item-arrow {
+        color: var(--w-context-menu-text);
+      }
     }
 
-    /* Press state uses the themed selection tint instead of a neutral gray. */
     &:active:not(:disabled) {
-      background: var(--w-context-menu-color-selected);
+      background: color-mix(in srgb, var(--w-context-menu-text) 10%, transparent);
     }
 
     &:focus-visible {
-      outline: var(--w-context-menu-focus-ring-width) solid var(--w-context-menu-focus-ring-color);
+      outline: 2px solid var(--w-context-menu-text);
       outline-offset: -2px;
     }
 
     &:disabled,
     &.is-disabled {
-      color: var(--w-context-menu-disabled-color);
-      opacity: 0.5;
+      color: var(--w-context-menu-text-muted);
+      opacity: 0.45;
       cursor: not-allowed;
     }
 
     &.is-danger:not(:disabled) {
       color: var(--w-context-menu-danger);
 
-      .w-context-menu__item-icon {
+      .w-context-menu__item-icon,
+      .w-context-menu__item-arrow {
         color: currentcolor;
       }
 
-      &:hover {
-        background: var(--w-context-menu-danger-soft);
+      &:hover,
+      &.is-active,
+      &.is-expanded {
+        background: color-mix(in srgb, var(--w-context-menu-danger) 11%, transparent);
+
+        .w-context-menu__item-icon,
+        .w-context-menu__item-arrow {
+          color: var(--w-context-menu-danger);
+        }
+      }
+
+      &:active {
+        background: color-mix(in srgb, var(--w-context-menu-danger) 16%, transparent);
       }
     }
   }
@@ -102,12 +114,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
     flex: none;
-    color: var(--w-context-menu-color-text-secondary);
-    font-size: var(--w-context-menu-font-size-xs);
-    transition: color var(--w-context-menu-duration-fast) var(--w-context-menu-easing-standard);
+    color: var(--w-context-menu-text-muted);
+    font-size: 13px;
+    line-height: 1;
+    transition: color 90ms cubic-bezier(0.2, 0, 0, 1);
 
     > svg {
       width: 100%;
@@ -116,12 +129,10 @@
   }
 
   &__item-label {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
-    font-size: var(--w-context-menu-font-size-sm);
-    letter-spacing: -0.004em;
-    line-height: 1.45;
+    letter-spacing: -0.006em;
     text-overflow: ellipsis;
   }
 
@@ -129,65 +140,141 @@
     display: inline-flex;
     align-items: center;
     flex: none;
-    margin-left: 16px;
-    color: var(--w-context-menu-color-text-tertiary);
-    font-size: var(--w-context-menu-font-size-2xs);
+    margin-left: auto;
+    padding-left: 16px;
+    color: var(--w-context-menu-text-muted);
+    font-size: 11.5px;
     font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+
+    kbd {
+      font-family: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+      font-size: inherit;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+  }
+
+  &__item-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex: none;
+    margin-left: auto;
+    color: var(--w-context-menu-text-muted);
+    transition: color 90ms cubic-bezier(0.2, 0, 0, 1);
+
+    > svg {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  &__item-suffix + &__item-arrow {
+    margin-left: 4px;
   }
 
   &__group-label {
-    padding: 8px 10px 4px;
-    color: var(--w-context-menu-color-text-tertiary);
-    font-size: var(--w-context-menu-font-size-2xs);
-    font-weight: var(--w-context-menu-font-weight-semibold);
-    letter-spacing: 0.06em;
-    line-height: 1.4;
-    text-transform: uppercase;
+    padding: 6px 8px 4px;
+    color: var(--w-context-menu-text-muted);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 1.35;
+    user-select: none;
     white-space: nowrap;
   }
 
+  /* Full-bleed hairline divider spanning the menu width (shadcn / Kobra style). */
   &__separator {
     height: 1px;
-    margin: 5px 6px;
-    background: color-mix(in srgb, var(--w-context-menu-color-text) 12%, transparent);
+    margin: 4px -4px;
+    background: var(--w-context-menu-border);
+  }
+}
+
+/* Legacy WebKit scrollbar fallback gated so standard scrollbar-color is never suppressed. */
+@supports not (scrollbar-color: auto) {
+  .w-context-menu {
+    scrollbar-width: auto;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--w-context-menu-text) 20%, transparent);
+    }
   }
 }
 
 .w-context-menu-enter-active {
   transition:
-    opacity 140ms var(--w-context-menu-easing-out),
-    transform 180ms var(--w-context-menu-easing-out);
+    opacity 110ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 130ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .w-context-menu-leave-active {
   transition:
-    opacity 90ms var(--w-context-menu-easing-standard),
-    transform 90ms var(--w-context-menu-easing-standard);
+    opacity 80ms cubic-bezier(0.2, 0, 0, 1),
+    transform 80ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .w-context-menu-enter-from {
   opacity: 0;
-  transform: translate3d(var(--w-context-menu-x, 0px), var(--w-context-menu-y, 0px), 0) scale(0.97);
+  transform: translate3d(var(--w-context-menu-x, 0px), var(--w-context-menu-y, 0px), 0) scale(0.96);
 }
 
 .w-context-menu-leave-to {
   opacity: 0;
-  transform: translate3d(var(--w-context-menu-x, 0px), var(--w-context-menu-y, 0px), 0) scale(0.98);
+  transform: translate3d(var(--w-context-menu-x, 0px), var(--w-context-menu-y, 0px), 0) scale(0.97);
 }
 
-[data-w-theme='dark'] .w-context-menu {
-  --w-context-menu-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 12px 28px -12px rgba(0, 0, 0, 0.6);
+.w-context-menu-sub-enter-active {
+  transition:
+    opacity 100ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-context-menu {
-    --w-context-menu-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 12px 28px -12px rgba(0, 0, 0, 0.6);
+.w-context-menu-sub-leave-active {
+  transition:
+    opacity 75ms cubic-bezier(0.2, 0, 0, 1),
+    transform 75ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.w-context-menu-sub-enter-from,
+.w-context-menu-sub-leave-to {
+  opacity: 0;
+  transform: translate3d(calc(var(--w-context-menu-x, 0px) - 4px), var(--w-context-menu-y, 0px), 0)
+    scale(0.97);
+
+  &[data-side='left'] {
+    transform: translate3d(
+        calc(var(--w-context-menu-x, 0px) + 4px),
+        var(--w-context-menu-y, 0px),
+        0
+      )
+      scale(0.97);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .w-context-menu__item,
+  .w-context-menu__item-icon,
+  .w-context-menu__item-arrow,
   .w-context-menu-enter-active,
-  .w-context-menu-leave-active {
+  .w-context-menu-leave-active,
+  .w-context-menu-sub-enter-active,
+  .w-context-menu-sub-leave-active {
     transition: none;
   }
 }

@@ -1,52 +1,37 @@
-/* Self-contained tokens: this package no longer reads theme variables from the app. */
-.w-copy {
-  --w-copy-color-success-text: #047857;
-  --w-copy-color-text-secondary: #475569;
-  --w-copy-font-family: inherit;
-  --w-copy-font-size-sm: 13px;
-  --w-copy-font-weight-medium: 500;
-  --w-copy-color-border: #e2e8f0;
-  --w-copy-radius-sm: 6px;
-  --w-copy-color-surface: #ffffff;
-  --w-copy-duration-fast: 120ms;
-  --w-copy-duration-press: 80ms;
-  --w-copy-color-surface-hover: #f1f5f9;
-  --w-copy-color-border-strong: #cbd5e1;
-  --w-copy-color-text: #0f172a;
-  --w-copy-focus-ring-width: 2px;
-  --w-copy-focus-ring-color: #4f46e5;
-  --w-copy-color-surface-active: #e2e8f0;
-  --w-copy-opacity-disabled: 0.55;
-  --w-copy-radius-xs: 4px;
-  --w-copy-color-primary: #4f46e5;
-  --w-copy-easing-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --w-copy-duration-spinner: 800ms;
+/*
+ * Self-contained public CSS tokens for Copy.
+ * Zero dependency on any global theme file; customize directly on `.w-copy`.
+ */
+.w-copy-dark-tokens() {
+  --w-copy-bg: #18181b;
+  --w-copy-bg-hover: #27272a;
+  --w-copy-border: #3f3f46;
+  --w-copy-color: #a1a1aa;
+  --w-copy-color-hover: #fafafa;
+  --w-copy-success: #34d399;
 }
 
-[data-w-theme='dark'] .w-copy {
-  --w-copy-color-success-text: #34d399;
-  --w-copy-color-text-secondary: #cbd5e1;
-  --w-copy-color-border: #2a3a55;
-  --w-copy-color-surface: #0f172a;
-  --w-copy-color-surface-hover: #1c2940;
-  --w-copy-color-border-strong: #33445f;
-  --w-copy-color-text: #e2e8f0;
-  --w-copy-focus-ring-color: #8e98f9;
-  --w-copy-color-surface-active: #24344f;
-  --w-copy-color-primary: #818cf8;
+.w-copy {
+  --w-copy-bg: #ffffff;
+  --w-copy-bg-hover: #f4f4f5;
+  --w-copy-border: #e4e4e7;
+  --w-copy-color: #52525b;
+  --w-copy-color-hover: #18181b;
+  --w-copy-success: #059669;
+  --w-copy-radius: 6px;
+}
+
+.w-copy.is-dark,
+.w-copy[data-theme='dark'],
+.w-copy[data-w-theme='dark'],
+[data-w-theme='dark'] .w-copy:not(.is-light),
+[data-theme='dark'] .w-copy:not(.is-light),
+.dark .w-copy:not(.is-light) {
+  .w-copy-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-copy {
-    --w-copy-color-success-text: #34d399;
-    --w-copy-color-text-secondary: #cbd5e1;
-    --w-copy-color-border: #2a3a55;
-    --w-copy-color-surface: #0f172a;
-    --w-copy-color-surface-hover: #1c2940;
-    --w-copy-color-border-strong: #33445f;
-    --w-copy-color-text: #e2e8f0;
-    --w-copy-focus-ring-color: #8e98f9;
-    --w-copy-color-surface-active: #24344f;
-    --w-copy-color-primary: #818cf8;
+  :root:not([data-w-theme='light']):not([data-theme='light']) .w-copy:not(.is-light) {
+    .w-copy-dark-tokens();
   }
 }

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="晨光中的山脉">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c7d2fe"/>
+      <stop offset="0.55" stop-color="#fbcfe8"/>
+      <stop offset="1" stop-color="#fde68a"/>
+    </linearGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#312e81"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#sky)"/>
+  <circle cx="600" cy="260" r="90" fill="#fff7ed" opacity="0.9"/>
+  <path d="M0 620 180 380l140 170 120-120 180 210 180-140v500H0Z" fill="url(#far)" opacity="0.85"/>
+  <path d="M0 760 160 560l150 150 170-190 160 180 160-110v410H0Z" fill="url(#near)"/>
+  <path d="M0 860c160-60 320-60 480 0s240 60 320 20v120H0Z" fill="#020617" opacity="0.72"/>
+</svg>

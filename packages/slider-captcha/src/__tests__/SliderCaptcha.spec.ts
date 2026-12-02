@@ -77,6 +77,10 @@ describe('SliderCaptcha', () => {
       attempts: 1,
     })
     expect(wrapper.classes()).toContain('is-success')
+    expect(
+      wrapper.find('.w-slider-captcha__icon--success .w-slider-captcha__icon-path').exists(),
+    ).toBe(true)
+    expect(wrapper.get('.w-slider-captcha__tip-text').text()).toBe('验证通过')
     expect((slider.element as HTMLElement).style.transform).toBe('translate3d(276px, 0, 0)')
     expect(wrapper.get('.w-slider-captcha__fill').attributes('style')).toContain('width: 298px')
     // The ARIA value follows the handle's visual position after success.
@@ -93,6 +97,9 @@ describe('SliderCaptcha', () => {
 
     expect(wrapper.emitted('fail')).toHaveLength(1)
     expect(wrapper.classes()).toContain('is-error')
+    expect(
+      wrapper.findAll('.w-slider-captcha__icon--error .w-slider-captcha__icon-path'),
+    ).toHaveLength(2)
     expect(wrapper.get('.w-slider-captcha__tip').text()).toBe('验证失败，请重试')
     wrapper.unmount()
   })

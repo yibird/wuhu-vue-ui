@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ImgComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
+import { ImageComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
 import DemoCard from '../components/demo-card.vue'
 
 const horizontalPosition = ref(56)
@@ -14,7 +14,7 @@ const verticalPosition = ref(42)
       description="拖拽、触摸或使用方向键调整分割位置，支持自定义标签。"
       wide
     >
-      <ImgComparisonSlider
+      <ImageComparisonSlider
         v-model:value="horizontalPosition"
         before="/comparison-before.svg"
         after="/comparison-after.svg"
@@ -31,7 +31,7 @@ const verticalPosition = ref(42)
       description="direction=vertical，容器固定高度时使用 aspectRatio=auto。"
     >
       <div class="comparison-vertical">
-        <ImgComparisonSlider
+        <ImageComparisonSlider
           v-model:value="verticalPosition"
           before="/comparison-before.svg"
           after="/comparison-after.svg"

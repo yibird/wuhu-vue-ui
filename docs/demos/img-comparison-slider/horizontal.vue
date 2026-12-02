@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ImgComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
+import { ImageComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
 
 const position = ref(56)
 </script>
 
 <template>
-  <ImgComparisonSlider
+  <ImageComparisonSlider
     v-model:value="position"
     before="/comparison-before.svg"
     after="/comparison-after.svg"

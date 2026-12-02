@@ -40,6 +40,40 @@
 
 `maxRangeDays` 默认 `730` 天（约 2 年），自动推导或显式传入的超大范围会被截断到该上限。组件已对任务行与日期列做虚拟化，只渲染可视区域和少量 overscan；但超大范围仍建议切换到 `week` / `month` 视图，或缩小 `startDate` / `endDate`，避免生成过多日期与表格列。
 
+## 自定义任务配色
+
+每条任务均支持通过 `color` 自定义任务条背景纯色，组件会自动计算高对比度文字色与进度叠加色；需要精细控制时也可传入 `textColor` 与 `progressColor`。任务组设置了 `color` 时，未单独指定颜色的子任务会自动继承。
+
+```ts
+const tasks: GanttTask[] = [
+  {
+    id: 'design',
+    name: '需求设计',
+    start: '2026-11-02',
+    end: '2026-11-06',
+    progress: 100,
+    color: '#5a54f9',
+  },
+  {
+    id: 'dev',
+    name: '功能开发',
+    start: '2026-11-05',
+    end: '2026-11-14',
+    progress: 45,
+    color: '#059669',
+  },
+  {
+    id: 'qa',
+    name: '测试验收',
+    start: '2026-11-16',
+    end: '2026-11-20',
+    progress: 20,
+    color: '#f59e0b',
+    textColor: '#18181b',
+  },
+]
+```
+
 ## 扩展字段
 
 任务上的业务扩展字段请放入 `meta?: Record<string, unknown>`。组件不会解析 `meta`，可从插槽参数中的 `task.meta` 读取；请勿依赖任意字段透传。
@@ -99,15 +133,21 @@
 
 ### Slots
 
-| 插槽           | 参数                                                        | 说明                |
-| -------------- | ----------------------------------------------------------- | ------------------- |
-| `toolbar`      | `{ view, startDate, endDate, scrollToToday, scrollToTask }` | 顶部工具栏          |
-| `corner`       | `{ taskCount }`                                             | 左上角表头          |
-| `sidebar`      | `{ task, row, depth, expanded, toggle }`                    | 任务列表单元格      |
-| `task`         | `{ task, row, start, end, progress, color, dragging }`      | 任务条 / 里程碑内容 |
-| `tooltip`      | `{ task, row, start, end, progress }`                       | 悬停提示            |
-| `context-menu` | `{ task, row, close, select }`                              | 自定义右键菜单内容  |
-| `empty`        | `{ view, startDate, endDate }`                              | 空状态              |
+| 插槽               | 参数                                                                         | 说明                                                        |
+| ------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `toolbar`          | `{ view, startDate, endDate, scrollToToday, scrollToTask }`                  | 顶部工具栏                                                  |
+| `corner`           | `{ taskCount }`                                                              | 左上角表头                                                  |
+| `header-primary`   | `{ segment, view }`                                                          | 时间轴一级表头单元格（年 / 月）                             |
+| `header-secondary` | `{ segment, view }`                                                          | 时间轴二级表头单元格（日 / 周 / 月）                        |
+| `sidebar`          | `{ task, row, depth, expanded, toggle }`                                     | 左侧任务列表单元格                                          |
+| `task`             | `{ task, row, start, end, progress, color, dragging }`                       | 任务条 / 里程碑标签内容                                     |
+| `milestone`        | `{ task, row, start, end, color, dragging }`                                 | 自定义里程碑节点图形（替换默认菱形）                        |
+| `popover`          | `{ task, row, start, end, progress, duration, parent, dependencies, close }` | 自定义点击任务项后弹出的详情面板完整内容                    |
+| `popover-footer`   | `{ task, row, start, end, progress, duration, parent, dependencies, close }` | 在内置详情面板底部追加自定义操作区（如编辑 / 查看详情按钮） |
+| `tooltip`          | 同 `popover`                                                                 | 兼容别名，未传 `popover` 时作为详情面板自定义插槽生效       |
+| `context-menu`     | `{ task, row, close, select }`                                               | 自定义右键菜单内容                                          |
+| `empty`            | `{ view, startDate, endDate }`                                               | 空状态                                                      |
+| `loading`          | `{ loading }`                                                                | 自定义加载遮罩内容                                          |
 
 ### 实例方法
 
@@ -122,32 +162,35 @@
 
 ### CSS 变量
 
-| 变量                         | 默认值                                                                       | 说明       |
-| ---------------------------- | ---------------------------------------------------------------------------- | ---------- |
-| `--w-gantt-grid-line`        | `var(--w-color-border-subtle, #f1f5f9)`                                      | 网格线     |
-| `--w-gantt-weekend-bg`       | `var(--w-color-weekend, rgba(100, 116, 139, 0.045))`                         | 周末背景   |
-| `--w-gantt-header-bg`        | `var(--w-color-surface, #ffffff)`                                            | 表头背景   |
-| `--w-gantt-dependency-color` | `color-mix(in srgb, var(--w-color-text-tertiary, #5b6678) 40%, transparent)` | 依赖线颜色 |
-| `--w-gantt-task-color`       | `var(--w-color-primary, #4f46e5)`                                            | 任务主色   |
-| `--w-gantt-task-soft`        | 由任务色计算的浅色底                                                         | 任务条背景 |
-| `--w-gantt-task-border`      | 由任务色计算的边框色                                                         | 任务条边框 |
-| `--w-gantt-header-height`    | `56px`                                                                       | 表头高度   |
+组件自带亮/暗色独立令牌（同时作用于 `.w-gantt` 与 Teleport 到 `body` 的 `.w-gantt__context-menu`、`.w-gantt__popover`），不依赖外部主题文件：
+
+| 变量                         | 亮色默认值 | 暗色默认值 | 说明                           |
+| ---------------------------- | ---------- | ---------- | ------------------------------ |
+| `--w-gantt-bg`               | `#ffffff`  | `#111215`  | 画布与侧栏背景色               |
+| `--w-gantt-surface-subtle`   | `#f8f9fa`  | `#18191e`  | 表头一级区、微胶囊与悬浮底色   |
+| `--w-gantt-surface-elevated` | `#ffffff`  | `#1c1d23`  | 右键菜单浮层背景色             |
+| `--w-gantt-border`           | `#e4e4e7`  | `#272830`  | 结构边框与网格线基准色         |
+| `--w-gantt-text`             | `#18181b`  | `#f4f4f5`  | 主文本颜色                     |
+| `--w-gantt-text-muted`       | `#71717a`  | `#9898a6`  | 表头刻度、百分比与依赖线基准色 |
+| `--w-gantt-accent`           | `#5a54f9`  | `#8b86fb`  | 今日线、焦点环与默认强调色     |
+| `--w-gantt-danger`           | `#dc2626`  | `#f87171`  | 右键菜单危险操作色             |
+| `--w-gantt-radius`           | `10px`     | `10px`     | 容器圆角                       |
+| `--w-gantt-shadow`           | 轻层阴影   | 暗层阴影   | 容器阴影                       |
 
 ### 类名
 
-| 类名                                                                        | 说明                                                                      |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `.w-gantt`                                                                  | 根容器，配合 `.is-loading` / `.is-dragging`                               |
-| `.w-gantt__toolbar` / `__scroll` / `__canvas`                               | 工具栏、滚动容器、画布                                                    |
-| `.w-gantt__header` / `__corner` / `__header-row--primary` / `--secondary`   | 两级表头                                                                  |
-| `.w-gantt__rows` / `__row`                                                  | 行容器；行配合 `.is-group` / `.is-selected`                               |
-| `.w-gantt__sidebar`                                                         | 固定任务列                                                                |
-| `.w-gantt__timeline` / `__bar`                                              | 时间轴与任务条；任务条配合 `.is-group` / `.is-milestone` / `.is-dragging` |
-| `.w-gantt__dependency-path`                                                 | 依赖连线                                                                  |
-| `.w-gantt__today-line`                                                      | 今日线                                                                    |
-| `.w-tooltip` / `.w-gantt__tooltip-content`                                  | 共享悬停提示浮层与内容容器（Teleport 到 `body`，视口定位）                |
-| `.w-gantt__tooltip-title` / `__tooltip-dates` / `__tooltip-progress`        | 提示内容排版                                                              |
-| `.w-gantt__context-menu` / `__context-menu-item` / `__context-menu-divider` | 右键菜单                                                                  |
-| `.w-gantt__empty` / `__loading`                                             | 空状态与加载状态                                                          |
+| 类名                                                                        | 说明                                                                           |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `.w-gantt`                                                                  | 根容器，配合 `.is-loading` / `.is-dragging`                                    |
+| `.w-gantt__toolbar` / `__scroll` / `__canvas`                               | 工具栏、滚动容器、画布                                                         |
+| `.w-gantt__header` / `__corner` / `__header-row--primary` / `--secondary`   | 两级表头                                                                       |
+| `.w-gantt__rows` / `__row`                                                  | 行容器；行配合 `.is-group` / `.is-selected`                                    |
+| `.w-gantt__sidebar`                                                         | 固定任务列                                                                     |
+| `.w-gantt__timeline` / `__bar`                                              | 时间轴与任务条；任务条配合 `.is-group` / `.is-milestone` / `.is-dragging`      |
+| `.w-gantt__dependency-path`                                                 | 依赖连线                                                                       |
+| `.w-gantt__today-line`                                                      | 今日线                                                                         |
+| `.w-gantt__popover` / `__popover-header` / `__popover-meta`                 | 点击任务条后弹出的详情面板（Teleport 到 `body`，默认底部对齐并自适应视口边界） |
+| `.w-gantt__context-menu` / `__context-menu-item` / `__context-menu-divider` | 右键菜单                                                                       |
+| `.w-gantt__empty` / `__loading`                                             | 空状态与加载状态                                                               |
 
 导出类型：`GanttProps`、`GanttTask`、`GanttRow`、`GanttInstance`、`GanttView`、`GanttDragMode`、`GanttTaskId`、`GanttContextMenuItem`、`GanttContextMenuItems`、`GanttContextMenuSelectEvent`、`GanttContextMenuSlotProps`，以及各事件 / 插槽参数类型。

@@ -221,27 +221,30 @@ describe('TiptapEditor', () => {
     wrapper.unmount()
   })
 
-  it('inserts a table with the size picked from the hover grid', async () => {
+  it('inserts a table with the size picked from the grid popover', async () => {
     const wrapper = mountEditor()
     await waitForEditor(wrapper)
 
     await wrapper.get('[data-tool-id="table"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('.w-tiptap-editor__table-picker').exists()).toBe(true)
-    expect(wrapper.findAll('.w-tiptap-editor__table-picker-cell')).toHaveLength(64)
+    expect(document.body.querySelector('.w-tiptap-editor__table-picker')).not.toBeNull()
+    expect(document.body.querySelectorAll('.w-tiptap-editor__table-picker-cell')).toHaveLength(64)
 
-    await wrapper.get('[data-rows="2"][data-cols="4"]').trigger('click')
+    const targetCell = document.body.querySelector<HTMLButtonElement>(
+      '[data-rows="2"][data-cols="4"]',
+    )!
+    targetCell.click()
     await flushPromises()
 
-    expect(wrapper.find('.w-tiptap-editor__table-picker').exists()).toBe(false)
+    expect(document.body.querySelector('.w-tiptap-editor__table-picker')).toBeNull()
     expect(wrapper.findAll('.ProseMirror table')).toHaveLength(1)
     expect(wrapper.findAll('.ProseMirror table tr')).toHaveLength(2)
     expect(wrapper.findAll('.ProseMirror table tr:first-child th')).toHaveLength(4)
     wrapper.unmount()
   })
 
-  it('applies font size, paragraph style and sub/superscript marks', async () => {
+  it('applies font size, paragraph style and sub/superscript marks via custom dropdowns', async () => {
     const wrapper = mountEditor()
     await waitForEditor(wrapper)
 
@@ -249,18 +252,30 @@ describe('TiptapEditor', () => {
     editor.commands.selectAll()
     await nextTick()
 
-    await wrapper.get('select[aria-label="字号"]').setValue('24px')
+    await wrapper.get('button[aria-label="字号"]').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>('.w-tiptap-editor__floating [data-option-value="24px"]')!
+      .click()
     await flushPromises()
     expect(editor.getAttributes('textStyle').fontSize).toBe('24px')
     expect(exposed(wrapper).getHTML()).toContain('font-size: 24px')
 
     editor.commands.selectAll()
     await nextTick()
-    await wrapper.get('select[aria-label="字号"]').setValue('')
+    await wrapper.get('button[aria-label="字号"]').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>('.w-tiptap-editor__floating [data-option-value=""]')!
+      .click()
     await flushPromises()
     expect(editor.getAttributes('textStyle').fontSize).toBeUndefined()
 
-    await wrapper.get('select[aria-label="段落样式"]').setValue('2')
+    await wrapper.get('button[aria-label="段落样式"]').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>('.w-tiptap-editor__floating [data-option-value="2"]')!
+      .click()
     await flushPromises()
     expect(editor.getHTML()).toContain('<h2>')
 
@@ -278,7 +293,7 @@ describe('TiptapEditor', () => {
     wrapper.unmount()
   })
 
-  it('indents blocks and inserts an emoji from the toolbar', async () => {
+  it('indents blocks and inserts an emoji from the teleported emoji picker', async () => {
     const wrapper = mountEditor()
     await waitForEditor(wrapper)
 
@@ -297,17 +312,17 @@ describe('TiptapEditor', () => {
 
     await wrapper.get('[aria-label="表情"]').trigger('click')
     await flushPromises()
-    const emoji = wrapper.get('.w-tiptap-editor__emoji')
-    const emojiText = emoji.text()
-    await emoji.trigger('click')
+    const emoji = document.body.querySelector<HTMLButtonElement>('.w-tiptap-editor__emoji')!
+    const emojiText = emoji.textContent ?? ''
+    emoji.click()
     await flushPromises()
 
     expect(editor.getText()).toContain(emojiText)
-    expect(wrapper.find('.w-tiptap-editor__emoji-panel').exists()).toBe(false)
+    expect(document.body.querySelector('.w-tiptap-editor__emoji-panel')).toBeNull()
     wrapper.unmount()
   })
 
-  it('applies and clears a built-in font family from the toolbar', async () => {
+  it('applies and clears a built-in font family from the custom dropdown', async () => {
     const wrapper = mountEditor()
     await waitForEditor(wrapper)
 
@@ -315,12 +330,15 @@ describe('TiptapEditor', () => {
     editor.commands.selectAll()
     await nextTick()
 
-    const select = wrapper.get('select[aria-label="字体"]')
-    const options = select.findAll('option')
+    await wrapper.get('button[aria-label="字体"]').trigger('click')
+    await flushPromises()
+
+    const options = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>('.w-tiptap-editor__dropdown-item'),
+    )
     expect(options).toHaveLength(8)
 
-    const arialValue = options.find((option) => option.text() === 'Arial')!.attributes('value')!
-    await select.setValue(arialValue)
+    options.find((option) => option.textContent?.includes('Arial'))!.click()
     await flushPromises()
 
     expect(editor.getAttributes('textStyle').fontFamily).toContain('Arial')
@@ -328,11 +346,77 @@ describe('TiptapEditor', () => {
 
     editor.commands.selectAll()
     await nextTick()
-    await select.setValue('')
+    await wrapper.get('button[aria-label="字体"]').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>('.w-tiptap-editor__floating [data-option-value=""]')!
+      .click()
     await flushPromises()
 
     expect(editor.getAttributes('textStyle').fontFamily).toBeUndefined()
     expect(exposed(wrapper).getHTML()).not.toContain('font-family')
+    wrapper.unmount()
+  })
+
+  it('supports text color palette, multi-color highlight, link editing, justify align, and clear formatting', async () => {
+    const wrapper = mountEditor()
+    await waitForEditor(wrapper)
+
+    const editor = exposed(wrapper).editor!
+    editor.commands.selectAll()
+    await nextTick()
+
+    // Text color palette
+    await wrapper.get('button[aria-label="文字颜色"]').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>('.w-tiptap-editor__color-swatch[aria-label="#5a54f9"]')!
+      .click()
+    await flushPromises()
+    expect(editor.getAttributes('textStyle').color).toBe('#5a54f9')
+
+    // Multi-color highlight palette
+    editor.commands.selectAll()
+    await nextTick()
+    await wrapper.get('button[aria-label="高亮颜色"]').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>('.w-tiptap-editor__color-swatch[aria-label="#bbf7d0"]')!
+      .click()
+    await flushPromises()
+    expect(editor.isActive('highlight', { color: '#bbf7d0' })).toBe(true)
+
+    // Link apply, re-open edit, and remove
+    editor.commands.selectAll()
+    await nextTick()
+    await wrapper.get('button[aria-label="链接"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('.w-tiptap-editor__link-input').setValue('https://example.com')
+    await wrapper.get('.w-tiptap-editor__link-form').trigger('submit')
+    await flushPromises()
+    expect(editor.isActive('link')).toBe(true)
+
+    await wrapper.get('button[aria-label="链接"]').trigger('click')
+    await flushPromises()
+    expect((wrapper.get('.w-tiptap-editor__link-input').element as HTMLInputElement).value).toBe(
+      'https://example.com',
+    )
+    await wrapper.get('button.is-danger').trigger('click')
+    await flushPromises()
+    expect(editor.isActive('link')).toBe(false)
+
+    // Justify alignment & clear formatting resets alignment + marks
+    await wrapper.get('button[aria-label="两端对齐"]').trigger('click')
+    await flushPromises()
+    expect(editor.isActive({ textAlign: 'justify' })).toBe(true)
+
+    editor.commands.selectAll()
+    await nextTick()
+    await wrapper.get('button[aria-label="清除格式"]').trigger('click')
+    await flushPromises()
+    expect(editor.isActive('highlight')).toBe(false)
+    expect(editor.isActive({ textAlign: 'justify' })).toBe(false)
+
     wrapper.unmount()
   })
 

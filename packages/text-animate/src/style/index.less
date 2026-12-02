@@ -1,0 +1,242 @@
+.w-text-animate {
+  --w-text-animate-duration: var(--w-duration-slow, 300ms);
+  --w-text-animate-easing: var(--w-easing-out, cubic-bezier(0.22, 1, 0.36, 1));
+  --w-text-animate-spring-easing: var(--w-easing-emphasized, cubic-bezier(0.34, 1.56, 0.64, 1));
+  --w-text-animate-distance: 20px;
+  --w-text-animate-blur: 10px;
+  --w-text-animate-scale-up: 0.5;
+  --w-text-animate-scale-down: 1.5;
+
+  position: relative;
+
+  &__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  &__segment {
+    display: inline-block;
+    white-space: pre;
+
+    &--line {
+      display: block;
+      white-space: pre-wrap;
+    }
+
+    &--text {
+      display: inline-block;
+      white-space: pre-wrap;
+    }
+  }
+
+  &__space {
+    white-space: pre-wrap;
+  }
+}
+
+/* Opt in to entrance motion only when the user has not requested reduced motion,
+ * so SSR, static views, and reduced-motion users always see final readable text. */
+@media (prefers-reduced-motion: no-preference) {
+  .w-text-animate.is-waiting:not(.is-disabled) .w-text-animate__segment {
+    opacity: 0;
+  }
+
+  .w-text-animate.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-duration: var(--w-text-animate-duration);
+    animation-delay: var(--w-text-animate-segment-delay, 0ms);
+    animation-timing-function: var(--w-text-animate-easing);
+    animation-fill-mode: both;
+  }
+
+  .w-text-animate.is-active:not(.is-complete):not(.is-disabled) .w-text-animate__segment {
+    will-change: transform, opacity;
+  }
+
+  .w-text-animate--fade-in.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-fade-in;
+  }
+
+  .w-text-animate--fade-in.is-active:not(.is-complete):not(.is-disabled) .w-text-animate__segment {
+    will-change: opacity;
+  }
+
+  .w-text-animate--blur-in.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-blur-in;
+  }
+
+  .w-text-animate--blur-in.is-active:not(.is-complete):not(.is-disabled) .w-text-animate__segment {
+    will-change: filter, opacity;
+  }
+
+  .w-text-animate--blur-in-up.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-blur-in-up;
+  }
+
+  .w-text-animate--blur-in-up.is-active:not(.is-complete):not(.is-disabled)
+    .w-text-animate__segment {
+    will-change: transform, filter, opacity;
+  }
+
+  .w-text-animate--blur-in-down.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-blur-in-down;
+  }
+
+  .w-text-animate--blur-in-down.is-active:not(.is-complete):not(.is-disabled)
+    .w-text-animate__segment {
+    will-change: transform, filter, opacity;
+  }
+
+  .w-text-animate--slide-up.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-slide-up;
+  }
+
+  .w-text-animate--slide-down.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-slide-down;
+  }
+
+  .w-text-animate--slide-left.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-slide-left;
+  }
+
+  .w-text-animate--slide-right.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-slide-right;
+  }
+
+  .w-text-animate--scale-up.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-scale-up;
+    animation-timing-function: var(--w-text-animate-spring-easing);
+  }
+
+  .w-text-animate--scale-down.is-active:not(.is-disabled) .w-text-animate__segment {
+    animation-name: w-text-animate-scale-down;
+  }
+}
+
+@keyframes w-text-animate-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes w-text-animate-blur-in {
+  from {
+    opacity: 0;
+    filter: blur(var(--w-text-animate-blur));
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes w-text-animate-blur-in-up {
+  from {
+    opacity: 0;
+    filter: blur(var(--w-text-animate-blur));
+    transform: translate3d(0, var(--w-text-animate-distance), 0);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes w-text-animate-blur-in-down {
+  from {
+    opacity: 0;
+    filter: blur(var(--w-text-animate-blur));
+    transform: translate3d(0, calc(var(--w-text-animate-distance) * -1), 0);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes w-text-animate-slide-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--w-text-animate-distance), 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes w-text-animate-slide-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--w-text-animate-distance) * -1), 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes w-text-animate-slide-left {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--w-text-animate-distance), 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes w-text-animate-slide-right {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--w-text-animate-distance) * -1), 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes w-text-animate-scale-up {
+  from {
+    opacity: 0;
+    transform: scale(var(--w-text-animate-scale-up));
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes w-text-animate-scale-down {
+  from {
+    opacity: 0;
+    transform: scale(var(--w-text-animate-scale-down));
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

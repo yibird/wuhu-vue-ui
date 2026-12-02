@@ -8,7 +8,7 @@ export type ComparisonClassValue =
   | (string | Record<string, boolean>)[]
 
 /** Semantic class names for the slider parts. */
-export interface ImgComparisonSliderClasses {
+export interface ImageComparisonSliderClasses {
   root?: ComparisonClassValue
   before?: ComparisonClassValue
   after?: ComparisonClassValue
@@ -19,7 +19,7 @@ export interface ImgComparisonSliderClasses {
 }
 
 /** Semantic inline styles for the slider parts. */
-export interface ImgComparisonSliderStyles {
+export interface ImageComparisonSliderStyles {
   root?: StyleValue
   before?: StyleValue
   after?: StyleValue
@@ -30,12 +30,13 @@ export interface ImgComparisonSliderStyles {
 }
 
 /**
- * Pointer gestures that start inside `before` / `after` slot content are
- * ignored when the target matches `a`, `button`, `input`, `select`, `textarea`,
- * `[role="button"]` or `[contenteditable]`. Add `data-w-comparison-ignore` to
- * any other element that should keep its own pointer behavior and focus.
+ * Only dragging the handle (divider line or knob) or using keyboard arrows
+ * updates the comparison position. Clicking the image area does not move the
+ * divider or steal focus from slot content. Add `data-w-comparison-ignore` to
+ * custom interactive elements inside the `handle` slot that should keep their
+ * own pointer behavior.
  */
-export interface ImgComparisonSliderProps {
+export interface ImageComparisonSliderProps {
   /** Accessible name of the slider. Defaults to `图片对比滑块`. */
   ariaLabel?: string
   /** Position of the divider, as a percentage from 0 to 100. Supports `v-model:value`. */
@@ -53,17 +54,17 @@ export interface ImgComparisonSliderProps {
   /** Keyboard arrow increment, as a percentage. */
   keyboardStep?: number
   /** Semantic class names for the slider parts. */
-  classes?: ImgComparisonSliderClasses
+  classes?: ImageComparisonSliderClasses
   /** Semantic inline styles for the slider parts. */
-  styles?: ImgComparisonSliderStyles
+  styles?: ImageComparisonSliderStyles
 }
 
-export interface ImgComparisonSliderSlotProps {
+export interface ImageComparisonSliderSlotProps {
   position: number
   direction: ComparisonDirection
 }
 
-export interface ImgComparisonSliderEmits {
+export interface ImageComparisonSliderEmits {
   'update:value': [value: number]
   /** Emitted continuously while dragging. */
   change: [value: number]

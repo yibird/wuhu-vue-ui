@@ -15,7 +15,7 @@ npm install @wuhu-vue-ui/img-comparison-slider
 ## 使用
 
 ```ts
-import { ImgComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
+import { ImageComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
 ```
 
 浏览器入口会自动引入样式；也可以单独引入 `@wuhu-vue-ui/img-comparison-slider/style.css`。

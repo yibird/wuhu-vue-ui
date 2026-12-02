@@ -6,195 +6,180 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowRef,
+  useAttrs,
   watch,
   type ComponentPublicInstance,
   type CSSProperties,
-  type VNodeChild,
 } from 'vue'
-import { toCssUnit, useKeyboardNavigation } from '@wuhu-vue-ui/core'
+import { toCssUnit, useControllableState, useDismissable } from '@wuhu-vue-ui/core'
 import { Empty } from '@wuhu-vue-ui/empty'
-import { vTooltip } from '@wuhu-vue-ui/tooltip'
+import { SlidingHighlight, type SlidingHighlightInstance } from '@wuhu-vue-ui/sliding-highlight'
+import CommandMenuItemRow from './CommandMenuItem.vue'
+import CommandMenuSearch from './CommandMenuSearch.vue'
 import type {
-  CommandMenuEmptySlotProps,
+  CommandMenuCloseReason,
+  CommandMenuExpose,
   CommandMenuItem,
-  CommandMenuItemSlotProps,
   CommandMenuKey,
   CommandMenuProps,
+  CommandMenuSlots,
 } from './types'
+import { useCommandFilter } from './useCommandFilter'
+import { useCommandNavigation } from './useCommandNavigation'
+import { trapTab } from './useFocusTrap'
+import { lockScroll, unlockScroll } from './useScrollLock'
+
+defineOptions({
+  inheritAttrs: false,
+})
 
 const props = withDefaults(defineProps<CommandMenuProps>(), {
   value: undefined,
+  open: undefined,
+  description: undefined,
   placeholder: '搜索命令...',
-  emptyText: '未找到匹配的命令',
-  autoFocus: false,
   filterable: true,
+  filter: undefined,
   disabled: false,
-  escapeBehavior: 'clear',
-  maxHeight: 360,
+  closeOnSelect: true,
+  width: 500,
+  height: undefined,
+  maxHeight: 320,
+  zIndex: 1001,
+  teleportTo: 'body',
+  classes: undefined,
+  styles: undefined,
 })
 
 const emit = defineEmits<{
+  'update:open': [open: boolean]
   'update:value': [key: CommandMenuKey]
   select: [item: CommandMenuItem]
   search: [value: string]
-  escape: [event: KeyboardEvent]
-  close: []
+  open: []
+  close: [reason: CommandMenuCloseReason]
 }>()
 
-defineSlots<{
-  /** Replaces the content of every command row. */
-  item?: (props: CommandMenuItemSlotProps) => VNodeChild
-  /** Replaces the empty-result message. */
-  empty?: (props: CommandMenuEmptySlotProps) => VNodeChild
-  /** Content pinned below the result list. */
-  footer?: () => VNodeChild
-}>()
-
-interface DisplayGroup {
-  key: string
-  label?: string
-  items: CommandMenuItem[]
-}
-
-const UNGROUPED_GROUP_KEY = '__w-command-menu-ungrouped__'
-const ALL_ITEMS_GROUP_KEY = '__w-command-menu-all__'
+const slots = defineSlots<CommandMenuSlots>()
+const attrs = useAttrs()
 
 const instance = getCurrentInstance()
 const uid = `w-command-menu-${instance?.uid ?? 0}`
 
+const panelRef = ref<HTMLElement | null>(null)
+const searchRef = ref<InstanceType<typeof CommandMenuSearch> | null>(null)
+const slidingHighlightRef = ref<(ComponentPublicInstance & SlidingHighlightInstance) | null>(null)
+const triggerEl = shallowRef<HTMLElement | null>(null)
+const pendingReason = ref<CommandMenuCloseReason | null>(null)
 const query = ref('')
-const hoveredKey = ref<CommandMenuKey | null>(null)
-let highlightFromHover = false
 const composing = ref(false)
-/**
- * Two independent indexes over the flattened, enabled item list:
- * - selectedIndex is derived from `value`.
- * - highlightIndex is the keyboard cursor and starts empty.
- */
-const highlightIndex = ref<number | null>(null)
-const inputRef = ref<HTMLInputElement>()
-const listRef = ref<HTMLElement>()
-const optionRefs = new Map<CommandMenuKey, HTMLElement>()
 
-function itemSources(item: CommandMenuItem): string[] {
-  return [item.label, item.description, ...(item.keywords ?? [])].filter(
-    (source): source is string => Boolean(source),
-  )
-}
+let runId = 0
+let scrollLocked = false
+let unmounted = false
 
-const normalizedQuery = computed(() => query.value.trim().toLowerCase())
-
-/**
- * Default matching: every whitespace-separated token must appear somewhere in
- * the label, description or keywords (case-insensitive).
- */
-function defaultFilter(item: CommandMenuItem, search: string): boolean {
-  const haystack = itemSources(item).join('\n').toLowerCase()
-  return search.split(/\s+/).every((token) => haystack.includes(token))
-}
-
-const filteredItems = computed<CommandMenuItem[]>(() => {
-  if (!props.filterable || !normalizedQuery.value) return props.items
-
-  const filter = props.filter ?? defaultFilter
-  return props.items.filter((item) => filter(item, normalizedQuery.value))
+const openState = useControllableState<boolean>({
+  value: () => props.open,
+  defaultValue: false,
+  onChange: (value) => emit('update:open', value),
 })
+const isOpen = openState.value
 
-/**
- * Groups keep their first-appearance order. Ungrouped items are collected
- * into an anonymous bucket inserted where the first ungrouped item appears;
- * they are never dropped. Duplicate group names intentionally merge.
- */
-const hasGroups = computed(() => filteredItems.value.some((item) => Boolean(item.group?.trim())))
+const overlayStyle = computed<CSSProperties>(() => ({
+  zIndex: props.zIndex,
+}))
 
-const groups = computed<DisplayGroup[]>(() => {
-  if (!hasGroups.value) {
-    return [{ key: ALL_ITEMS_GROUP_KEY, items: filteredItems.value }]
-  }
-
-  const result: DisplayGroup[] = []
-  const byKey = new Map<string, DisplayGroup>()
-
-  for (const item of filteredItems.value) {
-    const label = item.group?.trim()
-    const key = label ? `group:${label}` : UNGROUPED_GROUP_KEY
-    let group = byKey.get(key)
-
-    if (!group) {
-      group = { key, label: label || undefined, items: [] }
-      byKey.set(key, group)
-      result.push(group)
-    }
-
-    group.items.push(item)
-  }
-
-  return result
-})
-
-// Groups are a pure display concern. Navigation always works on one flattened
-// sequence so group headings never become keyboard stops and the cursor can
-// move freely across group boundaries.
-const flatItems = computed<CommandMenuItem[]>(() => groups.value.flatMap((group) => group.items))
-
-const enabledItems = computed<CommandMenuItem[]>(() =>
-  props.disabled ? [] : flatItems.value.filter((item) => !item.disabled),
-)
-
-const selectedKey = computed(() => props.value)
-
-const selectedIndex = computed(() => {
-  const value = props.value
-  if (value === undefined) return -1
-  return enabledItems.value.findIndex((item) => item.key === value)
-})
-
-const highlightItem = computed<CommandMenuItem | null>(() => {
-  const index = highlightIndex.value
-  if (index === null) return null
-  return enabledItems.value[index] ?? null
-})
-
-const highlightKey = computed(() => highlightItem.value?.key ?? null)
-
-const optionIds = computed(() => {
-  const ids = new Map<CommandMenuKey, string>()
-
-  flatItems.value.forEach((item, index) => {
-    ids.set(item.key, `${uid}-option-${index}`)
-  })
-
-  return ids
-})
-
-const optionIndexes = computed(() => {
-  const indexes = new Map<CommandMenuKey, number>()
-
-  flatItems.value.forEach((item, index) => {
-    indexes.set(item.key, index)
-  })
-
-  return indexes
-})
-
-const activeOptionId = computed(() =>
-  highlightItem.value ? optionIds.value.get(highlightItem.value.key) : undefined,
-)
+const panelStyle = computed<CSSProperties>(() => ({
+  width: toCssUnit(props.width),
+  height: toCssUnit(props.height),
+}))
 
 const listStyle = computed<CSSProperties>(() => ({
   maxHeight: toCssUnit(props.maxHeight),
 }))
 
+const dialogLabel = computed(() => {
+  const label = attrs['aria-label']
+  return typeof label === 'string' ? label : '命令面板'
+})
+
+const restAttrs = computed(() => {
+  const { class: _class, style: _style, ...rest } = attrs
+  return rest
+})
+
+const { groups, flatItems, enabledItems, optionIds, optionIndexes } = useCommandFilter({
+  items: () => props.items,
+  query,
+  filterable: () => props.filterable,
+  filter: () => props.filter,
+  disabled: () => props.disabled,
+  uid,
+})
+
+function updateQuery(value: string) {
+  if (query.value === value) return
+  query.value = value
+  emit('search', value)
+}
+
+function selectItem(item: CommandMenuItem) {
+  if (props.disabled || item.disabled) return
+  emit('update:value', item.key)
+  emit('select', item)
+  if (props.closeOnSelect) close('select')
+}
+
+function getListElement(): HTMLElement | undefined {
+  const el = slidingHighlightRef.value?.$el
+  return el instanceof HTMLElement ? el : undefined
+}
+
+const {
+  hoveredKey,
+  highlightKey,
+  activeOptionId,
+  isItemDisabled,
+  handleItemHover,
+  clearHover,
+  handleListMouseOver,
+  handleKeydown,
+  setOptionRef,
+  reset: resetNavigation,
+} = useCommandNavigation({
+  flatItems,
+  enabledItems,
+  optionIds,
+  selectedValue: () => props.value,
+  disabled: () => props.disabled,
+  composing,
+  inputEl: () => searchRef.value?.inputRef,
+  listEl: getListElement,
+  slidingHighlight: () => slidingHighlightRef.value,
+  onSelect: selectItem,
+})
+
 function groupHeadingId(index: number): string {
   return `${uid}-group-${index}`
 }
 
-function isItemDisabled(item: CommandMenuItem): boolean {
-  return props.disabled || Boolean(item.disabled)
+function getActiveElement(): HTMLElement | null {
+  if (typeof document === 'undefined') return null
+  return document.activeElement instanceof HTMLElement ? document.activeElement : null
 }
 
-function focus() {
-  inputRef.value?.focus({ preventScroll: true })
+function restoreTrigger() {
+  const target = triggerEl.value
+  if (target?.isConnected) target.focus({ preventScroll: true })
+}
+
+function focusContent() {
+  if (props.disabled) {
+    panelRef.value?.focus({ preventScroll: true })
+    return
+  }
+  searchRef.value?.focus()
 }
 
 function clearSearch() {
@@ -203,429 +188,273 @@ function clearSearch() {
 
 function handleClear() {
   clearSearch()
-  focus()
+  focusContent()
 }
 
-/**
- * Dragging the native scrollbar moves focus to the document body in most
- * browsers, which would stop arrow keys from reaching the menu. Restore focus
- * after pointer interaction unless the user intentionally focused something
- * inside the list (for example a custom item action).
- */
+function handleCompositionEnd(value: string) {
+  composing.value = false
+  updateQuery(value)
+}
+
 function handleListMouseUp() {
   if (props.disabled) return
-
   const active = document.activeElement
-  if (active === inputRef.value) return
-  if (active instanceof HTMLElement && listRef.value?.contains(active)) return
-  focus()
+  if (active === searchRef.value?.inputRef) return
+  if (active instanceof HTMLElement && getListElement()?.contains(active)) return
+  focusContent()
 }
 
-function updateQuery(value: string) {
-  if (query.value === value) return
-  query.value = value
-  emit('search', value)
+function enterOpen() {
+  if (typeof window === 'undefined') return
+
+  triggerEl.value = getActiveElement()
+  if (!scrollLocked) {
+    lockScroll()
+    scrollLocked = true
+  }
+
+  const id = ++runId
+  void nextTick(() => {
+    if (unmounted || id !== runId || !isOpen.value) return
+    focusContent()
+    emit('open')
+  })
 }
 
-function handleInput(event: Event) {
-  updateQuery((event.target as HTMLInputElement).value)
+function leaveOpen(reason: CommandMenuCloseReason) {
+  if (scrollLocked) {
+    unlockScroll()
+    scrollLocked = false
+  }
+  runId += 1
+  query.value = ''
+  resetNavigation()
+  emit('close', reason)
+
+  if (reason === 'backdrop') return
+
+  void nextTick(() => {
+    if (unmounted || isOpen.value) return
+    restoreTrigger()
+  })
 }
 
-function handleCompositionStart() {
-  composing.value = true
-}
+watch(isOpen, (value) => {
+  if (value) {
+    enterOpen()
+    return
+  }
+  const reason = pendingReason.value ?? 'api'
+  pendingReason.value = null
+  leaveOpen(reason)
+})
 
-function handleCompositionEnd(event: CompositionEvent) {
-  composing.value = false
-  // Safari/Firefox may order the final input event differently; resync once.
-  updateQuery((event.target as HTMLInputElement).value)
-}
-
-function handleKeydown(event: KeyboardEvent) {
+function open() {
   if (props.disabled) return
+  if (isOpen.value) {
+    focusContent()
+    return
+  }
+  openState.setValue(true)
+}
 
-  // Ignore Enter/arrows while an IME candidate list is open.
-  if (event.isComposing || composing.value || event.keyCode === 229) return
+function close(reason: CommandMenuCloseReason = 'api') {
+  if (!isOpen.value) return
+  pendingReason.value = reason
+  openState.setValue(false)
+}
+
+useDismissable({
+  enabled: isOpen,
+  ignore: panelRef,
+  escape: false,
+  onDismiss: () => close('backdrop'),
+})
+
+function handleWindowKeydown(event: KeyboardEvent) {
+  if (!isOpen.value || event.defaultPrevented || event.repeat) return
+  if (event.isComposing || event.keyCode === 229) return
 
   if (event.key === 'Escape') {
-    handleEscape(event)
-    return
-  }
-
-  // A handler inside the list already consumed the key.
-  if (event.defaultPrevented) return
-
-  /*
-   * Navigation belongs to the combobox input, but the handler sits on the root
-   * so keys bubbling from the root still work. Interactive children (the clear
-   * button, actions rendered by the item slot) must keep their own Enter/Space
-   * behaviour instead of activating the highlighted command.
-   */
-  const target = event.target
-  if (
-    target instanceof HTMLElement &&
-    target !== inputRef.value &&
-    target.closest('button, a, input, textarea, select, [role="button"], [contenteditable="true"]')
-  ) {
-    return
-  }
-
-  if (listNavigation.handleKeydown(event)) {
-    // Keep the key from reaching outer shortcut or scroll handlers.
-    event.stopPropagation()
-  }
-}
-
-function setHighlightIndex(index: number | null) {
-  const length = enabledItems.value.length
-  highlightIndex.value = index === null || index < 0 || index >= length ? null : index
-  // The pointer may still rest over another row; drop that stale hover state so
-  // only the keyboard-highlighted row stays highlighted.
-  hoveredKey.value = null
-  highlightFromHover = false
-}
-
-const listNavigation = useKeyboardNavigation<CommandMenuItem>({
-  items: enabledItems,
-  activeIndex: () => {
-    if (highlightIndex.value !== null) return highlightIndex.value
-    return selectedIndex.value >= 0 ? selectedIndex.value : null
-  },
-  loop: true,
-  onHighlight: (index: number) => setHighlightIndex(index),
-  onActivate: (item: CommandMenuItem) => selectItem(item),
-  isComposing: () => composing.value,
-})
-
-function handleEscape(event: KeyboardEvent) {
-  emit('escape', event)
-
-  if (props.escapeBehavior === 'close') {
     event.preventDefault()
-    emit('close')
+    close('escape')
     return
   }
 
-  if (props.escapeBehavior === 'clear' && query.value) {
-    event.preventDefault()
-    updateQuery('')
+  if (event.key === 'Tab') {
+    trapTab(event, panelRef.value)
   }
 }
-
-function selectItem(item: CommandMenuItem) {
-  if (isItemDisabled(item)) return
-
-  emit('update:value', item.key)
-  emit('select', item)
-}
-
-function handleItemHover(item: CommandMenuItem) {
-  if (isItemDisabled(item)) {
-    hoveredKey.value = null
-    return
-  }
-
-  // Keep the keyboard highlight in sync while the pointer moves between rows.
-  hoveredKey.value = item.key
-  highlightFromHover = true
-  const index = enabledItems.value.findIndex((candidate) => candidate.key === item.key)
-  if (index >= 0) highlightIndex.value = index
-}
-
-function clearHover() {
-  hoveredKey.value = null
-  // A highlight produced by hovering should disappear with the pointer; a
-  // keyboard-driven highlight stays until the user navigates elsewhere.
-  if (highlightFromHover) {
-    highlightIndex.value = null
-    highlightFromHover = false
-  }
-}
-
-function handleListMouseOver(event: MouseEvent) {
-  const target = event.target as Element | null
-  if (!target?.closest('[role="option"]')) clearHover()
-}
-
-function setOptionRef(el: Element | ComponentPublicInstance | null, key: CommandMenuKey) {
-  if (el instanceof HTMLElement) {
-    optionRefs.set(key, el)
-  } else {
-    optionRefs.delete(key)
-  }
-}
-
-function scrollActiveIntoView() {
-  const list = listRef.value
-  const key = highlightKey.value
-
-  if (!list || key === null) return
-
-  const option = optionRefs.get(key)
-  if (!option) return
-
-  // For the first row of a group, reveal the group heading too. Otherwise
-  // scrolling from the bottom to the top leaves the heading clipped above the
-  // viewport even though the row itself is visible.
-  const previous = option.previousElementSibling
-  const anchor =
-    previous instanceof HTMLElement && previous.classList.contains('w-command-menu__group-label')
-      ? previous
-      : option
-
-  const listRect = list.getBoundingClientRect()
-  const optionRect = option.getBoundingClientRect()
-  const anchorRect = anchor.getBoundingClientRect()
-
-  // Scrolling down still follows the row itself (the heading sits above it);
-  // scrolling up reveals the heading when the row is first in its group.
-  if (optionRect.bottom > listRect.bottom) {
-    list.scrollTop += optionRect.bottom - listRect.bottom
-  } else if (anchorRect.top < listRect.top) {
-    list.scrollTop -= listRect.top - anchorRect.top
-  }
-}
-
-// Reset a stale highlight when the visible set changes. The highlight index is
-// not persisted across filtering because the same index may point at a
-// different row; falling back to the selected row keeps it deterministic.
-watch(enabledItems, () => {
-  if (highlightIndex.value === null) return
-  setHighlightIndex(selectedIndex.value)
-})
-
-// Duplicate keys break option ids, selection and `aria-activedescendant`.
-// Warn (do not throw) so existing consumers keep working in development.
-watch(
-  () => props.items,
-  (items) => {
-    if (!import.meta.env.DEV) return
-
-    const seen = new Set<CommandMenuKey>()
-    const duplicates = new Set<CommandMenuKey>()
-
-    for (const item of items) {
-      if (seen.has(item.key)) duplicates.add(item.key)
-      else seen.add(item.key)
-    }
-
-    if (duplicates.size > 0) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        `[CommandMenu] Duplicate item key(s): ${[...duplicates]
-          .map((key) => String(key))
-          .join(', ')}. Keys must be unique for selection and ARIA to work correctly.`,
-      )
-    }
-  },
-  { immediate: true },
-)
-
-watch([highlightIndex, flatItems], async () => {
-  await nextTick()
-  scrollActiveIntoView()
-})
-
-watch(
-  () => props.disabled,
-  (disabled) => {
-    if (disabled) hoveredKey.value = null
-  },
-)
 
 onMounted(() => {
-  if (props.autoFocus && !props.disabled) focus()
+  window.addEventListener('keydown', handleWindowKeydown)
+  if (isOpen.value) enterOpen()
 })
 
 onBeforeUnmount(() => {
-  optionRefs.clear()
+  unmounted = true
+  runId += 1
+  window.removeEventListener('keydown', handleWindowKeydown)
+  if (scrollLocked) {
+    unlockScroll()
+    scrollLocked = false
+  }
 })
 
-defineExpose({
-  focus,
+defineExpose<CommandMenuExpose>({
+  open,
+  close,
+  focus: focusContent,
   clearSearch,
+  get isOpen() {
+    return isOpen.value
+  },
 })
 </script>
 
 <template>
-  <div
-    class="w-command-menu"
-    :class="[{ 'is-disabled': disabled }, props.classes?.root]"
-    :style="props.styles?.root"
-    @keydown="handleKeydown"
+  <Teleport
+    :to="props.teleportTo === false ? 'body' : props.teleportTo"
+    :disabled="props.teleportTo === false"
   >
-    <div
-      class="w-command-menu__search"
-      :class="props.classes?.search"
-      :style="props.styles?.search"
-    >
-      <svg
-        class="w-command-menu__search-icon"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-        stroke-linecap="round"
-        aria-hidden="true"
-        focusable="false"
+    <Transition name="w-command-menu" appear>
+      <div
+        v-if="isOpen"
+        class="w-command-menu"
+        :class="[{ 'is-disabled': disabled }, props.classes?.overlay]"
+        :style="[overlayStyle, props.styles?.overlay]"
       >
-        <circle cx="8.75" cy="8.75" r="5.25" />
-        <path d="m12.75 12.75 3.75 3.75" />
-      </svg>
-
-      <input
-        ref="inputRef"
-        class="w-command-menu__input"
-        :class="props.classes?.input"
-        :style="props.styles?.input"
-        type="text"
-        role="combobox"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        :value="query"
-        :placeholder="placeholder"
-        :disabled="disabled"
-        aria-label="搜索命令"
-        aria-autocomplete="list"
-        :aria-expanded="flatItems.length > 0"
-        :aria-controls="`${uid}-listbox`"
-        :aria-activedescendant="activeOptionId"
-        :aria-disabled="disabled || undefined"
-        @input="handleInput"
-        @compositionstart="handleCompositionStart"
-        @compositionend="handleCompositionEnd"
-      />
-
-      <button
-        v-if="query"
-        type="button"
-        class="w-command-menu__clear"
-        :class="props.classes?.clear"
-        :style="props.styles?.clear"
-        aria-label="清除搜索"
-        v-tooltip="'清除搜索'"
-        @mousedown.prevent
-        @click="handleClear"
-      >
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path
-            d="m4 4 8 8M12 4l-8 8"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          />
-        </svg>
-      </button>
-    </div>
-
-    <div
-      :id="`${uid}-listbox`"
-      ref="listRef"
-      class="w-command-menu__list"
-      :class="props.classes?.list"
-      :style="[listStyle, props.styles?.list]"
-      role="listbox"
-      aria-label="搜索命令"
-      @mouseleave="clearHover"
-      @mouseover="handleListMouseOver"
-      @mouseup="handleListMouseUp"
-    >
-      <template v-if="flatItems.length > 0">
         <div
-          v-for="(group, groupIndex) in groups"
-          :key="group.key"
-          class="w-command-menu__group"
-          :class="props.classes?.group"
-          :style="props.styles?.group"
-          :role="group.label ? 'group' : undefined"
-          :aria-labelledby="group.label ? groupHeadingId(groupIndex) : undefined"
+          class="w-command-menu__backdrop"
+          :class="props.classes?.backdrop"
+          :style="props.styles?.backdrop"
+          aria-hidden="true"
+        />
+
+        <div
+          ref="panelRef"
+          v-bind="restAttrs"
+          class="w-command-menu__panel"
+          :class="[attrs.class, props.classes?.panel]"
+          :style="[panelStyle, attrs.style, props.styles?.panel]"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="dialogLabel"
+          tabindex="-1"
+          @keydown="handleKeydown"
         >
-          <div
-            v-if="group.label"
-            :id="groupHeadingId(groupIndex)"
-            class="w-command-menu__group-label"
-            :class="props.classes?.groupLabel"
-            :style="props.styles?.groupLabel"
-            @mouseenter="clearHover"
+          <header
+            v-if="slots.header"
+            class="w-command-menu__header"
+            :class="props.classes?.header"
+            :style="props.styles?.header"
           >
-            {{ group.label }}
-          </div>
+            <slot name="header" :description="props.description" :close="() => close('api')" />
+          </header>
+
+          <CommandMenuSearch
+            ref="searchRef"
+            :query="query"
+            :placeholder="placeholder"
+            :disabled="disabled"
+            :expanded="flatItems.length > 0"
+            :listbox-id="`${uid}-listbox`"
+            :active-option-id="activeOptionId"
+            :classes="props.classes"
+            :styles="props.styles"
+            @update:query="updateQuery"
+            @clear="handleClear"
+            @compositionstart="composing = true"
+            @compositionend="handleCompositionEnd"
+          />
+
+          <SlidingHighlight
+            :id="`${uid}-listbox`"
+            ref="slidingHighlightRef"
+            :inset="0"
+            class="w-command-menu__list"
+            :class="props.classes?.list"
+            :classes="{ pill: 'w-command-menu__highlight-pill' }"
+            :style="[listStyle, props.styles?.list]"
+            role="listbox"
+            aria-label="搜索命令"
+            @mouseleave="clearHover"
+            @mouseover="handleListMouseOver"
+            @mouseup="handleListMouseUp"
+          >
+            <template v-if="flatItems.length > 0">
+              <div
+                v-for="(group, groupIndex) in groups"
+                :key="group.key"
+                class="w-command-menu__group"
+                :class="props.classes?.group"
+                :style="props.styles?.group"
+                :role="group.label ? 'group' : undefined"
+                :aria-labelledby="group.label ? groupHeadingId(groupIndex) : undefined"
+                @pointerover.stop
+              >
+                <div
+                  v-if="group.label"
+                  :id="groupHeadingId(groupIndex)"
+                  class="w-command-menu__group-label"
+                  :class="props.classes?.groupLabel"
+                  :style="props.styles?.groupLabel"
+                  @mouseenter="clearHover"
+                >
+                  {{ group.label }}
+                </div>
+
+                <CommandMenuItemRow
+                  v-for="item in group.items"
+                  :id="optionIds.get(item.key)"
+                  :key="item.key"
+                  :ref="(el) => setOptionRef(el, item.key)"
+                  :item="item"
+                  :index="optionIndexes.get(item.key) ?? 0"
+                  :active="item.key === highlightKey"
+                  :hovered="item.key === hoveredKey"
+                  :selected="item.key === props.value"
+                  :disabled="isItemDisabled(item)"
+                  :item-class="props.classes?.item"
+                  :item-style="props.styles?.item"
+                  @hover="handleItemHover"
+                  @select="selectItem"
+                >
+                  <template v-if="slots.item" #default="slotProps">
+                    <slot name="item" v-bind="slotProps" />
+                  </template>
+                </CommandMenuItemRow>
+              </div>
+            </template>
+          </SlidingHighlight>
 
           <div
-            v-for="item in group.items"
-            :id="optionIds.get(item.key)"
-            :key="item.key"
-            :ref="(el) => setOptionRef(el, item.key)"
-            class="w-command-menu__item"
-            :class="[
-              {
-                'is-active': item.key === highlightKey,
-                'is-hovered': item.key === hoveredKey,
-                'is-selected': item.key === selectedKey,
-                'is-disabled': isItemDisabled(item),
-              },
-              props.classes?.item,
-            ]"
-            :style="props.styles?.item"
-            role="option"
-            :aria-selected="item.key === selectedKey"
-            :aria-disabled="isItemDisabled(item) || undefined"
-            @mouseenter="handleItemHover(item)"
-            @mousedown.prevent
-            @click="selectItem(item)"
+            v-if="flatItems.length === 0"
+            class="w-command-menu__empty"
+            :class="props.classes?.empty"
+            :style="props.styles?.empty"
+            role="status"
           >
-            <slot
-              name="item"
-              :item="item"
-              :index="optionIndexes.get(item.key) ?? 0"
-              :active="item.key === highlightKey"
-              :selected="item.key === selectedKey"
-              :disabled="isItemDisabled(item)"
-              :select="() => selectItem(item)"
-            >
-              <span v-if="item.icon" class="w-command-menu__item-icon" aria-hidden="true">
-                <span v-if="typeof item.icon === 'string'">{{ item.icon }}</span>
-                <component :is="item.icon" v-else focusable="false" />
-              </span>
-
-              <span class="w-command-menu__item-content">
-                <span class="w-command-menu__item-label">{{ item.label }}</span>
-                <span v-if="item.description" class="w-command-menu__item-description">
-                  {{ item.description }}
-                </span>
-              </span>
-
-              <kbd v-if="item.shortcut" class="w-command-menu__shortcut">{{ item.shortcut }}</kbd>
+            <slot name="empty" :query="query">
+              <Empty
+                size="sm"
+                title="未找到匹配的命令"
+                :description="query ? '换个关键词试试' : '暂无可用的命令'"
+              />
             </slot>
           </div>
+
+          <footer
+            class="w-command-menu__footer"
+            :class="props.classes?.footer"
+            :style="props.styles?.footer"
+          >
+            <slot name="footer" :close="() => close('api')">
+              <span>↑ ↓ 导航 · Enter 选择 · Esc 关闭</span>
+            </slot>
+          </footer>
         </div>
-      </template>
-    </div>
-
-    <div
-      v-if="flatItems.length === 0"
-      class="w-command-menu__empty"
-      :class="props.classes?.empty"
-      :style="props.styles?.empty"
-      role="status"
-    >
-      <slot name="empty" :query="query">
-        <Empty
-          size="sm"
-          :title="emptyText"
-          :description="query ? '换个关键词试试' : '暂无可用的命令'"
-        />
-      </slot>
-    </div>
-
-    <div
-      v-if="$slots.footer"
-      class="w-command-menu__footer"
-      :class="props.classes?.footer"
-      :style="props.styles?.footer"
-    >
-      <slot name="footer" />
-    </div>
-  </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Button, Checkbox } from 'antdv-next'
-import { ImgComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
+import { ImageComparisonSlider } from '@wuhu-vue-ui/img-comparison-slider'
 
 const position = ref(35)
 const disabled = ref(false)
@@ -10,7 +10,7 @@ const presets = [0, 25, 50, 75, 100]
 
 <template>
   <div class="comparison-custom">
-    <ImgComparisonSlider
+    <ImageComparisonSlider
       v-model:value="position"
       before="/comparison-before.svg"
       after="/comparison-after.svg"
@@ -20,7 +20,7 @@ const presets = [0, 25, 50, 75, 100]
       <template #handle="{ position: value }">
         <span class="comparison-knob">{{ Math.round(value) }}%</span>
       </template>
-    </ImgComparisonSlider>
+    </ImageComparisonSlider>
 
     <div class="comparison-controls">
       <Button

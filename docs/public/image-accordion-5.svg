@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="星空下的湖面">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#020617"/>
+      <stop offset="0.7" stop-color="#1e1b4b"/>
+      <stop offset="1" stop-color="#4338ca"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.4">
+      <stop offset="0" stop-color="#a5b4fc" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#a5b4fc" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#night)"/>
+  <ellipse cx="400" cy="420" rx="300" ry="220" fill="url(#glow)"/>
+  <circle cx="400" cy="420" r="60" fill="#e0e7ff"/>
+  <g fill="#e0e7ff">
+    <circle cx="120" cy="180" r="3"/>
+    <circle cx="240" cy="120" r="2"/>
+    <circle cx="360" cy="240" r="2.5"/>
+    <circle cx="560" cy="160" r="3"/>
+    <circle cx="680" cy="260" r="2"/>
+    <circle cx="700" cy="120" r="2.5"/>
+    <circle cx="180" cy="320" r="2"/>
+    <circle cx="620" cy="360" r="2"/>
+  </g>
+  <path d="M0 760c180-30 320-30 480 0s220 30 320-10v250H0Z" fill="#020617" opacity="0.85"/>
+  <path d="M300 820c40-20 160-20 200 0" stroke="#818cf8" stroke-width="6" fill="none" opacity="0.5"/>
+</svg>

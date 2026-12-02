@@ -19,6 +19,7 @@ interface Message {
 
 const activeId = ref(1)
 const switching = ref(false)
+const searchOpen = ref(false)
 let switchTimer: number | undefined
 
 const activeConversation = computed(() =>
@@ -110,9 +111,17 @@ onBeforeUnmount(() => {
     <div class="scenario-app__body">
       <aside class="scenario-console__inbox">
         <div class="scenario-console__search">
+          <button
+            type="button"
+            class="button button--ghost button--small"
+            style="width: 100%; justify-content: flex-start"
+            @click="searchOpen = true"
+          >
+            <span>搜索会话...</span>
+          </button>
           <CommandMenu
+            v-model:open="searchOpen"
             :items="conversationCommands"
-            :auto-focus="false"
             placeholder="搜索会话..."
             aria-label="搜索会话"
             @select="selectFromCommand"

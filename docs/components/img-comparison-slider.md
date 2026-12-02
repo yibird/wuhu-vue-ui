@@ -1,4 +1,4 @@
-# Img Comparison Slider 图片对比
+# Image Comparison Slider 图片对比
 
 可拖拽、触摸与键盘操作的图片对比滑块，支持横向与纵向分割。
 
@@ -6,9 +6,7 @@
 
 拖拽、触摸或使用左右方向键调整分割位置。
 
-> 从插槽内的交互元素（`a`、`button`、`input`、`select`、`textarea`、`[role="button"]`、`[contenteditable]`）按下指针时，组件不会移动分割线，也不会抢走焦点；其它需要保留自身指针行为的元素可添加 `data-w-comparison-ignore`。
-
-> 在轨道任意位置按下指针会立即把分割线定位到指针处，之后可继续拖拽。
+> 仅拖拽手柄（分割线或圆钮）或使用键盘方向键才会调整分割位置；点击图片区域不会触发位置变更，也不会干扰 `before` / `after` 插槽内的交互元素。若在自定义 `handle` 插槽内放置交互控件，可添加 `data-w-comparison-ignore` 保留其自身指针行为。
 
 <demo vue="../demos/img-comparison-slider/horizontal.vue" />
 
@@ -33,7 +31,7 @@
 <demo vue="../demos/img-comparison-slider/styled.vue" />
 
 ```vue
-<ImgComparisonSlider
+<ImageComparisonSlider
   :classes="{ root: 'my-slider', line: 'my-line', knob: 'my-knob' }"
   :styles="{ line: { width: '3px' }, knob: { color: '#fff' } }"
 />
@@ -43,17 +41,17 @@
 
 ### Props
 
-| 属性           | 类型                         | 默认值             | 说明                                          |
-| -------------- | ---------------------------- | ------------------ | --------------------------------------------- |
-| `value`        | `number`                     | —（内部初值 `50`） | 分割线位置百分比 0–100，支持 `v-model:value`  |
-| `before`       | `string`                     | `''`               | 前图 URL，可被 `before` 插槽替换              |
-| `after`        | `string`                     | `''`               | 后图 URL，可被 `after` 插槽替换               |
-| `direction`    | `'horizontal' \| 'vertical'` | `'horizontal'`     | 滑动方向；同时决定使用左右或上下方向键        |
-| `disabled`     | `boolean`                    | `false`            | 禁用鼠标、触摸和键盘交互                      |
-| `aspectRatio`  | `string \| number`           | `'16 / 9'`         | CSS `aspect-ratio`；固定高度容器设为 `'auto'` |
-| `keyboardStep` | `number`                     | `1`                | 方向键每次移动百分比（最小 `0.01`）           |
-| `classes`      | `ImgComparisonSliderClasses` | —                  | 语义化类名，按部件注入                        |
-| `styles`       | `ImgComparisonSliderStyles`  | —                  | 语义化内联样式，按部件注入                    |
+| 属性           | 类型                           | 默认值             | 说明                                          |
+| -------------- | ------------------------------ | ------------------ | --------------------------------------------- |
+| `value`        | `number`                       | —（内部初值 `50`） | 分割线位置百分比 0–100，支持 `v-model:value`  |
+| `before`       | `string`                       | `''`               | 前图 URL，可被 `before` 插槽替换              |
+| `after`        | `string`                       | `''`               | 后图 URL，可被 `after` 插槽替换               |
+| `direction`    | `'horizontal' \| 'vertical'`   | `'horizontal'`     | 滑动方向；同时决定使用左右或上下方向键        |
+| `disabled`     | `boolean`                      | `false`            | 禁用鼠标、触摸和键盘交互                      |
+| `aspectRatio`  | `string \| number`             | `'16 / 9'`         | CSS `aspect-ratio`；固定高度容器设为 `'auto'` |
+| `keyboardStep` | `number`                       | `1`                | 方向键每次移动百分比（最小 `0.01`）           |
+| `classes`      | `ImageComparisonSliderClasses` | —                  | 语义化类名，按部件注入                        |
+| `styles`       | `ImageComparisonSliderStyles`  | —                  | 语义化内联样式，按部件注入                    |
 
 ### Emits
 
@@ -86,7 +84,7 @@
 | 变量                                  | 默认值                     | 说明         |
 | ------------------------------------- | -------------------------- | ------------ |
 | `--w-img-comparison-slider-radius`    | `var(--w-radius-lg, 12px)` | 根容器圆角   |
-| `--w-img-comparison-slider-knob-size` | `30px`（小屏 `36px`）      | 手柄圆钮尺寸 |
+| `--w-img-comparison-slider-knob-size` | `38px`（小屏 `42px`）      | 手柄圆钮尺寸 |
 
 ### 类名
 

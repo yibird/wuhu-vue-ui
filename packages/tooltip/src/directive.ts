@@ -1,13 +1,14 @@
 import { autoUpdate, computePosition } from '@floating-ui/vue'
 import type { Directive } from 'vue'
 import { addDescribedBy, removeDescribedBy, resolveTheme } from './a11y'
-import { createTooltipMiddleware } from './positioning'
+import { createTooltipMiddleware, getArrowStyles } from './positioning'
 import type { TooltipDirectiveValue, TooltipPlacement } from './types'
 
 interface NormalizedOptions {
   content: string
   placement: TooltipPlacement
   offset: number
+  arrow: boolean
   showDelay: number
   hideDelay: number
 }
@@ -15,6 +16,8 @@ interface NormalizedOptions {
 interface DirectiveState {
   options: NormalizedOptions | null
   floating: HTMLDivElement | null
+  contentEl: HTMLSpanElement | null
+  arrowEl: HTMLSpanElement | null
   stopAutoUpdate: (() => void) | undefined
   showTimer: ReturnType<typeof setTimeout> | undefined
   hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -45,6 +48,7 @@ function normalize(value: TooltipDirectiveValue): NormalizedOptions | null {
     content: options.content,
     placement: options.placement ?? 'top',
     offset: options.offset ?? DEFAULT_OFFSET,
+    arrow: options.arrow ?? true,
     showDelay: options.showDelay ?? DEFAULT_SHOW_DELAY,
     hideDelay: options.hideDelay ?? DEFAULT_HIDE_DELAY,
   }
@@ -54,20 +58,50 @@ function isDisabled(value: TooltipDirectiveValue): boolean {
   return typeof value === 'object' && value !== null && Boolean(value.disabled)
 }
 
+function syncArrowElement(state: DirectiveState, showArrow: boolean) {
+  const floating = state.floating
+  if (!floating) return
+
+  floating.classList.toggle('has-arrow', showArrow)
+
+  if (showArrow) {
+    if (!state.arrowEl) {
+      const arrowEl = document.createElement('span')
+      arrowEl.className = 'w-tooltip__arrow'
+      arrowEl.setAttribute('aria-hidden', 'true')
+      floating.appendChild(arrowEl)
+      state.arrowEl = arrowEl
+    }
+  } else if (state.arrowEl) {
+    state.arrowEl.remove()
+    state.arrowEl = null
+  }
+}
+
 function updatePosition(el: HTMLElement, state: DirectiveState) {
   const floating = state.floating
   const options = state.options
   if (!floating || !options) return
 
+  const arrowEl = options.arrow ? state.arrowEl : null
+
   void computePosition(el, floating, {
     placement: options.placement,
     strategy: 'fixed',
-    middleware: createTooltipMiddleware(() => options.offset),
-  }).then(({ x, y, placement }) => {
+    middleware: createTooltipMiddleware(() => options.offset, arrowEl),
+  }).then(({ x, y, placement, middlewareData }) => {
     if (state.floating !== floating) return
     floating.style.left = `${x}px`
     floating.style.top = `${y}px`
     floating.dataset.placement = placement
+
+    if (arrowEl && state.arrowEl === arrowEl) {
+      const arrowStyle = getArrowStyles(placement, middlewareData.arrow)
+      arrowEl.style.left = arrowStyle.left ?? ''
+      arrowEl.style.top = arrowStyle.top ?? ''
+    }
+
+    floating.classList.add('is-ready')
   })
 }
 
@@ -88,6 +122,8 @@ function hideNow(el: HTMLElement, state: DirectiveState) {
 
   state.floating?.remove()
   state.floating = null
+  state.contentEl = null
+  state.arrowEl = null
 
   if (activeElement === el) activeElement = null
 }
@@ -109,17 +145,23 @@ function display(el: HTMLElement, state: DirectiveState) {
     floating.className = 'w-tooltip'
     floating.setAttribute('role', 'tooltip')
 
+    const contentEl = document.createElement('span')
+    contentEl.className = 'w-tooltip__content'
+    floating.appendChild(contentEl)
+
     const theme = resolveTheme(el)
     if (theme) floating.setAttribute('data-w-theme', theme)
 
     document.body.appendChild(floating)
     state.floating = floating
+    state.contentEl = contentEl
   }
 
   const floating = state.floating
-  if (!floating) return
+  if (!floating || !state.contentEl) return
 
-  floating.textContent = options.content
+  state.contentEl.textContent = options.content
+  syncArrowElement(state, options.arrow)
   activeElement = el
   addDescribedBy(el, state.id)
 
@@ -171,6 +213,8 @@ function createState(el: HTMLElement, value: TooltipDirectiveValue): DirectiveSt
   const state: DirectiveState = {
     options: isDisabled(value) ? null : normalize(value),
     floating: null,
+    contentEl: null,
+    arrowEl: null,
     stopAutoUpdate: undefined,
     showTimer: undefined,
     hideTimer: undefined,
@@ -246,11 +290,13 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
       return
     }
 
-    if (state.floating) {
-      state.floating.textContent = state.options.content
+    if (state.floating && state.contentEl) {
+      state.contentEl.textContent = state.options.content
+      syncArrowElement(state, state.options.arrow)
       const theme = resolveTheme(el)
       if (theme) state.floating.setAttribute('data-w-theme', theme)
       else state.floating.removeAttribute('data-w-theme')
+      updatePosition(el, state)
     }
   },
   beforeUnmount(el) {

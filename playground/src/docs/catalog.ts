@@ -9,7 +9,11 @@ import ErrorBoundaryDemo from '../demos/error-boundary-demo.vue'
 import GradientTextDemo from '../demos/gradient-text-demo.vue'
 import NumberTickerDemo from '../demos/number-ticker-demo.vue'
 import SlidingHighlightDemo from '../demos/sliding-highlight-demo.vue'
+import MarqueeDemo from '../demos/marquee-demo.vue'
+import TypingAnimationDemo from '../demos/typing-animation-demo.vue'
 import ImgComparisonDemo from '../demos/img-comparison-demo.vue'
+import LensDemo from '../demos/lens-demo.vue'
+import ImageAccordionDemo from '../demos/image-accordion-demo.vue'
 import SliderCaptchaDemo from '../demos/slider-captcha-demo.vue'
 import CommandMenuDemo from '../demos/command-menu-demo.vue'
 import ContextMenuDemo from '../demos/context-menu-demo.vue'
@@ -32,7 +36,7 @@ import IconPickerDemo from '../demos/icon-picker-demo.vue'
 import OrgTreeDemo from '../demos/org-tree-demo.vue'
 import JsonViewerDemo from '../demos/json-viewer-demo.vue'
 import TiptapEditorDemo from '../demos/tiptap-editor-demo.vue'
-import SearchPanelDemo from '../demos/search-panel-demo.vue'
+import TextAnimateDemo from '../demos/text-animate-demo.vue'
 import type { ComponentMeta } from './component-meta'
 import { componentCategories, componentMetas, metasByCategory } from './component-meta'
 
@@ -53,7 +57,11 @@ const demos: Record<string, Component> = {
   'gradient-text': GradientTextDemo,
   'number-ticker': NumberTickerDemo,
   'sliding-highlight': SlidingHighlightDemo,
+  marquee: MarqueeDemo,
+  'typing-animation': TypingAnimationDemo,
   'img-comparison-slider': ImgComparisonDemo,
+  lens: LensDemo,
+  'image-accordion': ImageAccordionDemo,
   'slider-captcha': SliderCaptchaDemo,
   'command-menu': CommandMenuDemo,
   'context-menu': ContextMenuDemo,
@@ -76,7 +84,7 @@ const demos: Record<string, Component> = {
   'icon-picker': IconPickerDemo,
   'org-tree': OrgTreeDemo,
   'json-viewer': JsonViewerDemo,
-  'search-panel': SearchPanelDemo,
+  'text-animate': TextAnimateDemo,
 }
 
 export const componentDocs: ComponentDoc[] = componentMetas.map((meta) => ({

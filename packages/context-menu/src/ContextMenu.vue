@@ -8,29 +8,24 @@ import {
   useAttrs,
   useId,
   watch,
+  type ComponentPublicInstance,
   type CSSProperties,
-  type VNode,
 } from 'vue'
-import {
-  clampToViewport,
-  useControllableState,
-  useDismissable,
-  useKeyboardNavigation,
-} from '@wuhu-vue-ui/core'
+import { useControllableState, useDismissable } from '@wuhu-vue-ui/core'
+import ContextMenuItemsList from './ContextMenuItems.vue'
 import type {
   ContextMenuActionItem,
   ContextMenuExpose,
   ContextMenuItem,
+  ContextMenuKey,
   ContextMenuProps,
 } from './types'
-
-interface MenuPosition {
-  x: number
-  y: number
-}
-
-/** Renders a pre-built virtual node inside the item layout. */
-const VNodeContent = (nodeProps: { node: VNode }) => nodeProps.node
+import {
+  anchorPointFromElement,
+  clampRootMenuPosition,
+  type MenuPosition,
+} from './useContextMenuPosition'
+import { getActionItems, hasActionableItems, useContextMenuTree } from './useContextMenuTree'
 
 defineOptions({
   inheritAttrs: false,
@@ -60,10 +55,11 @@ const openState = useControllableState<boolean>({
 const isOpen = openState.value
 
 const menuRef = ref<HTMLElement | null>(null)
+const submenuRefs = new Map<number, HTMLElement>()
+const itemRefs = new Map<string, HTMLElement>()
 const triggerEl = shallowRef<HTMLElement | null>(null)
 const position = ref<MenuPosition>({ x: 0, y: 0 })
 const resolvedItems = shallowRef<ContextMenuItem[] | null>(null)
-const activeIndex = ref<number | null>(null)
 const baseId = useId()
 let runId = 0
 let unmounted = false
@@ -73,23 +69,7 @@ const menuItems = computed<ContextMenuItem[]>(() => {
   return props.items ?? []
 })
 
-const actionItems = computed(() =>
-  menuItems.value.filter(
-    (item): item is ContextMenuActionItem => item.type === undefined || item.type === 'item',
-  ),
-)
-
-const enabledItems = computed(() => actionItems.value.filter((item) => !item.disabled))
-
-function itemId(item: ContextMenuActionItem) {
-  return `${baseId}-item-${actionItems.value.indexOf(item)}`
-}
-
-const activeItemId = computed(() => {
-  const item = activeIndex.value === null ? undefined : enabledItems.value[activeIndex.value]
-  return item ? itemId(item) : undefined
-})
-
+const actionItems = computed(() => getActionItems(menuItems.value))
 const shouldRender = computed(() => isOpen.value && actionItems.value.length > 0)
 
 const menuStyle = computed<CSSProperties>(() => ({
@@ -103,6 +83,28 @@ const restAttrs = computed(() => {
   return rest
 })
 
+function registerSubmenuRef(depth: number, el: Element | ComponentPublicInstance | null) {
+  if (el instanceof HTMLElement) submenuRefs.set(depth, el)
+  else submenuRefs.delete(depth)
+}
+
+function registerItemRef(
+  level: number,
+  key: ContextMenuKey,
+  el: Element | ComponentPublicInstance | null,
+) {
+  const mapKey = `${level}:${String(key)}`
+  if (el instanceof HTMLElement) itemRefs.set(mapKey, el)
+  else itemRefs.delete(mapKey)
+}
+
+function getAllPanelElements(): Element[] {
+  const panels: Element[] = []
+  if (menuRef.value) panels.push(menuRef.value)
+  for (const panel of submenuRefs.values()) panels.push(panel)
+  return panels
+}
+
 function getActiveElement(): HTMLElement | null {
   if (typeof document === 'undefined') return null
   return document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -112,16 +114,26 @@ function resolveItems(): ContextMenuItem[] {
   return typeof props.items === 'function' ? props.items() : (props.items ?? [])
 }
 
-function hasActionableItems(items: ContextMenuItem[]) {
-  return items.some((item) => (item.type ?? 'item') === 'item')
+function selectLeafItem(item: ContextMenuActionItem) {
+  if (item.disabled) return
+  emit('select', { item })
+  if (props.closeOnSelect) closeWithRestore()
 }
+
+const tree = useContextMenuTree({
+  rootItems: menuItems,
+  baseId,
+  getSubmenuElement: (depth) => submenuRefs.get(depth),
+  getItemElement: (level, key) => itemRefs.get(`${level}:${String(key)}`),
+  onSelectLeaf: selectLeafItem,
+})
 
 function beginOpen(point: MenuPosition, items: ContextMenuItem[], trigger?: HTMLElement | null) {
   if (typeof props.items === 'function') resolvedItems.value = items
   if (trigger) triggerEl.value = trigger
   else if (!isOpen.value || !triggerEl.value) triggerEl.value = getActiveElement()
   position.value = { x: point.x, y: point.y }
-  activeIndex.value = null
+  tree.reset()
 
   const wasOpen = isOpen.value
   openState.setValue(true)
@@ -133,24 +145,19 @@ function openMenu(event: MouseEvent) {
   const items = resolveItems()
   if (!hasActionableItems(items)) return false
   event.preventDefault()
+
   const trigger =
     event.currentTarget instanceof HTMLElement ? event.currentTarget : getActiveElement()
 
-  // Shift+F10 and the context-menu key report (0, 0). Anchoring to the trigger
-  // keeps keyboard users next to the element instead of the viewport corner.
+  // Shift+F10 and the context-menu key report (0, 0). Anchor to the trigger
+  // instead of the viewport corner.
   const point =
     event.clientX === 0 && event.clientY === 0
-      ? anchorPoint(trigger)
+      ? anchorPointFromElement(trigger)
       : { x: event.clientX, y: event.clientY }
 
   beginOpen(point, items, trigger)
   return true
-}
-
-function anchorPoint(trigger: HTMLElement | null): MenuPosition {
-  const rect = trigger?.getBoundingClientRect()
-  if (!rect) return { x: 0, y: 0 }
-  return { x: rect.left, y: rect.bottom }
 }
 
 function close() {
@@ -161,7 +168,7 @@ function closeInternal() {
   if (!isOpen.value) return
   runId++
   openState.setValue(false)
-  activeIndex.value = null
+  tree.reset()
 }
 
 function closeWithRestore() {
@@ -175,21 +182,12 @@ function closeWithRestore() {
 
 function clampPosition() {
   const menu = menuRef.value
-  if (!menu || typeof window === 'undefined') return
-  // Use layout size: `getBoundingClientRect()` includes the enter transition's
-  // scale and would under-measure the menu while it animates.
-  position.value = clampToViewport(position.value.x, position.value.y, {
-    width: menu.offsetWidth,
-    height: menu.offsetHeight,
-  })
+  if (!menu) return
+  position.value = clampRootMenuPosition(position.value, menu)
 }
 
 function focusMenu() {
   menuRef.value?.focus()
-}
-
-function highlightItem(index: number) {
-  activeIndex.value = index
 }
 
 function scheduleOpen() {
@@ -212,42 +210,25 @@ watch(isOpen, (open) => {
     return
   }
 
-  activeIndex.value = null
+  tree.reset()
   emit('close')
 })
 
 useDismissable({
   enabled: isOpen,
-  ignore: menuRef,
+  ignore: getAllPanelElements,
   resize: true,
   scroll: true,
   onDismiss: (reason, event) => {
     if (reason === 'escape') {
       event?.preventDefault()
+      if (tree.closeDeepestSubmenu()) return
       closeWithRestore()
       return
     }
     closeInternal()
   },
 })
-
-const navigation = useKeyboardNavigation<ContextMenuActionItem>({
-  items: enabledItems,
-  activeIndex: () => activeIndex.value,
-  loop: true,
-  onHighlight: (index) => highlightItem(index),
-  onActivate: (item) => selectItem(item),
-})
-
-function itemIndex(item: ContextMenuActionItem) {
-  return enabledItems.value.indexOf(item)
-}
-
-function selectItem(item: ContextMenuActionItem) {
-  if (item.disabled) return
-  emit('select', { item })
-  if (props.closeOnSelect) closeWithRestore()
-}
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Tab') {
@@ -256,12 +237,23 @@ function handleKeydown(event: KeyboardEvent) {
     if (props.restoreFocus && target?.isConnected) target.focus()
     return
   }
-  navigation.handleKeydown(event)
+  tree.handleKeydown(event)
+}
+
+function submenuStyle(depth: number, pos: MenuPosition): CSSProperties {
+  return {
+    '--w-context-menu-x': `${pos.x}px`,
+    '--w-context-menu-y': `${pos.y}px`,
+    '--w-context-menu-level': String(depth + 1),
+    maxHeight: 'calc(100vh - 16px)',
+  }
 }
 
 onBeforeUnmount(() => {
   unmounted = true
   runId++
+  submenuRefs.clear()
+  itemRefs.clear()
 })
 
 defineExpose<ContextMenuExpose>({
@@ -287,78 +279,70 @@ defineExpose<ContextMenuExpose>({
         role="menu"
         aria-orientation="vertical"
         :aria-label="props.ariaLabel"
-        :aria-activedescendant="activeItemId"
+        :aria-activedescendant="tree.activeItemId.value"
         tabindex="-1"
         @keydown="handleKeydown"
+        @pointerenter="tree.handlePanelPointerEnter(0)"
         @contextmenu.prevent.stop
         @pointerdown.stop
         @click.stop
       >
-        <template v-for="(item, index) in menuItems" :key="item.key ?? `${item.type}-${index}`">
-          <div
-            v-if="item.type === 'header'"
-            class="w-context-menu__group-label"
-            :class="props.classes?.groupLabel"
-            :style="props.styles?.groupLabel"
-            role="presentation"
-          >
-            {{ item.label }}
-          </div>
-          <div
-            v-else-if="item.type === 'separator'"
-            class="w-context-menu__separator"
-            :class="props.classes?.separator"
-            :style="props.styles?.separator"
-            role="separator"
-            aria-orientation="horizontal"
-          />
-          <button
-            v-else
-            :id="itemId(item)"
-            type="button"
-            class="w-context-menu__item"
-            :class="[
-              props.classes?.item,
-              {
-                'is-active': itemIndex(item) === activeIndex,
-                'is-disabled': item.disabled,
-                'is-danger': item.danger,
-              },
-            ]"
-            :style="props.styles?.item"
-            role="menuitem"
-            tabindex="-1"
-            :disabled="item.disabled"
-            @mousedown.prevent
-            @click.stop="selectItem(item)"
-          >
-            <span
-              v-if="item.icon"
-              class="w-context-menu__item-icon"
-              :class="props.classes?.icon"
-              :style="props.styles?.icon"
-              aria-hidden="true"
-            >
-              <VNodeContent :node="item.icon" />
-            </span>
-            <span
-              class="w-context-menu__item-label"
-              :class="props.classes?.label"
-              :style="props.styles?.label"
-            >
-              {{ item.label }}
-            </span>
-            <span
-              v-if="item.suffix"
-              class="w-context-menu__item-suffix"
-              :class="props.classes?.suffix"
-              :style="props.styles?.suffix"
-            >
-              <VNodeContent :node="item.suffix" />
-            </span>
-          </button>
-        </template>
+        <ContextMenuItemsList
+          :items="menuItems"
+          :level="0"
+          :active-index="tree.rootActiveIndex.value"
+          :open-submenu-key="tree.openSubmenuKeyAt(0)"
+          :get-item-id="tree.itemId"
+          :register-item-ref="registerItemRef"
+          :classes="props.classes"
+          :styles="props.styles"
+          @item-enter="tree.handleItemPointerEnter"
+          @item-select="tree.activateItem"
+        />
       </div>
     </Transition>
+
+    <template v-if="shouldRender">
+      <Transition
+        v-for="(submenu, depth) in tree.submenus.value"
+        :key="`${depth}-${String(submenu.parentKey)}`"
+        name="w-context-menu-sub"
+        appear
+      >
+        <div
+          :ref="(el) => registerSubmenuRef(depth, el)"
+          class="w-context-menu w-context-menu--submenu"
+          :class="[props.classes?.root, props.classes?.submenu]"
+          :style="[
+            submenuStyle(depth, submenu.position),
+            props.styles?.root,
+            props.styles?.submenu,
+          ]"
+          :data-side="submenu.side"
+          role="menu"
+          aria-orientation="vertical"
+          :aria-label="submenu.label"
+          tabindex="-1"
+          @keydown="handleKeydown"
+          @pointerenter="tree.handlePanelPointerEnter(depth + 1)"
+          @contextmenu.prevent.stop
+          @pointerdown.stop
+          @click.stop
+        >
+          <ContextMenuItemsList
+            :items="submenu.items"
+            :level="depth + 1"
+            :active-index="submenu.activeIndex"
+            :open-submenu-key="tree.openSubmenuKeyAt(depth + 1)"
+            :get-item-id="tree.itemId"
+            :register-item-ref="registerItemRef"
+            :classes="props.classes"
+            :styles="props.styles"
+            @item-enter="tree.handleItemPointerEnter"
+            @item-select="tree.activateItem"
+          />
+        </div>
+      </Transition>
+    </template>
   </Teleport>
 </template>

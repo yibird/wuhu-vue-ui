@@ -1,16 +1,13 @@
 @import './token.less';
 
 .w-copy {
-  --w-copy-success-color: var(--w-copy-color-success-text);
-  --w-copy-success-soft: color-mix(in srgb, var(--w-copy-success-color) 12%, transparent);
-
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--w-copy-color-text-secondary);
-  font-family: var(--w-copy-font-family);
-  font-size: var(--w-copy-font-size-sm);
-  font-weight: var(--w-copy-font-weight-medium);
+  color: var(--w-copy-color);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
 
@@ -19,11 +16,12 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 32px;
-    padding: 6px 10px;
-    border: 1px solid var(--w-copy-color-border);
-    border-radius: var(--w-copy-radius-sm);
-    background: var(--w-copy-color-surface);
+    min-height: 30px;
+    padding: 5px 10px;
+    border: 1px solid var(--w-copy-border);
+    border-radius: var(--w-copy-radius);
+    background: var(--w-copy-bg);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
     color: inherit;
     font: inherit;
     line-height: 1;
@@ -31,98 +29,102 @@
     cursor: pointer;
     appearance: none;
     transition:
-      background-color var(--w-copy-duration-fast) ease,
-      border-color var(--w-copy-duration-fast) ease,
-      color var(--w-copy-duration-fast) ease,
-      box-shadow var(--w-copy-duration-fast) ease,
-      transform var(--w-copy-duration-press) ease;
+      background-color 140ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 140ms cubic-bezier(0.2, 0, 0, 1),
+      color 140ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 140ms cubic-bezier(0.2, 0, 0, 1),
+      transform 80ms cubic-bezier(0.2, 0, 0, 1);
 
     &:hover:not(:disabled):not([aria-disabled='true']) {
-      background: var(--w-copy-color-surface-hover);
-      border-color: var(--w-copy-color-border-strong);
-      color: var(--w-copy-color-text);
+      border-color: color-mix(in srgb, var(--w-copy-color-hover) 24%, var(--w-copy-border));
+      background: var(--w-copy-bg-hover);
+      color: var(--w-copy-color-hover);
     }
 
     &:focus-visible {
-      outline: var(--w-copy-focus-ring-width) solid var(--w-copy-focus-ring-color);
+      outline: 2px solid var(--w-copy-color-hover);
       outline-offset: 2px;
     }
 
     &:active:not(:disabled):not([aria-disabled='true']) {
-      background: var(--w-copy-color-surface-active);
+      background: color-mix(in srgb, var(--w-copy-color-hover) 8%, var(--w-copy-bg-hover));
       transform: scale(0.98);
     }
 
     &:disabled,
     &[aria-disabled='true'] {
       cursor: not-allowed;
-      opacity: var(--w-copy-opacity-disabled);
+      opacity: 0.5;
     }
 
-    /* The icon itself is the trigger: no button chrome. */
+    /* Icon trigger: compact frameless button that gains a subtle pill on hover. */
     &--icon {
-      width: 24px;
-      height: 24px;
+      width: 28px;
+      height: 28px;
       min-height: 0;
       padding: 0;
-      border: 0;
-      border-radius: var(--w-copy-radius-xs);
+      border-color: transparent;
+      border-radius: var(--w-copy-radius);
       background: transparent;
-      color: var(--w-copy-color-text-secondary);
+      box-shadow: none;
+      color: var(--w-copy-color);
 
       &:hover:not(:disabled):not([aria-disabled='true']) {
         border-color: transparent;
-        background: transparent;
-        color: var(--w-copy-color-text);
+        background: var(--w-copy-bg-hover);
+        color: var(--w-copy-color-hover);
       }
 
       &:active:not(:disabled):not([aria-disabled='true']) {
-        background: transparent;
-        color: var(--w-copy-color-primary);
+        background: color-mix(in srgb, var(--w-copy-color-hover) 10%, var(--w-copy-bg-hover));
+        color: var(--w-copy-color-hover);
+        transform: scale(0.94);
       }
 
       &:focus-visible {
-        outline: var(--w-copy-focus-ring-width) solid var(--w-copy-focus-ring-color);
+        outline: 2px solid var(--w-copy-color-hover);
         outline-offset: 2px;
       }
 
       &:disabled {
         cursor: not-allowed;
-        opacity: var(--w-copy-opacity-disabled);
+        opacity: 0.5;
       }
     }
   }
 
   &.is-copied &__trigger {
-    border-color: var(--w-copy-success-soft);
-    background: var(--w-copy-success-soft);
-    color: var(--w-copy-success-color);
+    border-color: color-mix(in srgb, var(--w-copy-success) 28%, transparent);
+    background: color-mix(in srgb, var(--w-copy-success) 10%, transparent);
+    box-shadow: none;
+    color: var(--w-copy-success);
   }
 
   &.is-copied &__trigger--icon {
     border-color: transparent;
-    background: transparent;
-    color: var(--w-copy-success-color);
+    background: color-mix(in srgb, var(--w-copy-success) 12%, transparent);
+    color: var(--w-copy-success);
   }
 
   /*
-   * The success state is not actionable: keep it fully opaque and neutralise
-   * the disabled cursor that `aria-disabled` would otherwise apply.
+   * The success state is intentionally inert: keep full contrast and clear the
+   * disabled cursor that `aria-disabled` would otherwise apply.
    */
   &.is-copied &__trigger[aria-disabled='true'] {
     opacity: 1;
     cursor: default;
   }
 
-  /* Text mode stays green on hover instead of falling back to the text colour. */
   &.is-copied &__trigger:not(.w-copy__trigger--icon):hover:not(:disabled) {
-    border-color: var(--w-copy-success-soft);
-    background: var(--w-copy-success-soft);
-    color: var(--w-copy-success-color);
+    border-color: color-mix(in srgb, var(--w-copy-success) 28%, transparent);
+    background: color-mix(in srgb, var(--w-copy-success) 10%, transparent);
+    color: var(--w-copy-success);
   }
 
   &__icon {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 15px;
     height: 15px;
     flex: none;
@@ -134,20 +136,38 @@
     }
   }
 
+  &__check-svg {
+    animation: w-copy-pop 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
   &__check {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    animation: w-copy-check 320ms var(--w-copy-easing-out) forwards;
+    animation: w-copy-check 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   &__spinner {
-    animation: w-copy-spin var(--w-copy-duration-spinner) linear infinite;
+    animation: w-copy-spin 750ms linear infinite;
   }
 }
 
 @keyframes w-copy-check {
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+@keyframes w-copy-pop {
+  0% {
+    transform: scale(0.84);
+  }
+
+  65% {
+    transform: scale(1.06);
+  }
+
+  100% {
+    transform: scale(1);
   }
 }
 
@@ -166,22 +186,13 @@
     transform: none;
   }
 
-  .w-copy__check {
-    animation: none;
-    stroke-dashoffset: 0;
-  }
-
+  .w-copy__check-svg,
+  .w-copy__check,
   .w-copy__spinner {
     animation: none;
   }
-}
 
-[data-w-theme='dark'] .w-copy {
-  --w-copy-success-color: #34d399;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-copy {
-    --w-copy-success-color: #34d399;
+  .w-copy__check {
+    stroke-dashoffset: 0;
   }
 }

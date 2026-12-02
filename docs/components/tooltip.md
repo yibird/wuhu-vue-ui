@@ -69,18 +69,18 @@ import { vTooltip } from '@wuhu-vue-ui/tooltip'
 
 ### Props
 
-| 属性         | 类型                                     | 默认值   | 说明                                         |
-| ------------ | ---------------------------------------- | -------- | -------------------------------------------- |
-| `content`    | `string`                                 | —        | 提示文字，`content` 插槽优先                 |
-| `placement`  | `'top' \| 'bottom' \| 'left' \| 'right'` | `'top'`  | 首选方向，空间不足时自动翻转                 |
-| `offset`     | `number`                                 | `8`      | 与触发元素的间距（px）                       |
-| `showDelay`  | `number`                                 | `0`      | 显示延迟（ms）                               |
-| `hideDelay`  | `number`                                 | `0`      | 隐藏延迟（ms）                               |
-| `disabled`   | `boolean`                                | `false`  | 禁用提示                                     |
-| `open`       | `boolean`                                | —        | 受控显隐，支持 `v-model:open`                |
-| `anchor`     | `HTMLElement \| null`                    | —        | 锚点元素；传入后不渲染触发包裹层，仅渲染浮层 |
-| `teleport`   | `boolean`                                | `true`   | 是否 Teleport 浮层                           |
-| `teleportTo` | `string \| HTMLElement`                  | `'body'` | Teleport 目标                                |
+| 属性         | 类型                             | 默认值   | 说明                                             |
+| ------------ | -------------------------------- | -------- | ------------------------------------------------ |
+| `content`    | `string`                         | —        | 提示文字，`content` 插槽优先                     |
+| `placement`  | `TooltipPlacement`               | `'top'`  | 首选方向（支持 12 方位），空间不足时自动翻转     |
+| `offset`     | `number`                         | `8`      | 与触发元素的间距（px）                           |
+| `arrow`      | `boolean`                        | `true`   | 是否显示指向触发元素的三角形箭头                 |
+| `showDelay`  | `number`                         | `0`      | 显示延迟（ms）                                   |
+| `hideDelay`  | `number`                         | `0`      | 隐藏延迟（ms）                                   |
+| `disabled`   | `boolean`                        | `false`  | 禁用提示                                         |
+| `open`       | `boolean`                        | —        | 受控显隐，支持 `v-model:open`                    |
+| `anchor`     | `HTMLElement \| null`            | —        | 锚点元素；传入后不渲染触发包裹层，仅渲染浮层     |
+| `teleportTo` | `string \| HTMLElement \| false` | `'body'` | Teleport 目标；传 `false` 禁用 Teleport 原地渲染 |
 
 ### Emits
 
@@ -99,39 +99,46 @@ import { vTooltip } from '@wuhu-vue-ui/tooltip'
 
 `v-tooltip` 接受字符串或配置对象：
 
-| 字段        | 类型                                     | 默认值  | 说明           |
-| ----------- | ---------------------------------------- | ------- | -------------- |
-| `content`   | `string`                                 | —       | 提示文字       |
-| `placement` | `'top' \| 'bottom' \| 'left' \| 'right'` | `'top'` | 首选方向       |
-| `offset`    | `number`                                 | `8`     | 与宿主元素间距 |
-| `showDelay` | `number`                                 | `300`   | 显示延迟       |
-| `hideDelay` | `number`                                 | `0`     | 隐藏延迟       |
-| `disabled`  | `boolean`                                | `false` | 禁用提示       |
+| 字段        | 类型               | 默认值  | 说明                     |
+| ----------- | ------------------ | ------- | ------------------------ |
+| `content`   | `string`           | —       | 提示文字                 |
+| `placement` | `TooltipPlacement` | `'top'` | 首选方向（支持 12 方位） |
+| `offset`    | `number`           | `8`     | 与宿主元素间距           |
+| `arrow`     | `boolean`          | `true`  | 是否显示三角形箭头       |
+| `showDelay` | `number`           | `300`   | 显示延迟                 |
+| `hideDelay` | `number`           | `0`     | 隐藏延迟                 |
+| `disabled`  | `boolean`          | `false` | 禁用提示                 |
 
 ### 类名
 
-| 类名                  | 说明                                |
-| --------------------- | ----------------------------------- |
-| `.w-tooltip`          | Teleport 到 `body` 的浮层           |
-| `.w-tooltip__trigger` | 组件模式的触发包裹层（inline-flex） |
+| 类名                   | 说明                                |
+| ---------------------- | ----------------------------------- |
+| `.w-tooltip`           | Teleport 到 `body` 的浮层           |
+| `.w-tooltip.has-arrow` | 显示三角形箭头时附加的状态类        |
+| `.w-tooltip__content`  | 浮层正文容器                        |
+| `.w-tooltip__arrow`    | 指向触发元素的三角形箭头            |
+| `.w-tooltip__trigger`  | 组件模式的触发包裹层（inline-flex） |
 
 浮层带有 `data-placement`（最终方向）与 `role="tooltip"`；`data-w-theme` 会从触发元素最近的 `[data-w-theme]` 祖先镜像到浮层。
 
 ### CSS 变量
 
-| 变量                      | 默认值                           | 说明     |
-| ------------------------- | -------------------------------- | -------- |
-| `--w-tooltip-bg`          | `#262626`（暗色 `#e2e8f0`）      | 背景色   |
-| `--w-tooltip-color`       | `#ffffff`（暗色 `#0f172a`）      | 文字颜色 |
-| `--w-tooltip-font-size`   | `12px`                           | 字号     |
-| `--w-tooltip-line-height` | `1.5`                            | 行高     |
-| `--w-tooltip-padding`     | `5px 9px`                        | 内边距   |
-| `--w-tooltip-radius`      | `6px`                            | 圆角     |
-| `--w-tooltip-max-width`   | `min(320px, calc(100vw - 16px))` | 最大宽度 |
-| `--w-tooltip-z-index`     | `1000`                           | 层级     |
-| `--w-tooltip-shadow`      | 主题内定义                       | 阴影     |
-| `--w-tooltip-duration`    | `120ms`                          | 动画时长 |
-| `--w-tooltip-easing`      | `cubic-bezier(0.16, 1, 0.3, 1)`  | 动画缓动 |
+| 变量                      | 默认值                           | 说明               |
+| ------------------------- | -------------------------------- | ------------------ |
+| `--w-tooltip-bg`          | `#1e293b`（暗色 `#334155`）      | 背景色             |
+| `--w-tooltip-color`       | `#f8fafc`                        | 文字颜色           |
+| `--w-tooltip-border`      | 亮色微白边 / 暗色半透明板岩边    | 浮层与箭头边框色   |
+| `--w-tooltip-font-size`   | `12px`                           | 字号               |
+| `--w-tooltip-font-weight` | `500`                            | 字重               |
+| `--w-tooltip-line-height` | `1.5`                            | 行高               |
+| `--w-tooltip-padding`     | `6px 10px`                       | 内边距             |
+| `--w-tooltip-radius`      | `7px`                            | 圆角               |
+| `--w-tooltip-arrow-size`  | `8px`                            | 三角形箭头基准尺寸 |
+| `--w-tooltip-max-width`   | `min(320px, calc(100vw - 16px))` | 最大宽度           |
+| `--w-tooltip-z-index`     | `1000`                           | 层级               |
+| `--w-tooltip-shadow`      | 主题内 `drop-shadow(...)`        | 整体浮层与箭头阴影 |
+| `--w-tooltip-duration`    | `140ms`                          | 动画时长           |
+| `--w-tooltip-easing`      | `cubic-bezier(0.16, 1, 0.3, 1)`  | 动画缓动           |
 
 ### 可访问性
 

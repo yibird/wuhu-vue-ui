@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <form class="w-tiptap-editor__popover" @submit.prevent="applyUrl">
+  <form class="w-tiptap-editor__popover w-tiptap-editor__subbar" @submit.prevent="applyUrl">
     <div class="w-tiptap-editor__popover-row">
       <input
         ref="fileInput"
@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
         :aria-label="labels.imageUrlPlaceholder"
         @keydown.esc.prevent="emit('close')"
       />
-      <button type="submit" class="w-tiptap-editor__link-action">
+      <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.imageApply }}
       </button>
       <button

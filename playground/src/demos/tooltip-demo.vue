@@ -1,10 +1,20 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Tooltip, vTooltip } from '@wuhu-vue-ui/tooltip'
+import { Tooltip, vTooltip, type TooltipPlacement } from '@wuhu-vue-ui/tooltip'
 import DemoCard from '../components/demo-card.vue'
 
-const placements = ['top', 'bottom', 'left', 'right'] as const
+const placements: TooltipPlacement[] = [
+  'top-start',
+  'top',
+  'top-end',
+  'bottom-start',
+  'bottom',
+  'bottom-end',
+  'left',
+  'right',
+]
 
+const showArrow = ref(true)
 const anchorEl = ref<HTMLElement | null>(null)
 const anchorOpen = ref(false)
 const controlledOpen = ref(false)
@@ -13,16 +23,27 @@ const controlledOpen = ref(false)
 <template>
   <div class="demo-grid">
     <DemoCard
-      title="四个方向"
-      description="组件包裹触发元素，Floating UI 负责翻转与视口内避让。"
+      title="方向与三角形箭头"
+      description="支持 12 种方位与 Floating UI 自动翻转；通过 arrow 控制是否显示三角形指示箭头。"
       wide
     >
+      <div class="tooltip-demo__toolbar">
+        <button
+          type="button"
+          class="button"
+          :class="{ 'is-active': showArrow }"
+          @click="showArrow = !showArrow"
+        >
+          三角形箭头：{{ showArrow ? '开启 (arrow=true)' : '关闭 (arrow=false)' }}
+        </button>
+      </div>
       <div class="tooltip-demo__row">
         <Tooltip
           v-for="placement in placements"
           :key="placement"
-          :content="`${placement} 方向提示`"
+          :content="`prompt text · ${placement}`"
           :placement="placement"
+          :arrow="showArrow"
         >
           <button type="button" class="button">{{ placement }}</button>
         </Tooltip>
@@ -36,6 +57,9 @@ const controlledOpen = ref(false)
       <div class="tooltip-demo__row">
         <Tooltip content="300ms 后出现" :show-delay="300" :hide-delay="150">
           <button type="button" class="button">延迟提示</button>
+        </Tooltip>
+        <Tooltip content="无三角形的简洁提示" :arrow="false">
+          <button type="button" class="button">无箭头提示</button>
         </Tooltip>
         <Tooltip content="不会出现" disabled>
           <button type="button" class="button">禁用</button>
@@ -74,7 +98,7 @@ const controlledOpen = ref(false)
 
     <DemoCard
       title="指令"
-      description="v-tooltip 适合给已有图标按钮补充提示，不会改变原有 DOM 结构。"
+      description="v-tooltip 适合给已有图标按钮补充提示，同样支持通过 arrow 控制箭头显示。"
     >
       <div class="tooltip-demo__row">
         <button
@@ -91,8 +115,8 @@ const controlledOpen = ref(false)
         <button
           type="button"
           class="tooltip-demo__icon"
-          aria-label="设置"
-          v-tooltip="{ content: '设置', placement: 'bottom' }"
+          aria-label="设置（无箭头）"
+          v-tooltip="{ content: '设置（arrow: false）', placement: 'bottom', arrow: false }"
         >
           ⚙
         </button>
@@ -102,6 +126,16 @@ const controlledOpen = ref(false)
 </template>
 
 <style scoped>
+.tooltip-demo__toolbar {
+  margin-bottom: 12px;
+}
+
+.tooltip-demo__toolbar .button.is-active {
+  border-color: var(--w-color-primary, #4f46e5);
+  background: var(--w-color-primary-soft, rgba(79, 70, 229, 0.1));
+  color: var(--w-color-primary, #4f46e5);
+}
+
 .tooltip-demo__row {
   display: flex;
   flex-wrap: wrap;

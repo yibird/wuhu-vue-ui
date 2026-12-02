@@ -1,12 +1,12 @@
 import './src/style/index.less'
 
-export { default as ImgComparisonSlider } from './src/ImgComparisonSlider.vue'
+export { default as ImageComparisonSlider } from './src/ImageComparisonSlider.vue'
 export type {
   ComparisonClassValue,
   ComparisonDirection,
-  ImgComparisonSliderClasses,
-  ImgComparisonSliderEmits,
-  ImgComparisonSliderProps,
-  ImgComparisonSliderSlotProps,
-  ImgComparisonSliderStyles,
+  ImageComparisonSliderClasses,
+  ImageComparisonSliderEmits,
+  ImageComparisonSliderProps,
+  ImageComparisonSliderSlotProps,
+  ImageComparisonSliderStyles,
 } from './src/types'

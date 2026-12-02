@@ -13,8 +13,12 @@ export interface GanttTask {
   end?: DateLike
   /** Completion percentage from 0 to 100. Groups average their children when omitted. */
   progress?: number
-  /** CSS color. Children inherit an explicit group color. */
+  /** CSS color for the task bar fill. Children inherit an explicit group color. */
   color?: string
+  /** Optional foreground text color override for the task bar. Auto-computed when omitted. */
+  textColor?: string
+  /** Optional completed-progress overlay color override for the task bar. */
+  progressColor?: string
   /** IDs of predecessor tasks. Arrows are drawn from each predecessor to this task. */
   dependencies?: GanttTaskId[]
   children?: GanttTask[]
@@ -177,12 +181,54 @@ export interface GanttTaskSlotProps {
   dragging: boolean
 }
 
-export interface GanttTooltipSlotProps {
+export interface GanttHeaderSegment {
+  key: string
+  label: string
+  sublabel?: string
+  width: number
+  count: number
+  /** Index of the first day in `days`, used to window the header cells. */
+  startIndex: number
+  startDate: Date
+  weekend: boolean
+  current: boolean
+}
+
+export interface GanttHeaderSegmentSlotProps {
+  segment: GanttHeaderSegment
+  view: GanttView
+}
+
+export interface GanttMilestoneSlotProps {
+  task: GanttTask
+  row: GanttRow
+  start: Date
+  end: Date
+  color: string
+  dragging: boolean
+}
+
+export interface GanttPopoverSlotProps {
   task: GanttTask
   row: GanttRow
   start: Date
   end: Date
   progress: number
+  /** Task duration in inclusive calendar days. */
+  duration: number
+  /** Parent group task when nested. */
+  parent: GanttTask | null
+  /** Resolved predecessor tasks for this task. */
+  dependencies: { id: GanttTaskId; name: string }[]
+  /** Close the task detail popover. */
+  close: () => void
+}
+
+/** @deprecated Alias of `GanttPopoverSlotProps`, kept for compatibility with `#tooltip`. */
+export type GanttTooltipSlotProps = GanttPopoverSlotProps
+
+export interface GanttLoadingSlotProps {
+  loading: boolean
 }
 
 export interface GanttToolbarSlotProps {

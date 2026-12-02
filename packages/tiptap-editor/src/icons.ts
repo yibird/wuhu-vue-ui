@@ -17,6 +17,7 @@ export type ToolbarIconName =
   | 'align-left'
   | 'align-center'
   | 'align-right'
+  | 'align-justify'
   | 'fullscreen'
   | 'fullscreen-exit'
   | 'preview'
@@ -25,6 +26,20 @@ export type ToolbarIconName =
   | 'video'
   | 'attachment'
   | 'print'
+  | 'chevron-down'
+  | 'check'
+  | 'row-before'
+  | 'row-after'
+  | 'row-delete'
+  | 'col-before'
+  | 'col-after'
+  | 'col-delete'
+  | 'merge-cells'
+  | 'split-cell'
+  | 'header-row'
+  | 'header-col'
+  | 'trash'
+  | 'unlink'
 
 export const TOOLBAR_ICON_PATHS: Record<ToolbarIconName, string[]> = {
   undo: ['M3 7v6h6', 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13'],
@@ -73,6 +88,7 @@ export const TOOLBAR_ICON_PATHS: Record<ToolbarIconName, string[]> = {
   'align-left': ['M21 6H3', 'M15 12H3', 'M17 18H3'],
   'align-center': ['M21 6H3', 'M17 12H7', 'M19 18H5'],
   'align-right': ['M21 6H3', 'M21 12H9', 'M21 18H7'],
+  'align-justify': ['M21 6H3', 'M21 12H3', 'M21 18H3'],
   fullscreen: [
     'M8 3H5a2 2 0 0 0-2 2v3',
     'M21 8V5a2 2 0 0 0-2-2h-3',
@@ -102,5 +118,56 @@ export const TOOLBAR_ICON_PATHS: Record<ToolbarIconName, string[]> = {
     'M6 9V2h12v7',
     'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2',
     'M6 14h12v8H6z',
+  ],
+  'chevron-down': ['m6 9 6 6 6-6'],
+  check: ['M5 13l4 4L19 7'],
+  'row-before': [
+    'M4 15h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z',
+    'M12 4v7',
+    'M8.5 7.5h7',
+  ],
+  'row-after': [
+    'M4 3h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z',
+    'M12 13v7',
+    'M8.5 16.5h7',
+  ],
+  'row-delete': [
+    'M4 8h16a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z',
+    'M9.5 10.5l5 5',
+    'M14.5 10.5l-5 5',
+  ],
+  'col-before': [
+    'M15 4v16a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1z',
+    'M4 12h7',
+    'M7.5 8.5v7',
+  ],
+  'col-after': [
+    'M3 4v16a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z',
+    'M13 12h7',
+    'M16.5 8.5v7',
+  ],
+  'col-delete': [
+    'M8 4v16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1z',
+    'M10.5 9.5l5 5',
+    'M15.5 9.5l-5 5',
+  ],
+  'merge-cells': ['M4 4h16v16H4z', 'M4 12h4m8 0h4', 'm9 9 3 3-3 3', 'm15 9-3 3 3 3'],
+  'split-cell': ['M4 4h16v16H4z', 'M12 4v16', 'm8 9-3 3 3 3', 'm16 9 3 3-3 3'],
+  'header-row': ['M4 4h16v16H4z', 'M4 10h16', 'M4 7h16'],
+  'header-col': ['M4 4h16v16H4z', 'M10 4v16', 'M7 4v16'],
+  trash: [
+    'M3 6h18',
+    'M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2',
+    'M6 6l1 14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-14',
+    'M10 11v6',
+    'M14 11v6',
+  ],
+  unlink: [
+    'm18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71',
+    'm5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71',
+    'M8 2v3',
+    'M2 8h3',
+    'M16 19v3',
+    'M19 16h3',
   ],
 }
