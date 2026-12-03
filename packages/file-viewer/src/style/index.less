@@ -1,5 +1,11 @@
 @import './token.less';
 
+@fv-r-sm: 6px;
+@fv-r-md: 8px;
+@fv-r-lg: 12px;
+@fv-fast: 140ms;
+@fv-ease: cubic-bezier(0.2, 0, 0, 1);
+
 .w-file-viewer {
   position: relative;
   display: flex;
@@ -11,15 +17,17 @@
   border: 1px solid var(--w-file-viewer-border);
   border-radius: var(--w-file-viewer-radius);
   background: var(--w-file-viewer-bg);
-  box-shadow: var(--w-file-viewer-shadow-lg);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 32px -16px rgba(15, 23, 42, 0.14);
   color: var(--w-file-viewer-text);
-  font-family: var(--w-file-viewer-font-family);
+  font-family: inherit;
   font-size: 13px;
   outline: none;
   box-sizing: border-box;
   transition:
-    background-color var(--w-file-viewer-duration-normal) var(--w-file-viewer-easing-standard),
-    border-color var(--w-file-viewer-duration-normal) var(--w-file-viewer-easing-standard);
+    background-color 200ms @fv-ease,
+    border-color 200ms @fv-ease;
 
   *,
   *::before,
@@ -27,21 +35,89 @@
     box-sizing: border-box;
   }
 
-  &:focus-visible {
-    outline: var(--w-file-viewer-focus-ring-width) solid var(--w-file-viewer-focus-ring-color);
-    outline-offset: var(--w-file-viewer-focus-ring-offset);
-  }
-
   &.is-pseudo-fullscreen {
     position: fixed;
     inset: 0;
-    z-index: var(--w-file-viewer-z-overlay);
+    z-index: 2000;
     width: 100% !important;
     height: 100% !important;
-    border-radius: 0;
     border: 0;
+    border-radius: 0;
   }
 
+  // Shared focus ring across root and interactive controls
+  &:focus-visible,
+  &__icon-button:focus-visible,
+  &__zoom-value:focus-visible,
+  &__button:focus-visible,
+  &__link-button:focus-visible,
+  &__segmented button:focus-visible,
+  &__sheet-tab:focus-visible,
+  &__epub-toc-item:focus-visible {
+    outline: 2px solid var(--w-file-viewer-primary);
+    outline-offset: 2px;
+  }
+
+  // Shared flex-column shell for renderer roots
+  &__text,
+  &__font,
+  &__pdf,
+  &__pdf-native,
+  &__xlsx,
+  &__markdown-shell,
+  &__html,
+  &__csv,
+  &__subtitle,
+  &__archive,
+  &__epub {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  // Modern thin scrollbars across scrollable viewer viewports
+  :is(
+    .w-file-viewer__code-shell,
+    .w-file-viewer__image-viewport,
+    .w-file-viewer__font-specimen,
+    .w-file-viewer__pdf-viewport,
+    .w-file-viewer__docx-scroll,
+    .w-file-viewer__sheet-scroll,
+    .w-file-viewer__pptx-viewport,
+    .w-file-viewer__markdown,
+    .w-file-viewer__table-wrap,
+    .w-file-viewer__subtitle-list,
+    .w-file-viewer__archive-list,
+    .w-file-viewer__archive-preview,
+    .w-file-viewer__epub-toc,
+    .w-file-viewer__epub-scroll
+  ) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--w-file-viewer-scrollbar) transparent;
+
+    @supports not (scrollbar-color: auto) {
+      scrollbar-width: auto;
+
+      &::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+
+      &::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 999px;
+        background: var(--w-file-viewer-scrollbar);
+        background-clip: padding-box;
+      }
+    }
+  }
+
+  // Toolbar
   &__toolbar {
     position: relative;
     z-index: 3;
@@ -49,18 +125,22 @@
     flex: none;
     align-items: center;
     gap: 10px;
-    min-height: 52px;
-    padding: 8px 10px;
+    min-height: 48px;
+    padding: 6px 12px;
     border-bottom: 1px solid var(--w-file-viewer-border);
     background: var(--w-file-viewer-surface);
   }
 
-  &__toolbar-left {
+  &__toolbar-left,
+  &__toolbar-right {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
-    gap: 8px;
     min-width: 0;
+  }
+
+  &__toolbar-left {
+    gap: 8px;
   }
 
   &__toolbar-center {
@@ -71,9 +151,6 @@
   }
 
   &__toolbar-right {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
     justify-content: flex-end;
     gap: 2px;
   }
@@ -85,7 +162,7 @@
     justify-content: center;
     width: 28px;
     height: 28px;
-    border-radius: var(--w-file-viewer-radius-md);
+    border-radius: @fv-r-md;
     background: var(--w-file-viewer-primary-soft);
     color: var(--w-file-viewer-primary);
   }
@@ -96,6 +173,7 @@
     color: var(--w-file-viewer-text);
     font-size: 13px;
     font-weight: 600;
+    letter-spacing: -0.01em;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -119,8 +197,8 @@
 
   &__divider {
     width: 1px;
-    height: 20px;
-    margin: 0 2px;
+    height: 18px;
+    margin: 0 3px;
     background: var(--w-file-viewer-border);
   }
 
@@ -128,9 +206,9 @@
     display: inline-flex;
     align-items: center;
     gap: 1px;
-    padding: 1px;
+    padding: 2px;
     border: 1px solid var(--w-file-viewer-border);
-    border-radius: var(--w-file-viewer-radius-md);
+    border-radius: @fv-r-md;
     background: var(--w-file-viewer-surface-subtle);
   }
 
@@ -138,21 +216,21 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 0;
-    border-radius: var(--w-file-viewer-radius-sm);
+    border-radius: @fv-r-sm;
     background: transparent;
     color: var(--w-file-viewer-text-secondary);
     cursor: pointer;
     transition:
-      background-color var(--w-file-viewer-duration-fast) ease,
-      color var(--w-file-viewer-duration-fast) ease;
+      background-color @fv-fast ease,
+      color @fv-fast ease;
 
     svg {
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
       flex: none;
     }
 
@@ -165,13 +243,8 @@
       background: var(--w-file-viewer-surface-active);
     }
 
-    &:focus-visible {
-      outline: var(--w-file-viewer-focus-ring-width) solid var(--w-file-viewer-focus-ring-color);
-      outline-offset: var(--w-file-viewer-focus-ring-offset);
-    }
-
     &:disabled {
-      opacity: var(--w-file-viewer-opacity-disabled);
+      opacity: 0.48;
       cursor: default;
     }
 
@@ -185,8 +258,8 @@
       height: 24px;
 
       svg {
-        width: 16px;
-        height: 16px;
+        width: 15px;
+        height: 15px;
       }
     }
   }
@@ -195,7 +268,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 0 2px;
+    padding: 0 3px;
     color: var(--w-file-viewer-text-tertiary);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
@@ -204,10 +277,10 @@
 
   &__page-input {
     width: 34px;
-    height: 26px;
+    height: 24px;
     padding: 0 2px;
     border: 1px solid var(--w-file-viewer-border);
-    border-radius: var(--w-file-viewer-radius-sm);
+    border-radius: @fv-r-sm;
     background: var(--w-file-viewer-page-bg);
     color: var(--w-file-viewer-text);
     font: inherit;
@@ -227,17 +300,21 @@
   }
 
   &__zoom-value {
-    min-width: 46px;
-    height: 26px;
-    padding: 0 4px;
+    min-width: 44px;
+    height: 24px;
+    padding: 0 5px;
     border: 0;
-    border-radius: var(--w-file-viewer-radius-sm);
+    border-radius: @fv-r-sm;
     background: transparent;
     color: var(--w-file-viewer-text-secondary);
     font-family: inherit;
     font-size: 11px;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
+    transition:
+      background-color @fv-fast ease,
+      color @fv-fast ease;
 
     &:hover {
       background: var(--w-file-viewer-surface-hover);
@@ -247,13 +324,9 @@
     &:active {
       background: var(--w-file-viewer-surface-active);
     }
-
-    &:focus-visible {
-      outline: var(--w-file-viewer-focus-ring-width) solid var(--w-file-viewer-focus-ring-color);
-      outline-offset: var(--w-file-viewer-focus-ring-offset);
-    }
   }
 
+  // Content & overlays
   &__content {
     position: relative;
     display: flex;
@@ -285,26 +358,27 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    background: color-mix(in srgb, var(--w-file-viewer-content-bg) 86%, transparent);
+    background: color-mix(in srgb, var(--w-file-viewer-content-bg) 84%, transparent);
     color: var(--w-file-viewer-text-secondary);
     font-size: 13px;
-    backdrop-filter: blur(2px);
+    backdrop-filter: blur(4px);
   }
 
   &__drop-overlay {
     position: absolute;
-    inset: 8px;
+    inset: 10px;
     z-index: 7;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
-    border: 2px dashed var(--w-file-viewer-primary);
-    border-radius: var(--w-file-viewer-radius-md);
+    border: 1.5px dashed var(--w-file-viewer-primary);
+    border-radius: @fv-r-lg;
     background: color-mix(in srgb, var(--w-file-viewer-content-bg) 82%, transparent);
     color: var(--w-file-viewer-primary);
     font-size: 13px;
     font-weight: 600;
+    backdrop-filter: blur(4px);
     pointer-events: none;
   }
 
@@ -314,10 +388,9 @@
     border: 2px solid var(--w-file-viewer-primary-soft);
     border-top-color: var(--w-file-viewer-primary);
     border-radius: 50%;
-    animation: w-file-viewer-spin 0.75s linear infinite;
+    animation: w-file-viewer-spin 0.72s linear infinite;
   }
 
-  // `__state` and `__placeholder` share the same centred layout.
   &__state,
   &__placeholder {
     display: flex;
@@ -325,16 +398,17 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 8px;
     padding: 32px;
     color: var(--w-file-viewer-text-secondary);
     text-align: center;
 
     h3 {
-      margin: 6px 0 0;
+      margin: 4px 0 0;
       color: var(--w-file-viewer-text);
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 600;
+      letter-spacing: -0.01em;
     }
 
     p {
@@ -355,22 +429,22 @@
     }
   }
 
-  &__state {
-    &.is-error &-icon {
-      background: var(--w-file-viewer-danger-soft);
-      color: var(--w-file-viewer-danger);
-    }
+  &__state.is-error &__state-icon {
+    background: var(--w-file-viewer-danger-soft);
+    color: var(--w-file-viewer-danger);
   }
 
-  &__state-icon {
+  &__state-icon,
+  &__placeholder-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 58px;
-    height: 58px;
-    margin-bottom: 4px;
-    border-radius: 18px;
-    background: var(--w-file-viewer-surface-subtle);
+    width: 54px;
+    height: 54px;
+    margin-bottom: 2px;
+    border: 1px solid var(--w-file-viewer-border);
+    border-radius: 14px;
+    background: var(--w-file-viewer-surface);
     color: var(--w-file-viewer-text-tertiary);
   }
 
@@ -396,19 +470,19 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 34px;
-    padding: 0 14px;
+    height: 32px;
+    padding: 0 13px;
     border: 1px solid var(--w-file-viewer-border);
-    border-radius: var(--w-file-viewer-radius-md);
+    border-radius: @fv-r-md;
     background: var(--w-file-viewer-surface);
     color: var(--w-file-viewer-text);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
     transition:
-      background-color var(--w-file-viewer-duration-fast) ease,
-      border-color var(--w-file-viewer-duration-fast) ease;
+      background-color @fv-fast ease,
+      border-color @fv-fast ease;
 
     &:hover:not(:disabled) {
       background: var(--w-file-viewer-surface-hover);
@@ -418,13 +492,8 @@
       background: var(--w-file-viewer-surface-active);
     }
 
-    &:focus-visible {
-      outline: var(--w-file-viewer-focus-ring-width) solid var(--w-file-viewer-focus-ring-color);
-      outline-offset: var(--w-file-viewer-focus-ring-offset);
-    }
-
     &:disabled {
-      opacity: var(--w-file-viewer-opacity-disabled);
+      opacity: 0.48;
       cursor: default;
     }
 
@@ -440,23 +509,26 @@
     }
 
     &.is-small {
-      height: 28px;
+      height: 27px;
       padding: 0 10px;
       font-size: 12px;
     }
   }
 
   &__field {
-    height: 32px;
+    height: 30px;
     min-width: 0;
     padding: 0 10px;
     border: 1px solid var(--w-file-viewer-border);
-    border-radius: var(--w-file-viewer-radius-md);
+    border-radius: @fv-r-md;
     background: var(--w-file-viewer-page-bg);
     color: var(--w-file-viewer-text);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     outline: none;
+    transition:
+      border-color @fv-fast ease,
+      box-shadow @fv-fast ease;
 
     &:focus {
       border-color: var(--w-file-viewer-primary);
@@ -467,6 +539,7 @@
   &__link-button {
     padding: 0;
     border: 0;
+    border-radius: 4px;
     background: transparent;
     color: var(--w-file-viewer-primary);
     font-family: inherit;
@@ -477,12 +550,20 @@
     &:hover {
       text-decoration: underline;
     }
+  }
 
-    &:focus-visible {
-      outline: var(--w-file-viewer-focus-ring-width) solid var(--w-file-viewer-focus-ring-color);
-      outline-offset: var(--w-file-viewer-focus-ring-offset);
-      border-radius: var(--w-file-viewer-radius-xs);
-    }
+  &__notices,
+  &__notice {
+    flex: none;
+  }
+
+  &__notices {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--w-file-viewer-border);
+    background: var(--w-file-viewer-surface);
   }
 
   &__notice {
@@ -490,9 +571,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 8px 10px;
+    padding: 7px 10px;
     border: 1px solid var(--w-file-viewer-warning-soft);
-    border-radius: var(--w-file-viewer-radius-md);
+    border-radius: @fv-r-md;
     background: var(--w-file-viewer-warning-soft);
     color: var(--w-file-viewer-text);
     font-size: 12px;
@@ -511,24 +592,6 @@
     span {
       color: var(--w-file-viewer-text-secondary);
     }
-
-    &.is-warning {
-      border-color: var(--w-file-viewer-warning-soft);
-    }
-  }
-
-  &__notices,
-  &__notice {
-    flex: none;
-  }
-
-  &__notices {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--w-file-viewer-border);
-    background: var(--w-file-viewer-surface);
   }
 
   &__hint {
@@ -549,13 +612,16 @@
     left: 50%;
     z-index: 20;
     max-width: min(420px, calc(100% - 32px));
-    padding: 8px 14px;
+    padding: 7px 14px;
     border: 1px solid var(--w-file-viewer-border);
     border-radius: 999px;
-    background: var(--w-file-viewer-surface);
-    box-shadow: var(--w-file-viewer-shadow-md);
+    background: color-mix(in srgb, var(--w-file-viewer-surface) 92%, transparent);
+    box-shadow:
+      0 2px 6px rgba(15, 23, 42, 0.08),
+      0 10px 24px -10px rgba(15, 23, 42, 0.22);
     color: var(--w-file-viewer-text);
     font-size: 12px;
+    backdrop-filter: blur(10px);
     transform: translateX(-50%);
 
     &.is-error {
@@ -590,16 +656,19 @@
 
   &__info {
     position: absolute;
-    top: 60px;
-    right: 10px;
+    top: 56px;
+    right: 12px;
     z-index: 8;
-    width: 290px;
-    max-width: calc(100% - 20px);
-    padding: 12px;
+    width: 284px;
+    max-width: calc(100% - 24px);
+    padding: 12px 14px;
     border: 1px solid var(--w-file-viewer-border);
-    border-radius: var(--w-file-viewer-radius-lg);
-    background: var(--w-file-viewer-surface);
-    box-shadow: var(--w-file-viewer-shadow-lg);
+    border-radius: @fv-r-lg;
+    background: color-mix(in srgb, var(--w-file-viewer-surface) 94%, transparent);
+    box-shadow:
+      0 2px 6px rgba(15, 23, 42, 0.06),
+      0 16px 36px -14px rgba(15, 23, 42, 0.22);
+    backdrop-filter: blur(12px);
 
     header {
       display: flex;
@@ -609,6 +678,7 @@
 
       strong {
         font-size: 13px;
+        font-weight: 600;
       }
     }
 
@@ -629,7 +699,7 @@
     dt {
       color: var(--w-file-viewer-text-tertiary);
       font-size: 10px;
-      font-weight: 500;
+      font-weight: 600;
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
@@ -648,7 +718,7 @@
     flex: none;
     align-items: center;
     gap: 10px;
-    min-height: 30px;
+    min-height: 28px;
     padding: 0 12px;
     border-top: 1px solid var(--w-file-viewer-border);
     background: var(--w-file-viewer-surface);
@@ -676,8 +746,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    min-height: 40px;
-    padding: 6px 12px;
+    min-height: 38px;
+    padding: 5px 12px;
     border-bottom: 1px solid var(--w-file-viewer-border);
     background: var(--w-file-viewer-surface);
   }
@@ -702,19 +772,23 @@
     gap: 2px;
     padding: 2px;
     border: 1px solid var(--w-file-viewer-border);
-    border-radius: var(--w-file-viewer-radius-md);
+    border-radius: @fv-r-md;
     background: var(--w-file-viewer-surface-subtle);
 
     button {
-      height: 24px;
+      height: 23px;
       padding: 0 10px;
       border: 0;
-      border-radius: var(--w-file-viewer-radius-sm);
+      border-radius: @fv-r-sm;
       background: transparent;
       color: var(--w-file-viewer-text-secondary);
       font-family: inherit;
       font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
+      transition:
+        background-color @fv-fast ease,
+        color @fv-fast ease;
 
       &:hover {
         color: var(--w-file-viewer-text);
@@ -724,14 +798,9 @@
         background: var(--w-file-viewer-surface-active);
       }
 
-      &:focus-visible {
-        outline: var(--w-file-viewer-focus-ring-width) solid var(--w-file-viewer-focus-ring-color);
-        outline-offset: var(--w-file-viewer-focus-ring-offset);
-      }
-
       &.is-active {
         background: var(--w-file-viewer-surface);
-        box-shadow: var(--w-file-viewer-shadow-sm);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
         color: var(--w-file-viewer-text);
       }
     }
@@ -744,17 +813,6 @@
     background: var(--w-file-viewer-surface-subtle);
     color: var(--w-file-viewer-text-tertiary);
     font-size: 11px;
-  }
-
-  &__placeholder-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 18px;
-    background: var(--w-file-viewer-surface-subtle);
-    color: var(--w-file-viewer-text-tertiary);
   }
 
   &__placeholder-hint {
@@ -799,7 +857,7 @@
     background: var(--w-file-viewer-surface);
   }
 
-  /* Shared code view */
+  // Code view
   &__code-shell {
     display: flex;
     flex: 1;
@@ -814,7 +872,7 @@
     color: var(--w-file-viewer-code-text);
     font-family: var(--w-file-viewer-mono);
     font-size: 12.5px;
-    line-height: 1.6;
+    line-height: 1.62;
     tab-size: 2;
 
     &.is-wrap {
@@ -839,6 +897,11 @@
 
     &:hover {
       background: var(--w-file-viewer-surface-hover);
+    }
+
+    &:nth-child(n + 60) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 20px;
     }
   }
 
@@ -919,14 +982,7 @@
     }
   }
 
-  &__text {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  /* Image */
+  // Image
   &__image-viewport {
     position: relative;
     display: flex;
@@ -975,26 +1031,26 @@
     position: relative;
     flex: none;
     margin: auto;
+
+    img {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      max-width: none;
+      max-height: none;
+      user-select: none;
+    }
   }
 
-  &__image-frame img {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    max-width: none;
-    max-height: none;
-    user-select: none;
-  }
-
-  /* Video / audio */
+  // Video & audio
   &__video {
     display: flex;
     flex: 1;
     align-items: center;
     justify-content: center;
     min-height: 0;
-    background: #000;
     overflow: hidden;
+    background: #000;
 
     video {
       max-width: 100%;
@@ -1012,16 +1068,20 @@
     gap: 20px;
     padding: 32px;
     background: var(--w-file-viewer-content-bg);
+
+    audio {
+      width: min(460px, 100%);
+    }
   }
 
   &__audio-card {
     display: flex;
     align-items: center;
     gap: 16px;
-    width: min(480px, 100%);
-    padding: 20px;
+    width: min(460px, 100%);
+    padding: 18px 20px;
     border: 1px solid var(--w-file-viewer-border);
-    border-radius: var(--w-file-viewer-radius-lg);
+    border-radius: @fv-r-lg;
     background: var(--w-file-viewer-surface);
     box-shadow: var(--w-file-viewer-page-shadow);
   }
@@ -1031,9 +1091,9 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 82px;
-    height: 82px;
-    border-radius: 20px;
+    width: 72px;
+    height: 72px;
+    border-radius: 16px;
     background: var(--w-file-viewer-primary-soft);
     color: var(--w-file-viewer-primary);
   }
@@ -1056,16 +1116,8 @@
     }
   }
 
-  &__audio audio {
-    width: min(480px, 100%);
-  }
-
-  /* Font */
+  // Font
   &__font {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
     background: var(--w-file-viewer-page-bg);
   }
 
@@ -1075,7 +1127,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 12px 16px;
+    padding: 10px 16px;
     border-bottom: 1px solid var(--w-file-viewer-border);
     background: var(--w-file-viewer-surface);
 
@@ -1135,12 +1187,9 @@
     font-size: 11px;
   }
 
-  /* PDF */
-  &__pdf {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
+  // PDF
+  &__pdf,
+  &__pdf-viewport {
     background: var(--w-file-viewer-content-bg);
   }
 
@@ -1150,13 +1199,13 @@
     min-height: 0;
     padding: 20px;
     overflow: auto;
-    background: var(--w-file-viewer-content-bg);
   }
 
   &__pdf-page {
     position: relative;
     flex: none;
     margin: auto;
+    border-radius: 2px;
     background: #fff;
     box-shadow: var(--w-file-viewer-page-shadow);
 
@@ -1172,7 +1221,6 @@
     inset: 0;
     overflow: hidden;
     line-height: 1;
-    opacity: 1;
 
     span {
       position: absolute;
@@ -1221,14 +1269,8 @@
     text-align: center;
   }
 
-  &__pdf-native {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  &__pdf-frame {
+  &__pdf-frame,
+  &__html-frame {
     flex: 1;
     width: 100%;
     min-height: 0;
@@ -1252,14 +1294,14 @@
     width: min(360px, 100%);
     padding: 26px;
     border: 1px solid var(--w-file-viewer-border);
-    border-radius: var(--w-file-viewer-radius-lg);
+    border-radius: @fv-r-lg;
     background: var(--w-file-viewer-surface);
     box-shadow: var(--w-file-viewer-page-shadow);
     text-align: center;
 
     svg {
-      width: 42px;
-      height: 42px;
+      width: 40px;
+      height: 40px;
       color: var(--w-file-viewer-text-tertiary);
     }
 
@@ -1276,7 +1318,7 @@
     }
   }
 
-  /* Office documents */
+  // Office documents
   &__docx-scroll {
     flex: 1;
     min-height: 0;
@@ -1297,13 +1339,18 @@
   &__docx-page {
     flex: none;
     padding: 62px 64px;
-    border-radius: 2px;
+    border-radius: 3px;
     background: var(--w-file-viewer-page-bg);
     box-shadow: var(--w-file-viewer-page-shadow);
     color: var(--w-file-viewer-text);
     font-size: 14px;
     line-height: 1.55;
     overflow-wrap: anywhere;
+
+    &:nth-child(n + 2) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 1123px;
+    }
 
     p {
       margin: 0 0 0.55em;
@@ -1321,7 +1368,7 @@
     }
   }
 
-  /* Documents keep an authored white paper in dark UI so source colors remain legible. */
+  // Keep authored white paper legible in dark mode
   &.is-dark &__docx-page {
     background: #ffffff;
     color: #1e293b;
@@ -1367,7 +1414,8 @@
     }
   }
 
-  &__docx-table {
+  &__docx-table,
+  &__odf-table {
     width: 100%;
     margin: 10px 0;
     border-collapse: collapse;
@@ -1375,7 +1423,7 @@
 
     td {
       padding: 5px 7px;
-      border: 1px solid var(--w-file-viewer-border, #d8dee9);
+      border: 1px solid var(--w-file-viewer-border);
       vertical-align: top;
     }
   }
@@ -1391,7 +1439,9 @@
     font-weight: 500;
   }
 
-  &__docx-tab {
+  &__docx-tab,
+  &__rtf-tab,
+  &__odf-tab {
     display: inline-block;
     width: 2em;
   }
@@ -1404,24 +1454,43 @@
     font-size: 0.72em;
   }
 
-  &__rtf-paragraph {
+  &__rtf-paragraph,
+  &__odf-paragraph {
     margin: 0 0 0.55em;
     white-space: pre-wrap;
   }
 
-  &__rtf-tab {
-    display: inline-block;
-    width: 2em;
+  &__odf-paragraph {
+    color: var(--w-cell-color, inherit);
+
+    span {
+      color: var(--w-cell-color, inherit);
+    }
   }
 
-  /* Spreadsheet */
-  &__xlsx {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
+  &__odf-table {
+    color: var(--w-file-viewer-text);
+
+    td {
+      color: var(--w-cell-color, inherit);
+    }
   }
 
+  &__odf-image {
+    max-width: 100%;
+    height: auto;
+  }
+
+  &__odf-frame {
+    margin: 8px 0;
+  }
+
+  &__odf-list {
+    margin: 0 0 0.8em;
+    padding-left: 1.6em;
+  }
+
+  // Spreadsheet
   &__xlsx-meta {
     display: flex;
     flex: none;
@@ -1455,7 +1524,7 @@
   &__sheet-tabs {
     display: flex;
     flex: none;
-    gap: 2px;
+    gap: 3px;
     padding: 6px 8px;
     border-top: 1px solid var(--w-file-viewer-border);
     background: var(--w-file-viewer-surface);
@@ -1467,12 +1536,15 @@
     height: 26px;
     padding: 0 10px;
     border: 1px solid transparent;
-    border-radius: var(--w-file-viewer-radius-sm);
+    border-radius: @fv-r-sm;
     background: transparent;
     color: var(--w-file-viewer-text-secondary);
     font-family: inherit;
     font-size: 12px;
     cursor: pointer;
+    transition:
+      background-color @fv-fast ease,
+      color @fv-fast ease;
 
     &:hover {
       background: var(--w-file-viewer-surface-hover);
@@ -1481,11 +1553,6 @@
 
     &:active {
       background: var(--w-file-viewer-surface-active);
-    }
-
-    &:focus-visible {
-      outline: var(--w-file-viewer-focus-ring-width) solid var(--w-file-viewer-focus-ring-color);
-      outline-offset: var(--w-file-viewer-focus-ring-offset);
     }
 
     &.is-active {
@@ -1537,7 +1604,6 @@
     }
   }
 
-  /* Authored cell/font colors must stay readable on the dark surface. */
   &.is-dark &__xlsx-table td,
   &.is-dark &__odf-paragraph,
   &.is-dark &__odf-paragraph span,
@@ -1545,7 +1611,7 @@
     color: var(--w-file-viewer-text) !important;
   }
 
-  /* Presentation */
+  // Presentation
   &__pptx-viewport {
     display: flex;
     flex: 1;
@@ -1565,14 +1631,9 @@
     top: 0;
     left: 0;
     overflow: hidden;
+    border-radius: 3px;
     background: #fff;
     box-shadow: var(--w-file-viewer-page-shadow);
-  }
-
-  &__pptx-shape,
-  &__pptx-image,
-  &__pptx-connector {
-    box-sizing: border-box;
   }
 
   &__pptx-text p {
@@ -1580,20 +1641,54 @@
   }
 
   &__pptx-table {
-    font-size: 13px;
     color: #1f2937;
+    font-size: 13px;
   }
 
   &__pptx-bullet {
     font-weight: 400;
   }
 
-  /* Markdown */
-  &__markdown-shell {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
+  // Markdown & EPUB prose
+  :is(.w-file-viewer__markdown, .w-file-viewer__epub-content) {
+    color: var(--w-file-viewer-text);
+    overflow-wrap: break-word;
+
+    :is(h1, h2, h3, h4, h5, h6) {
+      margin: 1.45em 0 0.6em;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    p {
+      margin: 0 0 1em;
+    }
+
+    blockquote {
+      margin: 0 0 1em;
+      padding: 4px 16px;
+      border-left: 3px solid var(--w-file-viewer-border);
+      color: var(--w-file-viewer-text-secondary);
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    :is(th, td) {
+      padding: 6px 10px;
+      border: 1px solid var(--w-file-viewer-border);
+    }
+
+    a {
+      color: var(--w-file-viewer-primary);
+    }
   }
 
   &__markdown {
@@ -1602,24 +1697,11 @@
     padding: 28px clamp(20px, 6vw, 64px);
     overflow: auto;
     background: var(--w-file-viewer-page-bg);
-    color: var(--w-file-viewer-text);
     font-size: 14px;
     line-height: 1.72;
-    overflow-wrap: break-word;
 
     > :first-child {
       margin-top: 0;
-    }
-
-    h1,
-    h2,
-    h3,
-    h4,
-    h5,
-    h6 {
-      margin: 1.5em 0 0.6em;
-      font-weight: 700;
-      line-height: 1.3;
     }
 
     h1 {
@@ -1642,10 +1724,6 @@
       font-size: 1.1em;
     }
 
-    p {
-      margin: 0 0 1em;
-    }
-
     ul,
     ol {
       margin: 0 0 1em;
@@ -1660,13 +1738,6 @@
       margin-right: 6px;
     }
 
-    blockquote {
-      margin: 0 0 1em;
-      padding: 4px 16px;
-      border-left: 3px solid var(--w-file-viewer-border);
-      color: var(--w-file-viewer-text-secondary);
-    }
-
     code {
       padding: 0.15em 0.35em;
       border-radius: 4px;
@@ -1679,7 +1750,7 @@
       margin: 0 0 1em;
       padding: 14px 16px;
       border: 1px solid var(--w-file-viewer-border);
-      border-radius: var(--w-file-viewer-radius-md);
+      border-radius: @fv-r-md;
       background: var(--w-file-viewer-code-bg);
       overflow-x: auto;
 
@@ -1692,7 +1763,6 @@
     }
 
     a {
-      color: var(--w-file-viewer-primary);
       text-decoration: none;
 
       &:hover {
@@ -1701,9 +1771,7 @@
     }
 
     img {
-      max-width: 100%;
-      height: auto;
-      border-radius: var(--w-file-viewer-radius-sm);
+      border-radius: @fv-r-sm;
     }
 
     hr {
@@ -1714,15 +1782,11 @@
     }
 
     table {
-      width: 100%;
-      border-collapse: collapse;
       font-size: 13px;
     }
 
     th,
     td {
-      padding: 6px 10px;
-      border: 1px solid var(--w-file-viewer-border);
       text-align: left;
       vertical-align: top;
     }
@@ -1742,28 +1806,10 @@
     overflow-x: auto;
   }
 
-  /* HTML */
-  &__html {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  &__html-frame {
-    flex: 1;
-    width: 100%;
-    min-height: 0;
-    border: 0;
-    background: #fff;
-  }
-
-  /* CSV */
-  &__csv {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
+  // CSV
+  &__csv,
+  &__subtitle,
+  &__epub {
     background: var(--w-file-viewer-page-bg);
   }
 
@@ -1819,15 +1865,7 @@
     user-select: none;
   }
 
-  /* Subtitles */
-  &__subtitle {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    background: var(--w-file-viewer-page-bg);
-  }
-
+  // Subtitles
   &__subtitle-list {
     flex: 1;
     min-height: 0;
@@ -1844,6 +1882,11 @@
     padding: 10px 12px;
     border-bottom: 1px solid var(--w-file-viewer-border-subtle);
 
+    &:nth-child(n + 16) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 56px;
+    }
+
     p {
       margin: 0;
       font-size: 14px;
@@ -1858,14 +1901,7 @@
     font-size: 11px;
   }
 
-  /* Archive */
-  &__archive {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-  }
-
+  // Archive
   &__archive-toolbar {
     display: flex;
     flex: none;
@@ -1900,8 +1936,9 @@
     align-items: center;
     gap: 8px;
     padding: 7px 8px;
-    border-radius: var(--w-file-viewer-radius-sm);
+    border-radius: @fv-r-sm;
     cursor: pointer;
+    transition: background-color @fv-fast ease;
 
     &:hover {
       background: var(--w-file-viewer-surface-hover);
@@ -1912,8 +1949,8 @@
     }
 
     &.is-directory {
-      cursor: default;
       color: var(--w-file-viewer-text-secondary);
+      cursor: default;
     }
   }
 
@@ -2008,15 +2045,7 @@
     text-align: center;
   }
 
-  /* EPUB */
-  &__epub {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    background: var(--w-file-viewer-page-bg);
-  }
-
+  // EPUB
   &__epub-header {
     display: flex;
     flex: none;
@@ -2076,13 +2105,16 @@
     gap: 8px;
     padding: 7px 9px;
     border: 0;
-    border-radius: var(--w-file-viewer-radius-sm);
+    border-radius: @fv-r-sm;
     background: transparent;
     color: var(--w-file-viewer-text-secondary);
     font-family: inherit;
     font-size: 12px;
     text-align: left;
     cursor: pointer;
+    transition:
+      background-color @fv-fast ease,
+      color @fv-fast ease;
 
     span:first-child {
       flex: none;
@@ -2099,11 +2131,6 @@
 
     &:active {
       background: var(--w-file-viewer-surface-active);
-    }
-
-    &:focus-visible {
-      outline: var(--w-file-viewer-focus-ring-width) solid var(--w-file-viewer-focus-ring-color);
-      outline-offset: var(--w-file-viewer-focus-ring-offset);
     }
 
     &.is-active {
@@ -2131,101 +2158,14 @@
     max-width: 760px;
     margin: 0 auto;
     padding: 28px clamp(20px, 5vw, 48px);
-    color: var(--w-file-viewer-text);
     font-size: 15px;
     line-height: 1.75;
-    overflow-wrap: break-word;
-
-    h1,
-    h2,
-    h3,
-    h4,
-    h5,
-    h6 {
-      margin: 1.4em 0 0.6em;
-      line-height: 1.3;
-    }
-
-    p {
-      margin: 0 0 1em;
-    }
-
-    img {
-      max-width: 100%;
-      height: auto;
-    }
-
-    blockquote {
-      margin: 0 0 1em;
-      padding: 4px 16px;
-      border-left: 3px solid var(--w-file-viewer-border);
-      color: var(--w-file-viewer-text-secondary);
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    th,
-    td {
-      padding: 5px 8px;
-      border: 1px solid var(--w-file-viewer-border);
-    }
-
-    a {
-      color: var(--w-file-viewer-primary);
-    }
 
     [data-epub-page] {
       color: var(--w-file-viewer-primary);
       text-decoration: underline;
       cursor: pointer;
     }
-  }
-
-  /* ODF */
-  &__odf-paragraph {
-    margin: 0 0 0.55em;
-    color: var(--w-cell-color, inherit);
-    white-space: pre-wrap;
-
-    span {
-      color: var(--w-cell-color, inherit);
-    }
-  }
-
-  &__odf-table {
-    width: 100%;
-    margin: 10px 0;
-    border-collapse: collapse;
-    color: var(--w-file-viewer-text);
-
-    td {
-      padding: 5px 7px;
-      color: var(--w-cell-color, inherit);
-      border: 1px solid var(--w-file-viewer-border);
-      vertical-align: top;
-    }
-  }
-
-  &__odf-image {
-    max-width: 100%;
-    height: auto;
-  }
-
-  &__odf-frame {
-    margin: 8px 0;
-  }
-
-  &__odf-tab {
-    display: inline-block;
-    width: 2em;
-  }
-
-  &__odf-list {
-    margin: 0 0 0.8em;
-    padding-left: 1.6em;
   }
 }
 
@@ -2238,81 +2178,12 @@
 .w-file-viewer-notice-enter-active,
 .w-file-viewer-notice-leave-active {
   transition:
-    opacity var(--w-file-viewer-duration-fast) ease,
-    transform var(--w-file-viewer-duration-fast) ease;
+    opacity @fv-fast ease,
+    transform @fv-fast ease;
 }
 
 .w-file-viewer-notice-enter-from,
 .w-file-viewer-notice-leave-to {
   opacity: 0;
   transform: translate(-50%, 6px);
-}
-
-@media (max-width: 760px) {
-  .w-file-viewer {
-    &__title {
-      max-width: 120px;
-    }
-
-    &__toolbar {
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    &__toolbar-left,
-    &__toolbar-right {
-      flex: 1 1 40%;
-    }
-
-    &__toolbar-center {
-      order: 3;
-      width: 100%;
-      justify-content: center;
-      overflow-x: auto;
-      padding-bottom: 1px;
-    }
-
-    &__archive-layout {
-      grid-template-columns: 1fr;
-      grid-template-rows: minmax(160px, 1fr) minmax(160px, 1fr);
-    }
-
-    &__archive-preview {
-      border-top: 1px solid var(--w-file-viewer-border);
-      border-left: 0;
-    }
-
-    &__epub-actions .w-file-viewer__badge {
-      display: none;
-    }
-
-    &__font-header {
-      flex-direction: column;
-      align-items: stretch;
-
-      input {
-        width: 100%;
-      }
-    }
-  }
-}
-
-@media (max-width: 600px) {
-  .w-file-viewer {
-    .w-file-viewer__docx-scroll {
-      padding: 10px;
-    }
-
-    .w-file-viewer__docx-page {
-      width: 100% !important;
-      min-width: 0 !important;
-      min-height: auto !important;
-      padding: 24px 18px !important;
-      font-size: 13px;
-    }
-
-    .w-file-viewer__docx-table {
-      font-size: 12px;
-    }
-  }
 }

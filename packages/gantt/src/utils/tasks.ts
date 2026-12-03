@@ -1,5 +1,5 @@
 import type { GanttTask, GanttTaskId } from '../types'
-import { dayDiff, maxDate, minDate, parseDate, startOfDay } from './date'
+import { daySerial, parseDate, startOfDay } from './date'
 
 export const DEFAULT_TASK_COLOR = '#5a54f9'
 export const DEFAULT_GROUP_COLOR = '#8b86fb'
@@ -37,8 +37,9 @@ function rangeProgress(children: ResolvedTask[]): number {
 
   let totalWeight = 0
   let weighted = 0
-  for (const child of children) {
-    const weight = Math.max(1, dayDiff(child.end, child.start) + 1)
+  for (let index = 0; index < children.length; index += 1) {
+    const child = children[index]!
+    const weight = Math.max(1, daySerial(child.end) - daySerial(child.start) + 1)
     totalWeight += weight
     weighted += child.progress * weight
   }
@@ -47,9 +48,9 @@ function rangeProgress(children: ResolvedTask[]): number {
 }
 
 export function resolveTasks(tasks: GanttTask[], today = startOfDay(new Date())): TaskResolution {
+  const normalizedToday = startOfDay(today)
   const all: ResolvedTask[] = []
   const byKey = new Map<string, ResolvedTask>()
-  const seenIds = new Set<string>()
 
   function resolve(
     task: GanttTask,
@@ -57,40 +58,66 @@ export function resolveTasks(tasks: GanttTask[], today = startOfDay(new Date()))
     inheritedColor: string | undefined,
   ): ResolvedTask {
     const key = taskKey(task.id)
-    if (seenIds.has(key)) {
+    if (byKey.has(key)) {
       throw new Error(`[Gantt] Duplicate task id: ${String(task.id)}`)
     }
-    seenIds.add(key)
+    // Reserve key before recursing to catch cyclic / duplicate descendant IDs.
+    byKey.set(key, undefined as unknown as ResolvedTask)
 
-    const children = (task.children ?? []).map((child) =>
-      resolve(child, key, task.color ?? inheritedColor),
-    )
+    const rawChildren = task.children
+    const children: ResolvedTask[] = []
+    let minChildStart: Date | null = null
+    let minChildStartSerial = Infinity
+    let maxChildEnd: Date | null = null
+    let maxChildEndSerial = -Infinity
+
+    if (rawChildren && rawChildren.length > 0) {
+      const childColor = task.color ?? inheritedColor
+      for (let index = 0; index < rawChildren.length; index += 1) {
+        const child = resolve(rawChildren[index]!, key, childColor)
+        children.push(child)
+        const sSerial = daySerial(child.start)
+        if (sSerial < minChildStartSerial) {
+          minChildStartSerial = sSerial
+          minChildStart = child.start
+        }
+        const eSerial = daySerial(child.end)
+        if (eSerial > maxChildEndSerial) {
+          maxChildEndSerial = eSerial
+          maxChildEnd = child.end
+        }
+      }
+    }
 
     const hasChildren = children.length > 0
     const explicitStart = parseDate(task.start)
     const explicitEnd = parseDate(task.end)
-    const childStarts = minDate(children.map((child) => child.start))
-    const childEnds = maxDate(children.map((child) => child.end))
 
     let start: Date
     let end: Date
 
     if (hasChildren) {
-      start =
-        minDate([explicitStart, childStarts].filter((value): value is Date => value !== null)) ??
-        today
-      end =
-        maxDate([explicitEnd, childEnds].filter((value): value is Date => value !== null)) ?? start
+      if (explicitStart && minChildStart) {
+        start = daySerial(explicitStart) <= minChildStartSerial ? explicitStart : minChildStart
+      } else {
+        start = explicitStart ?? minChildStart ?? normalizedToday
+      }
+
+      if (explicitEnd && maxChildEnd) {
+        end = daySerial(explicitEnd) >= maxChildEndSerial ? explicitEnd : maxChildEnd
+      } else {
+        end = explicitEnd ?? maxChildEnd ?? start
+      }
     } else {
-      start = explicitStart ?? explicitEnd ?? today
+      start = explicitStart ?? explicitEnd ?? normalizedToday
       end = explicitEnd ?? start
     }
 
     if (task.milestone && !hasChildren) {
       end = start
+    } else if (daySerial(end) < daySerial(start)) {
+      end = start
     }
-
-    if (dayDiff(end, start) < 0) end = start
 
     const color = hasChildren
       ? (task.color ?? DEFAULT_GROUP_COLOR)
@@ -102,8 +129,8 @@ export function resolveTasks(tasks: GanttTask[], today = startOfDay(new Date()))
     const resolved: ResolvedTask = {
       task,
       key,
-      start: startOfDay(start),
-      end: startOfDay(end),
+      start,
+      end,
       progress,
       color,
       children,
@@ -117,7 +144,10 @@ export function resolveTasks(tasks: GanttTask[], today = startOfDay(new Date()))
     return resolved
   }
 
-  const roots = tasks.map((task) => resolve(task, null, undefined))
+  const roots: ResolvedTask[] = []
+  for (let index = 0; index < tasks.length; index += 1) {
+    roots.push(resolve(tasks[index]!, null, undefined))
+  }
 
   return { roots, all, byKey }
 }

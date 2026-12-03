@@ -14,9 +14,18 @@ const props = defineProps<{
 }>()
 
 const revision = ref(0)
+let refreshScheduled = false
 
 function refresh() {
-  revision.value += 1
+  if (props.suppressed || !props.editor.isEditable || !props.editor.isActive('table')) return
+  if (refreshScheduled) return
+  refreshScheduled = true
+  queueMicrotask(() => {
+    refreshScheduled = false
+    if (!props.suppressed && props.editor.isActive('table')) {
+      revision.value += 1
+    }
+  })
 }
 
 onMounted(() => {
@@ -41,6 +50,7 @@ interface TableAction {
 const actionGroups = computed<TableAction[][]>(() => {
   void revision.value
   const editor = props.editor
+  if (props.suppressed || !editor.isEditable || !editor.isActive('table')) return []
 
   return [
     [

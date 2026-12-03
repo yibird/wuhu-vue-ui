@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { vTooltip } from '@wuhu-vue-ui/tooltip'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { detectFormat, detectMimeType } from '../core/detect'
 import { triggerDownload } from '../core/download'
 import { formatBytes, formatDateTime } from '../core/format'
@@ -22,11 +22,11 @@ const emit = defineEmits<{
   error: [error: Error]
 }>()
 
-const archive = ref<ArchiveReader>()
-const entries = ref<ArchiveEntry[]>([])
+const archive = shallowRef<ArchiveReader>()
+const entries = shallowRef<ArchiveEntry[]>([])
 const loaded = ref(false)
 const query = ref('')
-const selected = ref<ArchiveEntry>()
+const selected = shallowRef<ArchiveEntry>()
 const previewKind = ref<'image' | 'text' | 'message' | 'none'>('none')
 const previewText = ref('')
 const previewUrl = ref('')
@@ -38,11 +38,29 @@ let disposed = false
 const maxEntries = computed(() => props.options.archive?.maxEntries ?? 2000)
 const maxPreviewBytes = computed(() => props.options.archive?.maxPreviewBytes ?? 1024 * 1024)
 
+interface PreparedArchiveEntry {
+  entry: ArchiveEntry
+  lowerName: string
+  sizeText: string | undefined
+  dateText: string | undefined
+}
+
+const preparedEntries = computed<PreparedArchiveEntry[]>(() => {
+  const locale = props.locale
+  const folderLabel = props.messages.renderers.archive.folder
+  return entries.value.map((entry) => ({
+    entry,
+    lowerName: entry.name.toLowerCase(),
+    sizeText: entry.directory ? folderLabel : formatBytes(entry.size, locale),
+    dateText: entry.date ? formatDateTime(entry.date, locale) : undefined,
+  }))
+})
+
 const filteredEntries = computed(() => {
   const search = query.value.trim().toLowerCase()
   const filtered = search
-    ? entries.value.filter((entry) => entry.name.toLowerCase().includes(search))
-    : entries.value
+    ? preparedEntries.value.filter((item) => item.lowerName.includes(search))
+    : preparedEntries.value
   return filtered.slice(0, maxEntries.value)
 })
 
@@ -196,7 +214,7 @@ onBeforeUnmount(() => {
       <div class="w-file-viewer__archive-layout">
         <div class="w-file-viewer__archive-list">
           <div
-            v-for="(entry, index) in filteredEntries"
+            v-for="({ entry, sizeText, dateText }, index) in filteredEntries"
             :key="`${entry.name}-${index}`"
             class="w-file-viewer__archive-row"
             :class="{
@@ -233,12 +251,8 @@ onBeforeUnmount(() => {
               <span>{{ entry.name }}</span>
             </span>
             <span class="w-file-viewer__archive-meta">
-              <span>{{
-                entry.directory
-                  ? messages.renderers.archive.folder
-                  : formatBytes(entry.size, locale)
-              }}</span>
-              <span v-if="entry.date">{{ formatDateTime(entry.date, locale) }}</span>
+              <span>{{ sizeText }}</span>
+              <span v-if="dateText">{{ dateText }}</span>
             </span>
             <button
               v-if="!entry.directory"

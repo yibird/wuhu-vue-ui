@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRaf } from '@wuhu-vue-ui/core'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { defaultCapabilities } from '../core/capabilities'
+import { toRendererError } from '../core/errors'
 import { createObjectUrlPool } from '../core/format'
-import { createZipMediaResolver } from '../core/zip-media'
-import { parseOdp, type OdfPresentationSlide } from '../core/odf'
-import { parsePptx, type PptxSlide } from '../core/pptx'
+import type { OdfPresentationSlide } from '../core/odf'
+import type { PptxSlide } from '../core/pptx'
 import { printHtml } from '../core/print'
 import { ZipArchive } from '../core/zip'
-import { toRendererError } from '../core/errors'
-import { defaultCapabilities } from '../core/capabilities'
+import { createZipMediaResolver } from '../core/zip-media'
 import type { FileViewerRendererProps } from '../types'
 
 const props = defineProps<FileViewerRendererProps>()
@@ -22,7 +23,7 @@ const emit = defineEmits<{
   error: [error: Error]
 }>()
 
-const slides = ref<Array<PptxSlide | OdfPresentationSlide>>([])
+const slides = shallowRef<Array<PptxSlide | OdfPresentationSlide>>([])
 const width = ref(1280)
 const height = ref(720)
 const loaded = ref(false)
@@ -61,12 +62,15 @@ function measure() {
   viewportSize.value = { width: element.clientWidth, height: element.clientHeight }
 }
 
+const measureRaf = useRaf(measure)
+
 async function parse(): Promise<void> {
   try {
     const zip = await ZipArchive.open(await props.source.getArrayBuffer())
     const resolveMedia = createZipMediaResolver(zip, objectUrls, () => disposed).resolve
 
     if (props.source.extension === 'odp') {
+      const { parseOdp } = await import('../core/odf')
       const result = await parseOdp(zip, resolveMedia, {
         maxSlides: props.options.office?.maxPages,
         locale: props.locale,
@@ -75,6 +79,7 @@ async function parse(): Promise<void> {
       width.value = result.width
       height.value = result.height
     } else {
+      const { parsePptx } = await import('../core/pptx')
       const result = await parsePptx(
         zip,
         { maxSlides: props.options.office?.maxPages, locale: props.locale },
@@ -118,14 +123,15 @@ defineExpose({ print })
 onMounted(() => {
   measure()
   if (typeof ResizeObserver !== 'undefined' && viewport.value) {
-    observer = new ResizeObserver(measure)
+    observer = new ResizeObserver(() => measureRaf.schedule())
     observer.observe(viewport.value)
   }
-  parse()
+  void parse()
 })
 
 onBeforeUnmount(() => {
   disposed = true
+  measureRaf.cancel()
   observer?.disconnect()
   objectUrls.clear()
 })

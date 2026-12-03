@@ -212,7 +212,10 @@ onBeforeUnmount(() => {
     <slot />
   </span>
 
-  <Teleport :to="teleportTo === false ? 'body' : teleportTo" :disabled="teleportTo === false">
+  <Teleport
+    :to="props.teleportTo === false ? 'body' : props.teleportTo || 'body'"
+    :disabled="props.teleportTo === false"
+  >
     <div
       v-if="visible"
       :id="tooltipId"

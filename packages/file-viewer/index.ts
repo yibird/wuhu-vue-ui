@@ -7,7 +7,10 @@ export {
   fileViewerRendererKinds,
   loadFileViewerRenderer,
   preloadFileViewerRenderer,
+  registerFileViewerRenderer,
+  unregisterFileViewerRenderer,
 } from './src/renderers/registry'
+export type { FileViewerRendererLoader } from './src/renderers/registry'
 
 export {
   detectFileViewerKind,

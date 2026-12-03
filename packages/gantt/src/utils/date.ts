@@ -28,7 +28,8 @@ export function parseDate(value: DateLike | null | undefined): Date | null {
     ) {
       return null
     }
-    return startOfDay(date)
+    // `new Date(year, month - 1, day)` is already at local midnight.
+    return date
   }
 
   const date = new Date(value)
@@ -53,7 +54,7 @@ export function addMonths(value: Date, amount: number): Date {
 export function startOfWeek(value: Date, weekStartsOn = 1): Date {
   const day = value.getDay()
   const diff = (day - weekStartsOn + 7) % 7
-  return addDays(startOfDay(value), -diff)
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate() - diff)
 }
 
 export function startOfMonth(value: Date): Date {
@@ -74,7 +75,11 @@ export function dayDiff(a: Date, b: Date): number {
 }
 
 export function isSameDay(a: Date, b: Date): boolean {
-  return daySerial(a) === daySerial(b)
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  )
 }
 
 export function isWeekend(value: Date): boolean {
@@ -84,23 +89,43 @@ export function isWeekend(value: Date): boolean {
 
 export function minDate(values: Date[]): Date | null {
   if (values.length === 0) return null
-  return values.reduce((min, value) => (daySerial(value) < daySerial(min) ? value : min))
+  let best = values[0]!
+  let bestSerial = daySerial(best)
+  for (let index = 1; index < values.length; index += 1) {
+    const candidate = values[index]!
+    const serial = daySerial(candidate)
+    if (serial < bestSerial) {
+      best = candidate
+      bestSerial = serial
+    }
+  }
+  return best
 }
 
 export function maxDate(values: Date[]): Date | null {
   if (values.length === 0) return null
-  return values.reduce((max, value) => (daySerial(value) > daySerial(max) ? value : max))
+  let best = values[0]!
+  let bestSerial = daySerial(best)
+  for (let index = 1; index < values.length; index += 1) {
+    const candidate = values[index]!
+    const serial = daySerial(candidate)
+    if (serial > bestSerial) {
+      best = candidate
+      bestSerial = serial
+    }
+  }
+  return best
 }
 
 export function eachDay(start: Date, end: Date): Date[] {
+  const count = dayDiff(end, start) + 1
+  if (count <= 0) return []
+  const year = start.getFullYear()
+  const month = start.getMonth()
+  const baseDay = start.getDate()
   const days: Date[] = []
-  let cursor = startOfDay(start)
-  const last = startOfDay(end)
-
-  while (daySerial(cursor) <= daySerial(last)) {
-    days.push(cursor)
-    cursor = addDays(cursor, 1)
+  for (let index = 0; index < count; index += 1) {
+    days.push(new Date(year, month, baseDay + index))
   }
-
   return days
 }

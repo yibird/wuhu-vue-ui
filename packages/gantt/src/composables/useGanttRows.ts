@@ -1,4 +1,4 @@
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, shallowRef, watch, type Ref } from 'vue'
 import type { GanttRow, GanttTask } from '../types'
 import { resolveTasks, type ResolvedTask } from '../utils/tasks'
 
@@ -10,7 +10,7 @@ export interface UseGanttRowsOptions {
 }
 
 export function useGanttRows(options: UseGanttRowsOptions) {
-  const collapsedKeys = ref(new Set<string>())
+  const collapsedKeys = shallowRef(new Set<string>())
   const initializedGroups = new Set<string>()
   const lastExplicitCollapsed = new Map<string, boolean | undefined>()
 
@@ -21,8 +21,10 @@ export function useGanttRows(options: UseGanttRowsOptions) {
     const next = new Set(collapsedKeys.value)
     let changed = false
     const validGroups = new Set<string>()
+    const all = resolution.value.all
 
-    for (const resolved of resolution.value.all) {
+    for (let index = 0; index < all.length; index += 1) {
+      const resolved = all[index]!
       if (!resolved.hasChildren) continue
       validGroups.add(resolved.key)
 
@@ -72,35 +74,42 @@ export function useGanttRows(options: UseGanttRowsOptions) {
   }
 
   // Only group identity and explicit `collapsed` flags affect collapsed state.
-  const collapsedSignature = computed(() =>
-    JSON.stringify(
-      resolution.value.all
-        .filter((resolved) => resolved.hasChildren)
-        .map((resolved) => [
-          resolved.key,
-          typeof resolved.task.collapsed === 'boolean' ? resolved.task.collapsed : null,
-        ]),
-    ),
-  )
+  const collapsedSignature = computed(() => {
+    const all = resolution.value.all
+    let signature = ''
+    for (let index = 0; index < all.length; index += 1) {
+      const resolved = all[index]!
+      if (!resolved.hasChildren) continue
+      const flag =
+        typeof resolved.task.collapsed === 'boolean' ? (resolved.task.collapsed ? '1' : '0') : 'n'
+      signature += `${resolved.key}:${flag}|`
+    }
+    return signature
+  })
 
   watch(collapsedSignature, syncCollapsedState, { immediate: true })
 
   watch(options.defaultExpandAll, (expandAll) => {
     if (!expandAll) return
     const next = new Set(collapsedKeys.value)
-    for (const resolved of resolution.value.all) {
+    const all = resolution.value.all
+    for (let index = 0; index < all.length; index += 1) {
+      const resolved = all[index]!
       if (resolved.hasChildren) next.delete(resolved.key)
     }
     collapsedKeys.value = next
   })
 
-  const rows = computed<GanttRow[]>(() => {
+  const rowsState = computed(() => {
     const result: GanttRow[] = []
+    const rowByKey = new Map<string, GanttRow>()
+    const collapsed = collapsedKeys.value
 
     function walk(nodes: ResolvedTask[], depth: number) {
-      for (const node of nodes) {
-        const expanded = !collapsedKeys.value.has(node.key)
-        result.push({
+      for (let index = 0; index < nodes.length; index += 1) {
+        const node = nodes[index]!
+        const expanded = !collapsed.has(node.key)
+        const row: GanttRow = {
           task: node.task,
           key: node.key,
           depth,
@@ -112,15 +121,20 @@ export function useGanttRows(options: UseGanttRowsOptions) {
           hasChildren: node.hasChildren,
           expanded,
           parentKey: node.parentKey,
-        })
+        }
+        result.push(row)
+        rowByKey.set(node.key, row)
 
-        if (expanded) walk(node.children, depth + 1)
+        if (expanded && node.children.length > 0) walk(node.children, depth + 1)
       }
     }
 
     walk(resolution.value.roots, 0)
-    return result
+    return { rows: result, rowByKey }
   })
+
+  const rows = computed<GanttRow[]>(() => rowsState.value.rows)
+  const rowByKey = computed<Map<string, GanttRow>>(() => rowsState.value.rowByKey)
 
   function toggleTask(row: GanttRow) {
     if (!row.hasChildren) return
@@ -155,6 +169,7 @@ export function useGanttRows(options: UseGanttRowsOptions) {
     resolution,
     byKey,
     rows,
+    rowByKey,
     toggleTask,
     expandAncestors,
   }

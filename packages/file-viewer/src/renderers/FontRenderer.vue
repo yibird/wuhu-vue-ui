@@ -22,7 +22,9 @@ const sample = ref(props.messages.renderers.font.sample)
 const sizes = [12, 14, 16, 20, 24, 32, 48, 64]
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789'
 let face: FontFace | undefined
+let fontBuffer: ArrayBuffer | null = null
 let fontSrc = ''
+let disposed = false
 
 function toBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer)
@@ -58,20 +60,26 @@ async function load(): Promise<void> {
   }
   try {
     const buffer = await props.source.getArrayBuffer()
-    face = new FontFace(family, buffer)
-    await face.load()
-    document.fonts.add(face)
-    fontSrc = `url(data:${fontMime(props.source.extension)};base64,${toBase64(buffer)})`
+    if (disposed) return
+    const loadedFace = new FontFace(family, buffer)
+    await loadedFace.load()
+    if (disposed) return
+    face = loadedFace
+    fontBuffer = buffer
+    document.fonts.add(loadedFace)
     emit('ready', {
       pageCount: 0,
       capabilities: defaultCapabilities(props.kind),
     })
   } catch {
-    emit('error', new Error(props.messages.renderers.font.loadError))
+    if (!disposed) emit('error', new Error(props.messages.renderers.font.loadError))
   }
 }
 
 function print(): boolean {
+  if (!fontSrc && fontBuffer) {
+    fontSrc = `url(data:${fontMime(props.source.extension)};base64,${toBase64(fontBuffer)})`
+  }
   if (!fontSrc) return false
 
   const rows = sizes
@@ -93,6 +101,8 @@ defineExpose({ print })
 
 onMounted(load)
 onBeforeUnmount(() => {
+  disposed = true
+  fontBuffer = null
   if (face && typeof document !== 'undefined') document.fonts.delete(face)
 })
 </script>

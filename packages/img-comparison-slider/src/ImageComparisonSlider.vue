@@ -269,7 +269,11 @@ function readPointerPercent(event: PointerEvent, rect = dragRect): number | unde
   const root = rootRef.value
   if (!root) return undefined
 
-  const bounds = rect ?? root.getBoundingClientRect()
+  let bounds = rect
+  if (!bounds) {
+    bounds = root.getBoundingClientRect()
+    if (dragging.value) dragRect = bounds
+  }
   if (!bounds || bounds.width === 0 || bounds.height === 0) return undefined
 
   const ratio = isHorizontal.value

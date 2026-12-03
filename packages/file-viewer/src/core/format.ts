@@ -85,6 +85,48 @@ export function resolveUrl(value: string, base: string): string | null {
   }
 }
 
+const byteFormatterCache = new Map<string, Intl.NumberFormat>()
+const dateTimeFormatterCache = new Map<string, Intl.DateTimeFormat>()
+const numberFormatterCache = new Map<string, Intl.NumberFormat>()
+
+function getByteFormatter(locale: string, maxFractionDigits: number): Intl.NumberFormat {
+  const key = `${locale}|${maxFractionDigits}`
+  let formatter = byteFormatterCache.get(key)
+  if (!formatter) {
+    try {
+      formatter = new Intl.NumberFormat(locale, {
+        maximumFractionDigits: maxFractionDigits,
+        minimumFractionDigits: 0,
+      })
+    } catch {
+      formatter = new Intl.NumberFormat('en', {
+        maximumFractionDigits: maxFractionDigits,
+        minimumFractionDigits: 0,
+      })
+    }
+    if (byteFormatterCache.size >= 32) byteFormatterCache.clear()
+    byteFormatterCache.set(key, formatter)
+  }
+  return formatter
+}
+
+function getDateTimeFormatter(locale: string): Intl.DateTimeFormat | null {
+  let formatter = dateTimeFormatterCache.get(locale)
+  if (!formatter) {
+    try {
+      formatter = new Intl.DateTimeFormat(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      })
+      if (dateTimeFormatterCache.size >= 32) dateTimeFormatterCache.clear()
+      dateTimeFormatterCache.set(locale, formatter)
+    } catch {
+      return null
+    }
+  }
+  return formatter
+}
+
 export function formatBytes(bytes: number | undefined, locale = 'en'): string | undefined {
   if (bytes === undefined || bytes === null || !Number.isFinite(bytes) || bytes < 0)
     return undefined
@@ -98,19 +140,7 @@ export function formatBytes(bytes: number | undefined, locale = 'en'): string | 
     index += 1
   }
 
-  let formatter: Intl.NumberFormat
-  try {
-    formatter = new Intl.NumberFormat(locale, {
-      maximumFractionDigits: value >= 100 ? 0 : 1,
-      minimumFractionDigits: 0,
-    })
-  } catch {
-    formatter = new Intl.NumberFormat('en', {
-      maximumFractionDigits: value >= 100 ? 0 : 1,
-      minimumFractionDigits: 0,
-    })
-  }
-
+  const formatter = getByteFormatter(locale, value >= 100 ? 0 : 1)
   return `${formatter.format(value)} ${units[index]}`
 }
 
@@ -122,14 +152,8 @@ export function formatDateTime(
   const date = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(date.getTime())) return undefined
 
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date)
-  } catch {
-    return date.toLocaleString()
-  }
+  const formatter = getDateTimeFormatter(locale)
+  return formatter ? formatter.format(date) : date.toLocaleString()
 }
 
 export function formatNumber(
@@ -137,11 +161,18 @@ export function formatNumber(
   locale = 'en',
   options?: Intl.NumberFormatOptions,
 ): string {
-  try {
-    return new Intl.NumberFormat(locale, options).format(value)
-  } catch {
-    return new Intl.NumberFormat('en', options).format(value)
+  const key = options ? `${locale}|${JSON.stringify(options)}` : locale
+  let formatter = numberFormatterCache.get(key)
+  if (!formatter) {
+    try {
+      formatter = new Intl.NumberFormat(locale, options)
+    } catch {
+      formatter = new Intl.NumberFormat('en', options)
+    }
+    if (numberFormatterCache.size >= 64) numberFormatterCache.clear()
+    numberFormatterCache.set(key, formatter)
   }
+  return formatter.format(value)
 }
 
 export function clamp(value: number, min: number, max: number): number {

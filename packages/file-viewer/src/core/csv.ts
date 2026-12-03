@@ -12,10 +12,19 @@ export interface CsvParseResult {
 const CANDIDATES = [',', '\t', ';', '|']
 
 export function detectCsvDelimiter(source: string): string {
-  const lines = source
-    .split(/\r?\n/)
-    .filter((line) => line.trim().length > 0)
-    .slice(0, 12)
+  const lines: string[] = []
+  let start = 0
+  const length = source.length
+
+  while (start < length && lines.length < 12) {
+    let end = source.indexOf('\n', start)
+    if (end === -1) end = length
+    const lineEnd = end > start && source.charCodeAt(end - 1) === 13 ? end - 1 : end
+    const line = source.slice(start, lineEnd)
+    if (line.trim().length > 0) lines.push(line)
+    start = end + 1
+  }
+
   if (lines.length === 0) return ','
 
   const firstLine = lines[0] ?? ''

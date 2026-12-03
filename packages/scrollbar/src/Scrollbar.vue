@@ -228,9 +228,12 @@ function trackLength(axis: 'X' | 'Y') {
   return Math.max(0, base - thickness - CORNER_GAP)
 }
 
+let cachedTrackHeight = 0
+let cachedTrackWidth = 0
+
 function handleBarScroll(wrap: HTMLDivElement) {
-  const trackHeight = trackLength('Y')
-  const trackWidth = trackLength('X')
+  const trackHeight = cachedTrackHeight || trackLength('Y')
+  const trackWidth = cachedTrackWidth || trackLength('X')
 
   moveY.value = trackHeight ? ((wrap.scrollTop * 100) / trackHeight) * ratioY.value : 0
   moveX.value = trackWidth ? ((wrap.scrollLeft * 100) / trackWidth) * ratioX.value : 0
@@ -243,6 +246,8 @@ function updateBar() {
   hasBothAxes.value = wrap.scrollWidth > wrap.clientWidth && wrap.scrollHeight > wrap.clientHeight
 
   const trackHeight = trackLength('Y')
+  cachedTrackHeight = trackHeight
+  cachedTrackWidth = trackLength('X')
   const trackWidth = trackLength('X')
 
   const originalHeight = trackHeight ** 2 / wrap.scrollHeight

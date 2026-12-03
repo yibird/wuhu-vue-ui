@@ -37,10 +37,19 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
   let highlightFromHover = false
   const optionRefs = new Map<CommandMenuKey, HTMLElement>()
 
+  const enabledIndexByKey = computed(() => {
+    const map = new Map<CommandMenuKey, number>()
+    const list = options.enabledItems.value
+    for (let index = 0; index < list.length; index += 1) {
+      map.set(list[index]!.key, index)
+    }
+    return map
+  })
+
   const selectedIndex = computed(() => {
     const value = options.selectedValue()
     if (value === undefined) return -1
-    return options.enabledItems.value.findIndex((item) => item.key === value)
+    return enabledIndexByKey.value.get(value) ?? -1
   })
 
   const highlightItem = computed<CommandMenuItem | null>(() => {
@@ -83,8 +92,8 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
 
     hoveredKey.value = item.key
     highlightFromHover = true
-    const index = options.enabledItems.value.findIndex((candidate) => candidate.key === item.key)
-    if (index >= 0) highlightIndex.value = index
+    const index = enabledIndexByKey.value.get(item.key)
+    if (index !== undefined) highlightIndex.value = index
     syncSlidingHighlight()
   }
 
@@ -180,6 +189,7 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
   })
 
   watch([highlightIndex, options.flatItems], async () => {
+    if (highlightFromHover) return
     await nextTick()
     scrollActiveIntoView()
     syncSlidingHighlight()

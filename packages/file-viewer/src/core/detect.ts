@@ -1,535 +1,231 @@
 import type { FileViewerKind, FileViewerMeta } from '../types'
 import { baseNameOf, extensionOf } from './format'
 
-interface FormatDefinition {
-  kind: FileViewerKind
-  label: string
-  extensions: string[]
-  mimes?: string[]
-}
+type FormatTuple = [kind: FileViewerKind, label: string, exts: string, mimes?: string]
 
-const FORMATS: FormatDefinition[] = [
-  {
-    kind: 'image',
-    label: 'Image',
-    extensions: [
-      'png',
-      'jpg',
-      'jpeg',
-      'jfif',
-      'pjpeg',
-      'gif',
-      'webp',
-      'avif',
-      'bmp',
-      'ico',
-      'svg',
-      'apng',
-    ],
-    mimes: [
-      'image/png',
-      'image/jpeg',
-      'image/gif',
-      'image/webp',
-      'image/avif',
-      'image/bmp',
-      'image/x-icon',
-      'image/vnd.microsoft.icon',
-      'image/svg+xml',
-      'image/apng',
-    ],
-  },
-  {
-    kind: 'video',
-    label: 'Video',
-    // Only formats browsers can generally decode through a native <video>.
-    extensions: ['mp4', 'm4v', 'webm', 'ogv', 'mov', '3gp'],
-    mimes: ['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime', 'video/3gpp'],
-  },
-  {
-    kind: 'audio',
-    label: 'Audio',
-    // Only formats browsers can generally decode through a native <audio>.
-    extensions: ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'weba'],
-    mimes: [
-      'audio/mpeg',
-      'audio/wav',
-      'audio/x-wav',
-      'audio/ogg',
-      'audio/mp4',
-      'audio/aac',
-      'audio/flac',
-      'audio/opus',
-      'audio/webm',
-    ],
-  },
-  {
-    kind: 'pdf',
-    label: 'PDF',
-    extensions: ['pdf'],
-    mimes: ['application/pdf', 'application/x-pdf'],
-  },
-  {
-    kind: 'document',
-    label: 'Word',
-    extensions: ['docx', 'docm', 'dotx', 'dotm', 'odt'],
-    mimes: [
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.ms-word.document.macroenabled.12',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
-      'application/vnd.ms-word.template.macroenabled.12',
-      'application/vnd.oasis.opendocument.text',
-    ],
-  },
-  {
-    kind: 'spreadsheet',
-    label: 'Excel',
-    extensions: ['xlsx', 'xlsm', 'xltx', 'xltm', 'ods'],
-    mimes: [
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'application/vnd.ms-excel.sheet.macroenabled.12',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
-      'application/vnd.ms-excel.template.macroenabled.12',
-      'application/vnd.oasis.opendocument.spreadsheet',
-    ],
-  },
-  {
-    kind: 'presentation',
-    label: 'PowerPoint',
-    extensions: ['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm', 'odp'],
-    mimes: [
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'application/vnd.ms-powerpoint.presentation.macroenabled.12',
-      'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
-      'application/vnd.ms-powerpoint.slideshow.macroenabled.12',
-      'application/vnd.openxmlformats-officedocument.presentationml.template',
-      'application/vnd.ms-powerpoint.template.macroenabled.12',
-      'application/vnd.oasis.opendocument.presentation',
-    ],
-  },
-  {
-    kind: 'document',
-    label: 'Rich Text',
-    extensions: ['rtf'],
-    mimes: ['application/rtf', 'text/rtf'],
-  },
-  {
-    kind: 'markdown',
-    label: 'Markdown',
-    extensions: ['md', 'markdown', 'mdx', 'mkd', 'mkdn', 'mdown'],
-    mimes: ['text/markdown', 'text/x-markdown'],
-  },
-  {
-    kind: 'json',
-    label: 'JSON',
-    extensions: [
-      'json',
-      'jsonc',
-      'json5',
-      'geojson',
-      'topojson',
-      'har',
-      'webmanifest',
-      'ipynb',
-      'map',
-    ],
-    mimes: ['application/json', 'text/json', 'application/manifest+json', 'application/geo+json'],
-  },
-  {
-    kind: 'xml',
-    label: 'XML',
-    extensions: [
-      'xml',
-      'xsl',
-      'xslt',
-      'xsd',
-      'rss',
-      'atom',
-      'plist',
-      'fb2',
-      'csproj',
-      'vbproj',
-      'fsproj',
-      'props',
-      'targets',
-      'resx',
-      'storyboard',
-      'xib',
-      'config',
-    ],
-    mimes: ['application/xml', 'text/xml'],
-  },
-  {
-    kind: 'html',
-    label: 'HTML',
-    extensions: ['html', 'htm', 'xhtml'],
-    mimes: ['text/html', 'application/xhtml+xml'],
-  },
-  {
-    kind: 'csv',
-    label: 'CSV',
-    extensions: ['csv', 'tsv'],
-    mimes: ['text/csv', 'text/tab-separated-values'],
-  },
-  {
-    kind: 'subtitle',
-    label: 'Subtitles',
-    extensions: ['srt', 'vtt', 'ass', 'ssa', 'lrc'],
-    mimes: ['text/vtt', 'application/x-subrip'],
-  },
-  {
-    kind: 'archive',
-    label: 'Archive',
-    extensions: ['zip', 'jar', 'war', 'ear', 'apk', 'xpi', 'crx', 'tar', 'gz', 'tgz'],
-    mimes: [
-      'application/zip',
-      'application/x-zip-compressed',
-      'application/java-archive',
-      'application/x-tar',
-      'application/gzip',
-      'application/x-gzip',
-      'application/vnd.android.package-archive',
-    ],
-  },
-  {
-    kind: 'epub',
-    label: 'EPUB',
-    extensions: ['epub'],
-    mimes: ['application/epub+zip'],
-  },
-  {
-    kind: 'font',
-    label: 'Font',
-    extensions: ['ttf', 'otf', 'woff', 'woff2'],
-    mimes: ['font/ttf', 'font/otf', 'font/woff', 'font/woff2', 'application/font-woff'],
-  },
-  {
-    kind: 'code',
-    label: 'Code',
-    extensions: [
-      'js',
-      'mjs',
-      'cjs',
-      'jsx',
-      'ts',
-      'mts',
-      'cts',
-      'tsx',
-      'vue',
-      'svelte',
-      'astro',
-      'css',
-      'less',
-      'scss',
-      'sass',
-      'styl',
-      'py',
-      'pyw',
-      'java',
-      'kt',
-      'kts',
-      'scala',
-      'groovy',
-      'gradle',
-      'c',
-      'h',
-      'cc',
-      'cpp',
-      'cxx',
-      'hpp',
-      'hh',
-      'hxx',
-      'cs',
-      'fs',
-      'fsx',
-      'go',
-      'rs',
-      'swift',
-      'm',
-      'mm',
-      'php',
-      'phtml',
-      'rb',
-      'erb',
-      'rake',
-      'pl',
-      'pm',
-      'lua',
-      'r',
-      'dart',
-      'ex',
-      'exs',
-      'erl',
-      'hrl',
-      'clj',
-      'cljs',
-      'cljc',
-      'edn',
-      'hs',
-      'lhs',
-      'ml',
-      'mli',
-      'zig',
-      'nim',
-      'jl',
-      'sol',
-      'vb',
-      'vbs',
-      'bat',
-      'cmd',
-      'ps1',
-      'psm1',
-      'sh',
-      'bash',
-      'zsh',
-      'fish',
-      'ksh',
-      'awk',
-      'sed',
-      'sql',
-      'graphql',
-      'gql',
-      'prisma',
-      'proto',
-      'thrift',
-      'tpl',
-      'hbs',
-      'handlebars',
-      'ejs',
-      'pug',
-      'jade',
-      'haml',
-      'twig',
-      'liquid',
-      'mustache',
-      'coffee',
-      'diff',
-      'patch',
-      'toml',
-      'yaml',
-      'yml',
-      'tf',
-      'tfvars',
-      'hcl',
-      'nginx',
-      'ini',
-      'cfg',
-      'conf',
-      'properties',
-      'env',
-      'cmake',
-      'lock',
-    ],
-    mimes: [
-      'application/javascript',
-      'text/javascript',
-      'application/typescript',
-      'text/x-python',
-      'text/x-java',
-      'text/x-c',
-      'text/x-c++',
-      'text/x-go',
-      'text/x-rust',
-      'text/x-php',
-      'text/x-ruby',
-      'text/x-shellscript',
-      'text/x-sql',
-      'text/yaml',
-      'application/yaml',
-      'text/x-toml',
-    ],
-  },
-  {
-    kind: 'text',
-    label: 'Text',
-    extensions: ['txt', 'log', 'text', 'nfo', 'eml', 'ics', 'vcf', 'readme'],
-    mimes: ['text/plain', 'message/rfc822', 'text/calendar', 'text/vcard'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'Word 97-2003',
-    extensions: ['doc', 'dot'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'Excel 97-2003',
-    extensions: ['xls', 'xlsb', 'xlt'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'PowerPoint 97-2003',
-    extensions: ['ppt', 'pps', 'pot'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'Archive',
-    extensions: ['rar', '7z', 'bz2', 'xz', 'zst', 'lz', 'lzma', 'cab', 'iso'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'E-book',
-    extensions: ['mobi', 'azw', 'azw3', 'djvu'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'Design file',
-    extensions: ['psd', 'ai', 'sketch', 'fig', 'xd', 'indd', 'ep'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'CAD drawing',
-    extensions: ['dwg', 'dxf', 'dgn', 'step', 'stp', 'iges', 'igs'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'Image',
-    extensions: ['tif', 'tiff', 'heic', 'heif', 'raw', 'cr2', 'nef', 'arw', 'dng'],
-  },
-  {
-    kind: 'unsupported',
-    label: 'Font',
-    extensions: ['eot'],
-  },
+const MS_OOXML = 'application/vnd.openxmlformats-officedocument.'
+const MS_MACRO = 'application/vnd.ms-'
+const ODF_MIME = 'application/vnd.oasis.opendocument.'
+
+const FORMAT_SPECS: FormatTuple[] = [
+  [
+    'image',
+    'Image',
+    'png jpg jpeg jfif pjpeg gif webp avif bmp ico svg apng',
+    'image/png image/jpeg image/gif image/webp image/avif image/bmp image/x-icon image/vnd.microsoft.icon image/svg+xml image/apng',
+  ],
+  [
+    'video',
+    'Video',
+    'mp4 m4v webm ogv mov 3gp',
+    'video/mp4 video/webm video/ogg video/quicktime video/3gpp',
+  ],
+  [
+    'audio',
+    'Audio',
+    'mp3 wav ogg oga m4a aac flac opus weba',
+    'audio/mpeg audio/wav audio/x-wav audio/ogg audio/mp4 audio/aac audio/flac audio/opus audio/webm',
+  ],
+  ['pdf', 'PDF', 'pdf', 'application/pdf application/x-pdf'],
+  [
+    'document',
+    'Word',
+    'docx docm dotx dotm odt',
+    `${MS_OOXML}wordprocessingml.document ${MS_MACRO}word.document.macroenabled.12 ${MS_OOXML}wordprocessingml.template ${MS_MACRO}word.template.macroenabled.12 ${ODF_MIME}text`,
+  ],
+  [
+    'spreadsheet',
+    'Excel',
+    'xlsx xlsm xltx xltm ods',
+    `${MS_OOXML}spreadsheetml.sheet ${MS_MACRO}excel.sheet.macroenabled.12 ${MS_OOXML}spreadsheetml.template ${MS_MACRO}excel.template.macroenabled.12 ${ODF_MIME}spreadsheet`,
+  ],
+  [
+    'presentation',
+    'PowerPoint',
+    'pptx pptm ppsx ppsm potx potm odp',
+    `${MS_OOXML}presentationml.presentation ${MS_MACRO}powerpoint.presentation.macroenabled.12 ${MS_OOXML}presentationml.slideshow ${MS_MACRO}powerpoint.slideshow.macroenabled.12 ${MS_OOXML}presentationml.template ${MS_MACRO}powerpoint.template.macroenabled.12 ${ODF_MIME}presentation`,
+  ],
+  ['document', 'Rich Text', 'rtf', 'application/rtf text/rtf'],
+  ['markdown', 'Markdown', 'md markdown mdx mkd mkdn mdown', 'text/markdown text/x-markdown'],
+  [
+    'json',
+    'JSON',
+    'json jsonc json5 geojson topojson har webmanifest ipynb map',
+    'application/json text/json application/manifest+json application/geo+json',
+  ],
+  [
+    'xml',
+    'XML',
+    'xml xsl xslt xsd rss atom plist fb2 csproj vbproj fsproj props targets resx storyboard xib config',
+    'application/xml text/xml',
+  ],
+  ['html', 'HTML', 'html htm xhtml', 'text/html application/xhtml+xml'],
+  ['csv', 'CSV', 'csv tsv', 'text/csv text/tab-separated-values'],
+  ['subtitle', 'Subtitles', 'srt vtt ass ssa lrc', 'text/vtt application/x-subrip'],
+  [
+    'archive',
+    'Archive',
+    'zip jar war ear apk xpi crx tar gz tgz',
+    'application/zip application/x-zip-compressed application/java-archive application/x-tar application/gzip application/x-gzip application/vnd.android.package-archive',
+  ],
+  ['epub', 'EPUB', 'epub', 'application/epub+zip'],
+  [
+    'font',
+    'Font',
+    'ttf otf woff woff2',
+    'font/ttf font/otf font/woff font/woff2 application/font-woff',
+  ],
+  [
+    'code',
+    'Code',
+    'js mjs cjs jsx ts mts cts tsx vue svelte astro css less scss sass styl py pyw java kt kts scala groovy gradle c h cc cpp cxx hpp hh hxx cs fs fsx go rs swift m mm php phtml rb erb rake pl pm lua r dart ex exs erl hrl clj cljs cljc edn hs lhs ml mli zig nim jl sol vb vbs bat cmd ps1 psm1 sh bash zsh fish ksh awk sed sql graphql gql prisma proto thrift tpl hbs handlebars ejs pug jade haml twig liquid mustache coffee diff patch toml yaml yml tf tfvars hcl nginx ini cfg conf properties env cmake lock',
+    'application/javascript text/javascript application/typescript text/x-python text/x-java text/x-c text/x-c++ text/x-go text/x-rust text/x-php text/x-ruby text/x-shellscript text/x-sql text/yaml application/yaml text/x-toml',
+  ],
+  [
+    'text',
+    'Text',
+    'txt log text nfo eml ics vcf readme',
+    'text/plain message/rfc822 text/calendar text/vcard',
+  ],
+  ['unsupported', 'Word 97-2003', 'doc dot'],
+  ['unsupported', 'Excel 97-2003', 'xls xlsb xlt'],
+  ['unsupported', 'PowerPoint 97-2003', 'ppt pps pot'],
+  ['unsupported', 'Archive', 'rar 7z bz2 xz zst lz lzma cab iso'],
+  ['unsupported', 'E-book', 'mobi azw azw3 djvu'],
+  ['unsupported', 'Design file', 'psd ai sketch fig xd indd ep'],
+  ['unsupported', 'CAD drawing', 'dwg dxf dgn step stp iges igs'],
+  ['unsupported', 'Image', 'tif tiff heic heif raw cr2 nef arw dng'],
+  ['unsupported', 'Font', 'eot'],
 ]
 
-const SPECIAL_FILES: Record<string, { kind: FileViewerKind; label: string }> = {
-  dockerfile: { kind: 'code', label: 'Dockerfile' },
-  makefile: { kind: 'code', label: 'Makefile' },
-  cmakelists: { kind: 'code', label: 'CMake' },
-  gemfile: { kind: 'code', label: 'Ruby' },
-  rakefile: { kind: 'code', label: 'Ruby' },
-  procfile: { kind: 'text', label: 'Text' },
-  license: { kind: 'text', label: 'Text' },
-  notice: { kind: 'text', label: 'Text' },
-  authors: { kind: 'text', label: 'Text' },
-  changelog: { kind: 'text', label: 'Text' },
-  '.gitignore': { kind: 'code', label: 'Git config' },
-  '.gitattributes': { kind: 'code', label: 'Git config' },
-  '.editorconfig': { kind: 'code', label: 'EditorConfig' },
-  '.npmrc': { kind: 'code', label: 'Config' },
-  '.yarnrc': { kind: 'code', label: 'Config' },
-  '.prettierrc': { kind: 'json', label: 'JSON' },
-  '.eslintrc': { kind: 'json', label: 'JSON' },
-  '.babelrc': { kind: 'json', label: 'JSON' },
-  '.env': { kind: 'code', label: 'Config' },
-  '.env.local': { kind: 'code', label: 'Config' },
-  '.htaccess': { kind: 'code', label: 'Config' },
+const SPECIAL_FILES: Record<string, [FileViewerKind, string]> = {
+  dockerfile: ['code', 'Dockerfile'],
+  makefile: ['code', 'Makefile'],
+  cmakelists: ['code', 'CMake'],
+  gemfile: ['code', 'Ruby'],
+  rakefile: ['code', 'Ruby'],
+  procfile: ['text', 'Text'],
+  license: ['text', 'Text'],
+  notice: ['text', 'Text'],
+  authors: ['text', 'Text'],
+  changelog: ['text', 'Text'],
+  '.gitignore': ['code', 'Git config'],
+  '.gitattributes': ['code', 'Git config'],
+  '.editorconfig': ['code', 'EditorConfig'],
+  '.npmrc': ['code', 'Config'],
+  '.yarnrc': ['code', 'Config'],
+  '.prettierrc': ['json', 'JSON'],
+  '.eslintrc': ['json', 'JSON'],
+  '.babelrc': ['json', 'JSON'],
+  '.env': ['code', 'Config'],
+  '.env.local': ['code', 'Config'],
+  '.htaccess': ['code', 'Config'],
 }
 
-const EXTENSION_MIME_OVERRIDES: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  jfif: 'image/jpeg',
-  pjpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  avif: 'image/avif',
-  bmp: 'image/bmp',
-  ico: 'image/x-icon',
-  svg: 'image/svg+xml',
-  apng: 'image/apng',
-  mp4: 'video/mp4',
-  m4v: 'video/mp4',
-  webm: 'video/webm',
-  ogv: 'video/ogg',
-  mov: 'video/quicktime',
-  mkv: 'video/x-matroska',
-  avi: 'video/x-msvideo',
-  wmv: 'video/x-ms-wmv',
-  flv: 'video/x-flv',
-  mpg: 'video/mpeg',
-  mpeg: 'video/mpeg',
-  '3gp': 'video/3gpp',
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  ogg: 'audio/ogg',
-  oga: 'audio/ogg',
-  m4a: 'audio/mp4',
-  aac: 'audio/aac',
-  flac: 'audio/flac',
-  opus: 'audio/opus',
-  weba: 'audio/webm',
-  mid: 'audio/midi',
-  midi: 'audio/midi',
-  wma: 'audio/x-ms-wma',
-  amr: 'audio/amr',
-  aiff: 'audio/aiff',
-  aif: 'audio/aiff',
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  docm: 'application/vnd.ms-word.document.macroenabled.12',
-  dotx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
-  dotm: 'application/vnd.ms-word.template.macroenabled.12',
-  odt: 'application/vnd.oasis.opendocument.text',
-  rtf: 'application/rtf',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  xlsm: 'application/vnd.ms-excel.sheet.macroenabled.12',
-  xltx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
-  xltm: 'application/vnd.ms-excel.template.macroenabled.12',
-  ods: 'application/vnd.oasis.opendocument.spreadsheet',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  pptm: 'application/vnd.ms-powerpoint.presentation.macroenabled.12',
-  ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
-  ppsm: 'application/vnd.ms-powerpoint.slideshow.macroenabled.12',
-  potx: 'application/vnd.openxmlformats-officedocument.presentationml.template',
-  potm: 'application/vnd.ms-powerpoint.template.macroenabled.12',
-  odp: 'application/vnd.oasis.opendocument.presentation',
-  md: 'text/markdown',
-  markdown: 'text/markdown',
-  mdx: 'text/markdown',
-  json: 'application/json',
-  jsonc: 'application/json',
-  json5: 'application/json',
-  geojson: 'application/geo+json',
-  webmanifest: 'application/manifest+json',
-  xml: 'application/xml',
-  xsl: 'application/xml',
-  xslt: 'application/xml',
-  xsd: 'application/xml',
-  svgz: 'application/gzip',
-  html: 'text/html',
-  htm: 'text/html',
-  xhtml: 'application/xhtml+xml',
-  csv: 'text/csv',
-  tsv: 'text/tab-separated-values',
-  srt: 'application/x-subrip',
-  vtt: 'text/vtt',
-  zip: 'application/zip',
-  jar: 'application/java-archive',
-  epub: 'application/epub+zip',
-  tar: 'application/x-tar',
-  gz: 'application/gzip',
-  tgz: 'application/gzip',
-  ttf: 'font/ttf',
-  otf: 'font/otf',
-  woff: 'font/woff',
-  woff2: 'font/woff2',
-  txt: 'text/plain',
-  log: 'text/plain',
-}
+const MIME_GROUPS: Array<[string, string]> = [
+  ['image/png', 'png'],
+  ['image/jpeg', 'jpg jpeg jfif pjpeg'],
+  ['image/gif', 'gif'],
+  ['image/webp', 'webp'],
+  ['image/avif', 'avif'],
+  ['image/bmp', 'bmp'],
+  ['image/x-icon', 'ico'],
+  ['image/svg+xml', 'svg'],
+  ['image/apng', 'apng'],
+  ['video/mp4', 'mp4 m4v'],
+  ['video/webm', 'webm'],
+  ['video/ogg', 'ogv'],
+  ['video/quicktime', 'mov'],
+  ['video/x-matroska', 'mkv'],
+  ['video/x-msvideo', 'avi'],
+  ['video/x-ms-wmv', 'wmv'],
+  ['video/x-flv', 'flv'],
+  ['video/mpeg', 'mpg mpeg'],
+  ['video/3gpp', '3gp'],
+  ['audio/mpeg', 'mp3'],
+  ['audio/wav', 'wav'],
+  ['audio/ogg', 'ogg oga'],
+  ['audio/mp4', 'm4a'],
+  ['audio/aac', 'aac'],
+  ['audio/flac', 'flac'],
+  ['audio/opus', 'opus'],
+  ['audio/webm', 'weba'],
+  ['audio/midi', 'mid midi'],
+  ['audio/x-ms-wma', 'wma'],
+  ['audio/amr', 'amr'],
+  ['audio/aiff', 'aiff aif'],
+  ['application/pdf', 'pdf'],
+  [`${MS_OOXML}wordprocessingml.document`, 'docx'],
+  [`${MS_MACRO}word.document.macroenabled.12`, 'docm'],
+  [`${MS_OOXML}wordprocessingml.template`, 'dotx'],
+  [`${MS_MACRO}word.template.macroenabled.12`, 'dotm'],
+  [`${ODF_MIME}text`, 'odt'],
+  ['application/rtf', 'rtf'],
+  [`${MS_OOXML}spreadsheetml.sheet`, 'xlsx'],
+  [`${MS_MACRO}excel.sheet.macroenabled.12`, 'xlsm'],
+  [`${MS_OOXML}spreadsheetml.template`, 'xltx'],
+  [`${MS_MACRO}excel.template.macroenabled.12`, 'xltm'],
+  [`${ODF_MIME}spreadsheet`, 'ods'],
+  [`${MS_OOXML}presentationml.presentation`, 'pptx'],
+  [`${MS_MACRO}powerpoint.presentation.macroenabled.12`, 'pptm'],
+  [`${MS_OOXML}presentationml.slideshow`, 'ppsx'],
+  [`${MS_MACRO}powerpoint.slideshow.macroenabled.12`, 'ppsm'],
+  [`${MS_OOXML}presentationml.template`, 'potx'],
+  [`${MS_MACRO}powerpoint.template.macroenabled.12`, 'potm'],
+  [`${ODF_MIME}presentation`, 'odp'],
+  ['text/markdown', 'md markdown mdx'],
+  ['application/json', 'json jsonc json5'],
+  ['application/geo+json', 'geojson'],
+  ['application/manifest+json', 'webmanifest'],
+  ['application/xml', 'xml xsl xslt xsd'],
+  ['application/gzip', 'svgz gz tgz'],
+  ['text/html', 'html htm'],
+  ['application/xhtml+xml', 'xhtml'],
+  ['text/csv', 'csv'],
+  ['text/tab-separated-values', 'tsv'],
+  ['application/x-subrip', 'srt'],
+  ['text/vtt', 'vtt'],
+  ['application/zip', 'zip'],
+  ['application/java-archive', 'jar'],
+  ['application/epub+zip', 'epub'],
+  ['application/x-tar', 'tar'],
+  ['font/ttf', 'ttf'],
+  ['font/otf', 'otf'],
+  ['font/woff', 'woff'],
+  ['font/woff2', 'woff2'],
+  ['text/plain', 'txt log'],
+]
 
 const extensionMap = new Map<string, { kind: FileViewerKind; label: string }>()
-const extensionMimeMap = new Map<string, string>(Object.entries(EXTENSION_MIME_OVERRIDES))
+const extensionMimeMap = new Map<string, string>()
 const mimeKindMap = new Map<string, { kind: FileViewerKind; label: string }>()
 const kindMimeDefaults = new Map<FileViewerKind, string>()
 
-for (const format of FORMATS) {
-  const info = { kind: format.kind, label: format.label }
-  for (const extension of format.extensions) {
-    if (!extensionMap.has(extension)) extensionMap.set(extension, info)
+for (const [mime, exts] of MIME_GROUPS) {
+  for (const ext of exts.split(' ')) extensionMimeMap.set(ext, mime)
+}
+
+/** Public catalog of supported extensions, grouped by kind. */
+export const fileViewerFormatCatalog = FORMAT_SPECS.map(([kind, label, exts, mimes]) => {
+  const extensions = exts.split(' ')
+  const mimeList = mimes ? mimes.split(' ') : []
+  const info = { kind, label }
+
+  for (const ext of extensions) {
+    if (!extensionMap.has(ext)) extensionMap.set(ext, info)
   }
-  for (const mime of format.mimes ?? []) {
+  for (const mime of mimeList) {
     if (!mimeKindMap.has(mime)) mimeKindMap.set(mime, info)
-    for (const extension of format.extensions) {
-      if (!extensionMimeMap.has(extension)) extensionMimeMap.set(extension, mime)
+    for (const ext of extensions) {
+      if (!extensionMimeMap.has(ext)) extensionMimeMap.set(ext, mime)
     }
   }
-  const defaultMime = format.mimes?.[0]
-  if (defaultMime && !kindMimeDefaults.has(format.kind)) {
-    kindMimeDefaults.set(format.kind, defaultMime)
+  if (mimeList[0] && !kindMimeDefaults.has(kind)) {
+    kindMimeDefaults.set(kind, mimeList[0])
   }
-}
+
+  return { kind, label, extensions, mimes: mimeList }
+})
 
 // Formats whose MIME type is more precise than the extension.
 const AMBIGUOUS_EXTENSIONS = new Set(['ogg', 'ts', 'm', 'r', 'pl'])
@@ -559,19 +255,19 @@ export interface DetectedFormat {
   supported: boolean
 }
 
+function specialFilename(base: string): { kind: FileViewerKind; label: string } | undefined {
+  const hit = SPECIAL_FILES[base] ?? SPECIAL_FILES[base.replace(/^\./, '')]
+  return hit ? { kind: hit[0], label: hit[1] } : undefined
+}
+
 export function detectFormat(name: string, mime?: string): DetectedFormat {
   const safeName = (name || 'file').trim() || 'file'
   const base = baseNameOf(safeName).toLowerCase()
   const extension = extensionOf(safeName)
   const normalizedMime = (mime ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? ''
 
-  let info = extensionMap.get(extension)
-  const special = specialFilename(base)
-  if (special) info = special
-
-  if (!info && normalizedMime) {
-    info = kindFromMime(normalizedMime)
-  }
+  let info = specialFilename(base) ?? extensionMap.get(extension)
+  if (!info && normalizedMime) info = kindFromMime(normalizedMime)
 
   if (info && extension && AMBIGUOUS_EXTENSIONS.has(extension) && normalizedMime) {
     const fromMime = kindFromMime(normalizedMime)
@@ -584,9 +280,8 @@ export function detectFormat(name: string, mime?: string): DetectedFormat {
   const resolvedMime =
     normalizedMime ||
     extensionMimeMap.get(extension) ||
-    mimeForKind(info?.kind) ||
+    (info ? kindMimeDefaults.get(info.kind) : undefined) ||
     'application/octet-stream'
-  const label = info?.label ?? (extension ? extension.toUpperCase() : 'File')
   const kind = info?.kind ?? 'unsupported'
 
   return {
@@ -594,18 +289,9 @@ export function detectFormat(name: string, mime?: string): DetectedFormat {
     extension,
     mime: resolvedMime,
     kind,
-    label,
+    label: info?.label ?? (extension ? extension.toUpperCase() : 'File'),
     supported: kind !== 'unsupported',
   }
-}
-
-function specialFilename(base: string): { kind: FileViewerKind; label: string } | undefined {
-  return SPECIAL_FILES[base] ?? SPECIAL_FILES[base.replace(/^\./, '')]
-}
-
-function mimeForKind(kind: FileViewerKind | undefined): string | undefined {
-  if (!kind) return undefined
-  return kindMimeDefaults.get(kind)
 }
 
 export function toFileViewerMeta(
@@ -632,11 +318,3 @@ export function detectFileViewerKind(name: string, mime?: string): FileViewerKin
 export function detectMimeType(name: string): string | undefined {
   return extensionMimeMap.get(extensionOf(name))
 }
-
-/** Public catalog of supported extensions, grouped by kind. */
-export const fileViewerFormatCatalog = FORMATS.map((format) => ({
-  kind: format.kind,
-  label: format.label,
-  extensions: [...format.extensions],
-  mimes: [...(format.mimes ?? [])],
-}))

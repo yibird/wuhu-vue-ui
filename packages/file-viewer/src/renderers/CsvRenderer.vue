@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { defaultCapabilities } from '../core/capabilities'
 import { parseCsv } from '../core/csv'
 import { escapeHtml, formatBytes } from '../core/format'
 import { printHtml } from '../core/print'
 import { formatFileViewerMessage } from '../i18n'
-import { defaultCapabilities } from '../core/capabilities'
 import type { FileViewerRendererProps } from '../types'
 import { useTextSource } from './useTextSource'
+
+const NUMERIC_RE = /^\s*-?[\d,.]+%?\s*$/
 
 const props = defineProps<FileViewerRendererProps>()
 
@@ -52,23 +54,29 @@ const table = computed(() => {
     delimiter: delimiter.value,
     maxRows: limit.value,
   })
-
+  const cols = maxColumns.value
+  const rows = parsed.rows.map((row) => (row.length > cols ? row.slice(0, cols) : row))
+  let columnCount = 0
+  for (const row of rows) {
+    if (row.length > columnCount) columnCount = row.length
+  }
+  const body = rows.slice(1).map((row) =>
+    Array.from({ length: columnCount }, (_, index) => {
+      const text = row[index] ?? ''
+      return { text, numeric: text !== '' && NUMERIC_RE.test(text) }
+    }),
+  )
   return {
-    ...parsed,
-    rows: parsed.rows.map((row) =>
-      row.length > maxColumns.value ? row.slice(0, maxColumns.value) : row,
-    ),
+    truncated: parsed.truncated,
+    rows,
+    header: rows[0] ?? [],
+    body,
   }
 })
 
-const header = computed(() => table.value.rows[0] ?? [])
-const body = computed(() => table.value.rows.slice(1))
-const columnCount = computed(() =>
-  table.value.rows.reduce((maximum, row) => Math.max(maximum, row.length), 0),
-)
 const rowsLabel = computed(() =>
   formatFileViewerMessage(props.messages.renderers.csv.rows, {
-    count: body.value.length,
+    count: table.value.body.length,
   }),
 )
 const sizeNotice = computed(() =>
@@ -78,10 +86,6 @@ const sizeNotice = computed(() =>
       })
     : '',
 )
-
-function isNumeric(value: string): boolean {
-  return /^\s*-?[\d,.]+%?\s*$/.test(value)
-}
 
 function showMore() {
   rowLimitOverride.value = limit.value + 1000
@@ -131,18 +135,18 @@ onMounted(load)
         <thead>
           <tr>
             <th class="w-file-viewer__row-number">#</th>
-            <th v-for="(cell, index) in header" :key="index">{{ cell }}</th>
+            <th v-for="(cell, index) in table.header" :key="index">{{ cell }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(row, rowIndex) in body" :key="rowIndex">
+          <tr v-for="(row, rowIndex) in table.body" :key="rowIndex">
             <td class="w-file-viewer__row-number">{{ rowIndex + 2 }}</td>
             <td
-              v-for="columnIndex in columnCount"
+              v-for="(cell, columnIndex) in row"
               :key="columnIndex"
-              :class="{ 'is-number': isNumeric(row[columnIndex - 1] ?? '') }"
+              :class="{ 'is-number': cell.numeric }"
             >
-              {{ row[columnIndex - 1] ?? '' }}
+              {{ cell.text }}
             </td>
           </tr>
         </tbody>

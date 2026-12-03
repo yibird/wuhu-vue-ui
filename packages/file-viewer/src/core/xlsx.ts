@@ -415,6 +415,54 @@ function excelSerialToDate(serial: number, date1904: boolean): Date {
   return new Date(base + serial * 86400000)
 }
 
+const xlsxDateFmtCache = new Map<string, Intl.DateTimeFormat>()
+const xlsxNumberFmtCache = new Map<string, Intl.NumberFormat>()
+
+function getXlsxDateFormatter(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+  cacheSuffix: string,
+): Intl.DateTimeFormat {
+  const key = `${locale}|${cacheSuffix}`
+  let formatter = xlsxDateFmtCache.get(key)
+  if (!formatter) {
+    try {
+      formatter = new Intl.DateTimeFormat(locale, options)
+    } catch {
+      formatter = new Intl.DateTimeFormat('en-US', options)
+    }
+    if (xlsxDateFmtCache.size >= 64) xlsxDateFmtCache.clear()
+    xlsxDateFmtCache.set(key, formatter)
+  }
+  return formatter
+}
+
+function getXlsxNumberFormatter(
+  locale: string,
+  useGrouping: boolean,
+  minimumIntegerDigits: number,
+  minimumFractionDigits: number,
+  maximumFractionDigits: number,
+): Intl.NumberFormat | null {
+  const key = `${locale}|${useGrouping ? 1 : 0}|${minimumIntegerDigits}|${minimumFractionDigits}|${maximumFractionDigits}`
+  let formatter = xlsxNumberFmtCache.get(key)
+  if (!formatter) {
+    try {
+      formatter = new Intl.NumberFormat(locale, {
+        useGrouping,
+        minimumIntegerDigits,
+        minimumFractionDigits,
+        maximumFractionDigits,
+      })
+      if (xlsxNumberFmtCache.size >= 128) xlsxNumberFmtCache.clear()
+      xlsxNumberFmtCache.set(key, formatter)
+    } catch {
+      return null
+    }
+  }
+  return formatter
+}
+
 function formatDatePart(
   date: Date,
   token: string,
@@ -429,10 +477,14 @@ function formatDatePart(
     }
     case 'd': {
       if (runLength >= 4) {
-        return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(date)
+        return getXlsxDateFormatter(locale, { weekday: 'long', timeZone: 'UTC' }, 'wd-l').format(
+          date,
+        )
       }
       if (runLength === 3) {
-        return new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(date)
+        return getXlsxDateFormatter(locale, { weekday: 'short', timeZone: 'UTC' }, 'wd-s').format(
+          date,
+        )
       }
       return runLength === 2 ? pad(date.getUTCDate(), 2) : String(date.getUTCDate())
     }
@@ -454,15 +506,15 @@ function formatMonth(date: Date, runLength: number, locale: string, minutes: boo
   if (minutes) return runLength >= 2 ? pad(date.getUTCMinutes(), 2) : String(date.getUTCMinutes())
   const month = date.getUTCMonth()
   if (runLength >= 5) {
-    return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
+    return getXlsxDateFormatter(locale, { month: 'long', timeZone: 'UTC' }, 'm-l')
       .format(date)
       .slice(0, 1)
   }
   if (runLength === 4) {
-    return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date)
+    return getXlsxDateFormatter(locale, { month: 'long', timeZone: 'UTC' }, 'm-l').format(date)
   }
   if (runLength === 3) {
-    return new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(date)
+    return getXlsxDateFormatter(locale, { month: 'short', timeZone: 'UTC' }, 'm-s').format(date)
   }
   return runLength === 2 ? pad(month + 1, 2) : String(month + 1)
 }
@@ -640,16 +692,14 @@ function formatExcelNumber(value: number, code: string, locale: string): string 
       })
     suffix = suffix.replace(/E[+-].*$/i, '')
   } else {
-    try {
-      formatted = new Intl.NumberFormat(locale, {
-        useGrouping,
-        minimumIntegerDigits: Math.min(21, Math.max(1, minInteger)),
-        minimumFractionDigits: Math.min(20, minFraction),
-        maximumFractionDigits: Math.min(20, maxFraction),
-      }).format(numeric)
-    } catch {
-      formatted = String(numeric)
-    }
+    const formatter = getXlsxNumberFormatter(
+      locale,
+      useGrouping,
+      Math.min(21, Math.max(1, minInteger)),
+      Math.min(20, minFraction),
+      Math.min(20, maxFraction),
+    )
+    formatted = formatter ? formatter.format(numeric) : String(numeric)
   }
 
   if (percent > 0 && !suffix.includes('%')) suffix += '%'
@@ -811,10 +861,18 @@ async function parseSheetHtml(
     const row = rows[rowIndex]!
     const rowNumber = Number.parseInt(attribute(row, 'r') ?? '', 10) || rowIndex + 1
     let fallbackCol = 1
+    const rowChildren = row.children
 
-    for (const cell of children(row, 'c')) {
+    for (let cellIdx = 0; cellIdx < rowChildren.length; cellIdx += 1) {
+      const cell = rowChildren[cellIdx]!
+      if (cell.localName !== 'c') continue
       const { row: cellRow, col } = parseCellReference(cell, rowNumber, fallbackCol)
       fallbackCol = col + 1
+      if (cellRow > maxRow) maxRow = cellRow
+      if (col > maxCol) maxCol = col
+      // Skip expensive formatting and storage for cells outside the render window.
+      if (cellRow > options.maxRows || col > options.maxColumns) continue
+
       const styleIndex = Number.parseInt(attribute(cell, 's') ?? '0', 10) || 0
       const type = attribute(cell, 't') ?? 'n'
       const formula = textContentOf(firstChild(cell, 'f'))
@@ -843,11 +901,16 @@ async function parseSheetHtml(
       } else if (type === 'd') {
         const parsed = new Date(rawValue)
         if (!Number.isNaN(parsed.getTime())) {
-          text = new Intl.DateTimeFormat(options.locale, {
-            dateStyle: 'medium',
-            timeStyle: rawValue.includes('T') ? 'short' : undefined,
-            timeZone: 'UTC',
-          }).format(parsed)
+          const hasTime = rawValue.includes('T')
+          text = getXlsxDateFormatter(
+            options.locale,
+            {
+              dateStyle: 'medium',
+              timeStyle: hasTime ? 'short' : undefined,
+              timeZone: 'UTC',
+            },
+            hasTime ? 'dt-ms' : 'dt-m',
+          ).format(parsed)
         } else {
           text = rawValue
         }
@@ -864,7 +927,8 @@ async function parseSheetHtml(
         }
       }
 
-      const href = hyperlinks.get(`${numberToColumn(col)}${cellRow}`)
+      const href =
+        hyperlinks.size > 0 ? hyperlinks.get(`${numberToColumn(col)}${cellRow}`) : undefined
 
       cells.set(`${cellRow}:${col}`, {
         row: cellRow,
@@ -875,8 +939,6 @@ async function parseSheetHtml(
         formula: formula || undefined,
         href,
       })
-      maxRow = Math.max(maxRow, cellRow)
-      maxCol = Math.max(maxCol, col)
     }
   }
 
@@ -953,6 +1015,17 @@ async function parseSheetHtml(
   }
   html += '</colgroup><tbody>'
 
+  const styleAttrCache = new Map<number, string>()
+  const getStyleAttr = (styleIndex: number): string => {
+    let cached = styleAttrCache.get(styleIndex)
+    if (cached === undefined) {
+      const css = buildStyleCss(styles, styleIndex)
+      cached = css ? ` style="${escapeAttribute(css)}"` : ''
+      styleAttrCache.set(styleIndex, cached)
+    }
+    return cached
+  }
+
   for (let row = 1; row <= rowLimit; row += 1) {
     const height = rowHeights.get(row)
     html += `<tr${height ? ` style="height:${height}px"` : ''}>`
@@ -961,18 +1034,16 @@ async function parseSheetHtml(
       if (covered.has(key)) continue
       const cell = cells.get(key)
       const span = spans.get(key)
-      const styleIndex = cell?.styleIndex ?? 0
-      const css = buildStyleCss(styles, styleIndex)
+      const styleAttr = getStyleAttr(cell?.styleIndex ?? 0)
       const type = cell?.rawType ?? 'text'
-      const classes = ['w-file-viewer__xlsx-cell', `is-${type}`]
       let content = cell ? escapeHtml(cell.text).replace(/\n/g, '<br />') : ''
       if (cell?.href && content) {
         content = `<a href="${escapeAttribute(cell.href)}" target="_blank" rel="noopener noreferrer">${content}</a>`
       }
       const title = cell?.formula ? ` title="=${escapeAttribute(cell.formula)}"` : ''
-      html += `<td class="${classes.join(' ')}"${span && span.colspan > 1 ? ` colspan="${span.colspan}"` : ''}${
+      html += `<td class="w-file-viewer__xlsx-cell is-${type}"${span && span.colspan > 1 ? ` colspan="${span.colspan}"` : ''}${
         span && span.rowspan > 1 ? ` rowspan="${span.rowspan}"` : ''
-      }${css ? ` style="${escapeAttribute(css)}"` : ''}${title}>${content || '&nbsp;'}</td>`
+      }${styleAttr}${title}>${content || '&nbsp;'}</td>`
     }
     html += '</tr>'
   }

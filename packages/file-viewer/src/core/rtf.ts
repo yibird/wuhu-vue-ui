@@ -25,6 +25,8 @@ interface RtfContext {
   runs: string[]
   pendingText: string
   pendingCss: string
+  currentCss: string
+  styleDirty: boolean
   codepage: string
 }
 
@@ -186,12 +188,31 @@ function flushRun(context: RtfContext) {
   context.pendingText = ''
 }
 
+const rtfDecoderCache = new Map<string, TextDecoder>()
+
+function getRtfDecoder(codepage: string): TextDecoder {
+  let decoder = rtfDecoderCache.get(codepage)
+  if (!decoder) {
+    try {
+      decoder = new TextDecoder(codepage, { fatal: false })
+    } catch {
+      decoder = new TextDecoder('windows-1252', { fatal: false })
+    }
+    if (rtfDecoderCache.size >= 16) rtfDecoderCache.clear()
+    rtfDecoderCache.set(codepage, decoder)
+  }
+  return decoder
+}
+
 function pushText(context: RtfContext, text: string) {
   if (!text || context.state.skip || context.state.hidden) return
-  const css = stateToCss(context)
-  if (css !== context.pendingCss) {
+  if (context.styleDirty) {
+    context.currentCss = stateToCss(context)
+    context.styleDirty = false
+  }
+  if (context.currentCss !== context.pendingCss) {
     flushRun(context)
-    context.pendingCss = css
+    context.pendingCss = context.currentCss
   }
   context.pendingText += text
 }
@@ -225,11 +246,7 @@ function flushParagraph(context: RtfContext) {
 }
 
 function decodeBytes(bytes: number[], codepage: string): string {
-  try {
-    return new TextDecoder(codepage, { fatal: false }).decode(new Uint8Array(bytes))
-  } catch {
-    return new TextDecoder('windows-1252', { fatal: false }).decode(new Uint8Array(bytes))
-  }
+  return getRtfDecoder(codepage).decode(new Uint8Array(bytes))
 }
 
 function handleControl(context: RtfContext, word: string, parameter: number | undefined) {
@@ -359,6 +376,8 @@ export function parseRtf(source: string): string {
     runs: [],
     pendingText: '',
     pendingCss: '',
+    currentCss: '',
+    styleDirty: false,
     codepage: 'windows-1252',
   }
 
@@ -374,7 +393,10 @@ export function parseRtf(source: string): string {
 
     if (character === '}') {
       const previous = context.stack.pop()
-      if (previous) context.state = previous
+      if (previous) {
+        context.state = previous
+        context.styleDirty = true
+      }
       index += 1
       continue
     }
@@ -409,6 +431,7 @@ export function parseRtf(source: string): string {
           else if (end < source.length) end += 1
         } else {
           handleControl(context, word.toLowerCase(), parameter)
+          context.styleDirty = true
         }
 
         index = end

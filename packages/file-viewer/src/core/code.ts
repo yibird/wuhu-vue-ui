@@ -707,6 +707,42 @@ function isIdentifierPart(character: string): boolean {
   return IDENTIFIER_PART.test(character)
 }
 
+function isOperatorChar(code: number): boolean {
+  return (
+    code === 43 ||
+    code === 45 ||
+    code === 42 ||
+    code === 47 ||
+    code === 37 ||
+    code === 61 ||
+    code === 33 ||
+    code === 60 ||
+    code === 62 ||
+    code === 38 ||
+    code === 124 ||
+    code === 94 ||
+    code === 126 ||
+    code === 63 ||
+    code === 58
+  )
+}
+
+function isSpecialPlainBoundary(code: number): boolean {
+  return (
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    (code >= 48 && code <= 57) ||
+    code === 95 ||
+    code === 36 ||
+    code === 64 ||
+    code === 39 ||
+    code === 34 ||
+    code === 96 ||
+    code === 35 ||
+    isOperatorChar(code)
+  )
+}
+
 function tokenizeGeneric(source: string, definition: LanguageDefinition): CodeToken[] {
   const tokens: CodeToken[] = []
   const lineComments = definition.lineComments ?? []
@@ -728,23 +764,39 @@ function tokenizeGeneric(source: string, definition: LanguageDefinition): CodeTo
     ),
   )
 
-  let cursor = 0
-  while (cursor < source.length) {
-    const character = source[cursor]
+  const sourceLength = source.length
 
-    const block = blockComments.find(([start]) => source.startsWith(start, cursor))
-    if (block) {
-      const endIndex = source.indexOf(block[1], cursor + block[0].length)
-      const end = endIndex < 0 ? source.length : endIndex + block[1].length
+  let cursor = 0
+  while (cursor < sourceLength) {
+    const character = source[cursor]!
+    const charCode = source.charCodeAt(cursor)
+
+    let matchedBlock: [string, string] | undefined
+    for (let index = 0; index < blockComments.length; index += 1) {
+      const candidate = blockComments[index]!
+      if (source.startsWith(candidate[0], cursor)) {
+        matchedBlock = candidate
+        break
+      }
+    }
+    if (matchedBlock) {
+      const endIndex = source.indexOf(matchedBlock[1], cursor + matchedBlock[0].length)
+      const end = endIndex < 0 ? sourceLength : endIndex + matchedBlock[1].length
       pushToken(tokens, source.slice(cursor, end), 'comment')
       cursor = end
       continue
     }
 
-    const lineComment = lineComments.find((start) => source.startsWith(start, cursor))
-    if (lineComment) {
+    let matchedLine = false
+    for (let index = 0; index < lineComments.length; index += 1) {
+      if (source.startsWith(lineComments[index]!, cursor)) {
+        matchedLine = true
+        break
+      }
+    }
+    if (matchedLine) {
       const endIndex = source.indexOf('\n', cursor)
-      const end = endIndex < 0 ? source.length : endIndex
+      const end = endIndex < 0 ? sourceLength : endIndex
       pushToken(tokens, source.slice(cursor, end), 'comment')
       cursor = end
       continue
@@ -768,21 +820,17 @@ function tokenizeGeneric(source: string, definition: LanguageDefinition): CodeTo
       continue
     }
 
-    // Bounded windows keep the regex checks O(1) instead of copying the rest
-    // of the source on every token.
-    const lookahead = source.slice(cursor, cursor + 128)
-
     if (definition.css) {
-      if (character === '#') {
-        const match = CSS_COLOR_PATTERN.exec(lookahead)
+      if (charCode === 35) {
+        const match = CSS_COLOR_PATTERN.exec(source.slice(cursor, cursor + 16))
         if (match) {
           pushToken(tokens, match[0], 'number')
           cursor += match[0].length
           continue
         }
       }
-      if (character === '@') {
-        const match = CSS_AT_RULE_PATTERN.exec(lookahead)
+      if (charCode === 64) {
+        const match = CSS_AT_RULE_PATTERN.exec(source.slice(cursor, cursor + 64))
         if (match) {
           pushToken(tokens, match[0], 'decorator')
           cursor += match[0].length
@@ -792,19 +840,19 @@ function tokenizeGeneric(source: string, definition: LanguageDefinition): CodeTo
     }
 
     if (
-      character === '@' &&
-      cursor + 1 < source.length &&
+      charCode === 64 &&
+      cursor + 1 < sourceLength &&
       isIdentifierStart(source[cursor + 1] ?? '')
     ) {
       let end = cursor + 1
-      while (end < source.length && isIdentifierPart(source[end] ?? '')) end += 1
+      while (end < sourceLength && isIdentifierPart(source[end] ?? '')) end += 1
       pushToken(tokens, source.slice(cursor, end), 'decorator')
       cursor = end
       continue
     }
 
-    if (character >= '0' && character <= '9') {
-      const match = NUMBER_PATTERN.exec(lookahead)
+    if (charCode >= 48 && charCode <= 57) {
+      const match = NUMBER_PATTERN.exec(source.slice(cursor, cursor + 64))
       if (match) {
         pushToken(tokens, match[0], 'number')
         cursor += match[0].length
@@ -814,26 +862,31 @@ function tokenizeGeneric(source: string, definition: LanguageDefinition): CodeTo
 
     if (isIdentifierStart(character)) {
       let end = cursor + 1
-      while (end < source.length && isIdentifierPart(source[end] ?? '')) end += 1
+      while (end < sourceLength && isIdentifierPart(source[end] ?? '')) end += 1
       const word = source.slice(cursor, end)
       const lookup = definition.caseInsensitive ? word.toLowerCase() : word
 
       let next = end
-      while (next < source.length && /\s/.test(source[next] ?? '')) next += 1
+      while (next < sourceLength) {
+        const ws = source.charCodeAt(next)
+        if (ws !== 32 && ws !== 9 && ws !== 10 && ws !== 13) break
+        next += 1
+      }
 
       if (literals.has(lookup)) pushToken(tokens, word, 'literal')
       else if (keywords.has(lookup)) pushToken(tokens, word, 'keyword')
       else if (builtins.has(lookup)) pushToken(tokens, word, 'builtin')
-      else if (source[next] === '(') pushToken(tokens, word, 'function')
+      else if (next < sourceLength && source.charCodeAt(next) === 40)
+        pushToken(tokens, word, 'function')
       else pushToken(tokens, word, 'plain')
 
       cursor = end
       continue
     }
 
-    if (/[+\-*/%=!<>&|^~?:]/.test(character)) {
+    if (isOperatorChar(charCode)) {
       let end = cursor + 1
-      while (end < source.length && /[+\-*/%=!<>&|^~?:]/.test(source[end] ?? '')) end += 1
+      while (end < sourceLength && isOperatorChar(source.charCodeAt(end))) end += 1
       pushToken(tokens, source.slice(cursor, end), 'operator')
       cursor = end
       continue
@@ -842,10 +895,7 @@ function tokenizeGeneric(source: string, definition: LanguageDefinition): CodeTo
     // Group whitespace and punctuation into plain runs without copying the
     // remaining source for each lookup.
     let nextSpecial = cursor
-    while (
-      nextSpecial < source.length &&
-      !/[A-Za-z0-9_$@+\-*/%=!<>&|^~?:'"`#<]/.test(source[nextSpecial] ?? '')
-    ) {
+    while (nextSpecial < sourceLength && !isSpecialPlainBoundary(source.charCodeAt(nextSpecial))) {
       nextSpecial += 1
     }
 

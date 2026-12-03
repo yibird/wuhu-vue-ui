@@ -198,8 +198,8 @@ ZIP、TAR 会展示目录结构，文本和图片条目可以直接在组件内�
 | `--w-file-viewer-page-bg`                                                        | `#ffffff`                  | 文档页背景                                                                                                                  |
 | `--w-file-viewer-page-shadow`                                                    | 页面阴影                   | 文档页阴影                                                                                                                  |
 | `--w-file-viewer-code-bg` / `-text` / `-gutter`                                  | 代码配色                   | 代码视图                                                                                                                    |
-| `--w-file-viewer-scrollbar`                                                      | `rgba(100, 116, 139, 0.4)` | 滚动条                                                                                                                      |
-| `--w-file-viewer-radius`                                                         | `var(--w-radius-xl, 16px)` | 根圆角                                                                                                                      |
+| `--w-file-viewer-scrollbar`                                                      | `#7b8799`                  | 滚动条                                                                                                                      |
+| `--w-file-viewer-radius`                                                         | `12px`                     | 根圆角                                                                                                                      |
 | `--w-file-viewer-mono`                                                           | 等宽字体栈                 | 代码字体                                                                                                                    |
 | `--w-file-viewer-watermark-color`                                                | `#0f172a`                  | 水印颜色                                                                                                                    |
 | `--w-file-viewer-watermark-opacity` / `-size` / `-rotate`                        | 由 `watermarkOptions` 注入 | 水印样式                                                                                                                    |
@@ -226,7 +226,7 @@ ZIP、TAR 会展示目录结构，文本和图片条目可以直接在组件内�
 ### 导出工具
 
 - 格式检测：`detectFileViewerKind`、`detectFormat`、`detectMimeType`、`toFileViewerMeta`、`fileViewerFormatCatalog`
-- 渲染器：`fileViewerRendererKinds`、`loadFileViewerRenderer`、`preloadFileViewerRenderer`
+- 渲染器：`fileViewerRendererKinds`、`loadFileViewerRenderer`、`preloadFileViewerRenderer`、`registerFileViewerRenderer`、`unregisterFileViewerRenderer`
 - 主题：`fileViewerLightTheme`、`fileViewerDarkTheme`、`getFileViewerThemeVars`、`createFileViewerTheme`
 - 国际化：`en`、`zhCN`、`fileViewerLocales`、`registerFileViewerLocale`、`resolveFileViewerMessages`
 - 其它：`createFileViewerSource`、`FileViewerCodeBlock`，以及全部公开类型。

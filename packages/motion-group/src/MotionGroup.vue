@@ -1,6 +1,20 @@
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue'
+import {
+  TransitionGroup,
+  computed,
+  h,
+  onBeforeUnmount,
+  onBeforeUpdate,
+  onUpdated,
+  ref,
+  useAttrs,
+  watch,
+  type CSSProperties,
+  type VNode,
+} from 'vue'
+import { buildSpringLinearEasing, resolveSpringConfig } from './spring'
 import type { MotionGroupProps } from './types'
+import { useSpringLayout } from './useSpringLayout'
 
 defineOptions({
   inheritAttrs: false,
@@ -13,11 +27,16 @@ const props = withDefaults(defineProps<MotionGroupProps>(), {
   appear: false,
   duration: 260,
   moveDuration: undefined,
+  spring: undefined,
   absoluteLeave: true,
   disabled: false,
 })
 
 const attrs = useAttrs()
+const slots = defineSlots<{
+  default?: () => VNode[]
+}>()
+const groupRef = ref<{ $el?: unknown } | null>(null)
 
 const forwardedAttrs = computed(() => {
   const { class: _class, style: _style, ...rest } = attrs
@@ -25,22 +44,27 @@ const forwardedAttrs = computed(() => {
 })
 
 const transitionName = computed(() => `w-motion-${props.animation}`)
+const springConfig = computed(() => resolveSpringConfig(props.spring, props.moveDuration))
+const isSpringActive = computed(() => !props.disabled && springConfig.value !== null)
+const springLinear = computed(() =>
+  springConfig.value ? buildSpringLinearEasing(springConfig.value) : null,
+)
 
 const rootClasses = computed(() => [
   'w-motion-group',
   `w-motion-group--${props.animation}`,
   `w-motion-group--${props.direction}`,
   {
+    'w-motion-group--spring': isSpringActive.value,
     'w-motion-group--absolute-leave': props.absoluteLeave,
     'w-motion-group--disabled': props.disabled,
   },
 ])
 
-const rootStyle = computed(() => {
+const rootStyle = computed<CSSProperties>(() => {
   const duration = Math.max(0, props.duration)
   const moveDuration = Math.max(0, props.moveDuration ?? duration)
-
-  return {
+  const style: Record<string, string> = {
     '--w-motion-duration': `${duration}ms`,
     // Vue's TransitionGroup ignores the `css` flag for FLIP moves: it decides
     // whether to run a move by measuring the computed transition. A zero
@@ -48,6 +72,43 @@ const rootStyle = computed(() => {
     // props, so toggling `disabled` back restores the animation.
     '--w-motion-move-duration': `${props.disabled ? 0 : moveDuration}ms`,
   }
+
+  if (isSpringActive.value && springLinear.value) {
+    const springDuration =
+      duration === 0 ? 0 : Math.round((duration / 260) * springLinear.value.durationMs)
+    style['--w-motion-spring-ease'] = springLinear.value.easing
+    style['--w-motion-spring-duration'] = `${springDuration}ms`
+  }
+
+  return style
+})
+
+const springLayout = useSpringLayout({
+  getRoot: () => {
+    const el = groupRef.value?.$el
+    return el instanceof HTMLElement ? el : null
+  },
+  getConfig: () => springConfig.value,
+  isDisabled: () => props.disabled,
+})
+
+onBeforeUpdate(() => {
+  springLayout.capture()
+})
+
+onUpdated(() => {
+  springLayout.animate()
+})
+
+watch(
+  () => props.disabled,
+  (disabled) => {
+    if (disabled) springLayout.cancelAll()
+  },
+)
+
+onBeforeUnmount(() => {
+  springLayout.cancelAll()
 })
 
 interface SavedInlineStyle {
@@ -103,16 +164,16 @@ function toPixels(value: string): number {
 }
 
 /**
- * Pins a leaving item to its current position and size before it is taken out
- * of the document flow. Without this, `position: absolute` loses the original
- * `top` (vertical lists) or width (grids), so every leaving item stacks at the
- * origin / stretches across the whole list.
+ * Pins a leaving item to its current visual position and size before it is
+ * taken out of the document flow. Incorporates any mid-flight spring offset
+ * so items removed while moving fade out from where the user sees them.
  */
 function handleBeforeLeave(element: Element) {
   if (!props.absoluteLeave || props.disabled || !(element instanceof HTMLElement)) {
     return
   }
 
+  const offset = springLayout.markLeaving(element)
   if (savedLeaveStyles.has(element)) return
 
   const container = getContainingBlock(element)
@@ -141,12 +202,18 @@ function handleBeforeLeave(element: Element) {
   })
 
   element.style.position = 'absolute'
-  element.style.left = `${rect.left - containerRect.left - borderLeft + scrollLeft - marginLeft}px`
-  element.style.top = `${rect.top - containerRect.top - borderTop + scrollTop - marginTop}px`
+  element.style.left = `${rect.left + offset.x - containerRect.left - borderLeft + scrollLeft - marginLeft}px`
+  element.style.top = `${rect.top + offset.y - containerRect.top - borderTop + scrollTop - marginTop}px`
   element.style.width = `${rect.width}px`
   element.style.height = `${rect.height}px`
   // Explicit sizes below are border-box sizes, matching the measured rect.
   element.style.boxSizing = 'border-box'
+}
+
+function handleAfterLeave(element: Element) {
+  if (element instanceof HTMLElement) {
+    springLayout.unmarkLeaving(element)
+  }
 }
 
 /**
@@ -155,6 +222,8 @@ function handleBeforeLeave(element: Element) {
  */
 function handleBeforeEnter(element: Element) {
   if (!(element instanceof HTMLElement)) return
+
+  springLayout.unmarkLeaving(element)
 
   const saved = savedLeaveStyles.get(element)
   if (!saved) return
@@ -167,20 +236,34 @@ function handleBeforeEnter(element: Element) {
   element.style.height = saved.height
   element.style.boxSizing = saved.boxSizing
 }
+
+/**
+ * Evaluates the default slot inside MotionGroup's own render scope so reactive
+ * list updates always trigger `onBeforeUpdate` / `onUpdated` for FLIP capture.
+ */
+function renderGroup() {
+  const children = slots.default?.() ?? []
+  return h(
+    TransitionGroup,
+    {
+      ...forwardedAttrs.value,
+      ref: groupRef,
+      tag: props.tag,
+      name: transitionName.value,
+      appear: props.appear,
+      css: !props.disabled,
+      class: [rootClasses.value, attrs.class],
+      style: [rootStyle.value, attrs.style],
+      onBeforeEnter: handleBeforeEnter,
+      onBeforeLeave: handleBeforeLeave,
+      onAfterLeave: handleAfterLeave,
+      onLeaveCancelled: handleAfterLeave,
+    },
+    () => children,
+  )
+}
 </script>
 
 <template>
-  <TransitionGroup
-    v-bind="forwardedAttrs"
-    :tag="tag"
-    :name="transitionName"
-    :appear="appear"
-    :css="!disabled"
-    @before-enter="handleBeforeEnter"
-    @before-leave="handleBeforeLeave"
-    :class="[rootClasses, attrs.class]"
-    :style="[rootStyle, attrs.style]"
-  >
-    <slot />
-  </TransitionGroup>
+  <component :is="renderGroup()" />
 </template>

@@ -188,9 +188,12 @@ async function load(): Promise<void> {
   }
 }
 
+let lastEmittedValue: string | null = null
+
 function handleContentChange() {
   if (syncingFromProps) return
   const value = editor.value?.getValue() ?? ''
+  lastEmittedValue = value
   emit('update:value', value)
   emit('change', value)
 }
@@ -198,6 +201,7 @@ function handleContentChange() {
 function disposeInstance() {
   for (const disposable of disposables) disposable.dispose()
   disposables = []
+  lastEmittedValue = null
 
   editor.value?.dispose()
   editor.value = null
@@ -251,6 +255,7 @@ function replaceContent(instance: MonacoEditor.IStandaloneCodeEditor, next: stri
 function setValue(value: string) {
   const instance = editor.value
   if (!instance || instance.getValue() === value) return
+  lastEmittedValue = null
   replaceContent(instance, value)
 }
 
@@ -273,7 +278,8 @@ watch(
     if (!instance) return
 
     const next = value ?? ''
-    if (instance.getValue() === next) return
+    if (next === lastEmittedValue || instance.getValue() === next) return
+    lastEmittedValue = next
 
     syncingFromProps = true
     try {

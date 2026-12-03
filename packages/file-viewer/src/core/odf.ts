@@ -578,6 +578,22 @@ export async function parseOdt(
   return { pages }
 }
 
+const odsDateFormatterCache = new Map<string, Intl.DateTimeFormat>()
+
+function getOdsDateFormatter(locale: string): Intl.DateTimeFormat {
+  let formatter = odsDateFormatterCache.get(locale)
+  if (!formatter) {
+    try {
+      formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+    } catch {
+      formatter = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
+    }
+    if (odsDateFormatterCache.size >= 32) odsDateFormatterCache.clear()
+    odsDateFormatterCache.set(locale, formatter)
+  }
+  return formatter
+}
+
 function odsCellContent(cell: Element, locale: string): string {
   const type = attribute(cell, 'value-type')
   const paragraphs = descendants(cell, 'p')
@@ -592,9 +608,7 @@ function odsCellContent(cell: Element, locale: string): string {
     if (raw) {
       const date = new Date(raw)
       if (!Number.isNaN(date.getTime())) {
-        return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-          date,
-        )
+        return getOdsDateFormatter(locale).format(date)
       }
     }
   }

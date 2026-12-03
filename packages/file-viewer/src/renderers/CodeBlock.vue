@@ -1,6 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { codeTokenClass, tokenizeCode, tokensToLines } from '../core/code'
+import { computed, onMounted, shallowRef } from 'vue'
+import type { CodeToken, CodeTokenType } from '../core/code'
+
+type CodeHighlighterModule = typeof import('../core/code')
+
+const highlighter = shallowRef<CodeHighlighterModule | null>(null)
+let loadingPromise: Promise<CodeHighlighterModule> | null = null
+
+function loadHighlighter() {
+  if (highlighter.value) return
+  loadingPromise ??= import('../core/code').then((mod) => {
+    highlighter.value = mod
+    return mod
+  })
+  void loadingPromise
+}
 
 const props = withDefaults(
   defineProps<{
@@ -16,8 +30,21 @@ const props = withDefaults(
   },
 )
 
-const lines = computed(() => tokensToLines(tokenizeCode(props.code, props.language)))
+onMounted(loadHighlighter)
+
+const lines = computed<CodeToken[][]>(() => {
+  const mod = highlighter.value
+  if (!mod || props.language === 'plaintext') {
+    return props.code.split(/\r?\n/).map((line) => (line ? [{ text: line, type: 'plain' }] : []))
+  }
+  return mod.tokensToLines(mod.tokenizeCode(props.code, props.language))
+})
+
 const digits = computed(() => String(lines.value.length).length)
+
+function tokenClass(type: CodeTokenType): string {
+  return highlighter.value?.codeTokenClass(type) ?? ''
+}
 </script>
 
 <template>
@@ -30,7 +57,7 @@ const digits = computed(() => String(lines.value.length).length)
       <span v-if="lineNumbers" class="w-file-viewer__line-number">{{ index + 1 }}</span>
       <span class="w-file-viewer__line-content">
         <template v-for="(token, tokenIndex) in line" :key="tokenIndex">
-          <span v-if="token.type !== 'plain'" :class="codeTokenClass(token.type)">{{
+          <span v-if="token.type !== 'plain'" :class="tokenClass(token.type)">{{
             token.text
           }}</span>
           <template v-else>{{ token.text }}</template>

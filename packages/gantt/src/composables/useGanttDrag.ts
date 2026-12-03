@@ -97,17 +97,22 @@ export function useGanttDrag(options: UseGanttDragOptions) {
     if (delta !== 0) {
       scroll.scrollLeft += delta
       updatePreviewAt(state.pointerX)
+      autoScrollRaf.schedule()
     }
-
-    autoScrollRaf.schedule()
   }
 
   const autoScrollRaf = useRaf(tickAutoScroll)
 
-  function beginAutoScroll() {
-    if (typeof requestAnimationFrame === 'undefined') return
-    autoScrollRaf.cancel()
-    autoScrollRaf.schedule()
+  function maybeScheduleAutoScroll(pointerX: number) {
+    if (typeof requestAnimationFrame === 'undefined' || autoScrollRaf.isPending()) return
+    const scroll = options.scrollRef.value
+    if (!scroll) return
+    const rect = dragScrollRect ?? (dragScrollRect = scroll.getBoundingClientRect())
+    const leftEdge = rect.left + options.sidebarWidth() + 36
+    const rightEdge = rect.right - 36
+    if (pointerX > rightEdge || pointerX < leftEdge) {
+      autoScrollRaf.schedule()
+    }
   }
 
   function updatePreviewAt(clientX: number) {
@@ -161,7 +166,7 @@ export function useGanttDrag(options: UseGanttDragOptions) {
     }
 
     options.onTaskDragStart(state.row.task, state.mode)
-    beginAutoScroll()
+    maybeScheduleAutoScroll(state.pointerX)
   }
 
   function handleDragMove(event: PointerEvent) {
@@ -174,6 +179,7 @@ export function useGanttDrag(options: UseGanttDragOptions) {
     }
 
     updatePreviewAt(event.clientX)
+    maybeScheduleAutoScroll(event.clientX)
   }
 
   function handleDragKeydown(event: KeyboardEvent) {

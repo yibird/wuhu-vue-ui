@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'vue'
 import type { GanttDragMode, GanttHeaderSegment, GanttRow, GanttView } from '../types'
 import { pickContrastText } from './color'
-import { addDays, dayDiff } from './date'
+import { addDays, dayDiff, daySerial } from './date'
 import { taskKey } from './tasks'
 
 export const HEADER_HEIGHT = 60
@@ -35,6 +35,12 @@ export interface DependencyLine {
   path: string
 }
 
+export interface DependencyGraph {
+  lines: DependencyLine[]
+  byKey: Map<string, number>
+  incident: Map<string, { predecessor: GanttRow; target: GanttRow; lineIndex: number }[]>
+}
+
 export function computeBarLayout(
   row: GanttRow,
   start: Date,
@@ -43,8 +49,9 @@ export function computeBarLayout(
   dayWidth: number,
   rowHeight: number,
   taskHeight: number,
+  rangeStartSerial = daySerial(rangeStart),
 ): BarLayout {
-  const startX = dayDiff(start, rangeStart) * dayWidth
+  const startX = (daySerial(start) - rangeStartSerial) * dayWidth
   const milestone = Boolean(row.task.milestone) && !row.hasChildren
 
   if (milestone) {
@@ -61,7 +68,7 @@ export function computeBarLayout(
 
   const groupHeight = Math.min(10, Math.max(6, Math.round(taskHeight * 0.42)))
   const height = row.hasChildren ? groupHeight : taskHeight
-  const endX = (dayDiff(end, rangeStart) + 1) * dayWidth
+  const endX = (daySerial(end) - rangeStartSerial + 1) * dayWidth
   const width = Math.max(4, endX - startX - 4)
 
   return {
@@ -149,6 +156,165 @@ export function clampTaskDateDelta(
   return { start: nextStart, end: nextEnd }
 }
 
+export function buildDependencyPath(
+  predecessor: GanttRow,
+  target: GanttRow,
+  predStart: Date,
+  predEnd: Date,
+  targetStart: Date,
+  rangeStartSerial: number,
+  dayWidth: number,
+  rowHeight: number,
+  taskHeight: number,
+): string {
+  const predMilestone = Boolean(predecessor.task.milestone) && !predecessor.hasChildren
+  const milestone = Boolean(target.task.milestone) && !target.hasChildren
+
+  const predStartX = (daySerial(predStart) - rangeStartSerial) * dayWidth
+  const predEndX = (daySerial(predEnd) - rangeStartSerial + 1) * dayWidth
+  const targetStartX = (daySerial(targetStart) - rangeStartSerial) * dayWidth
+
+  const fromX = predMilestone ? predStartX + dayWidth / 2 + taskHeight / 2 : predEndX + 2
+  const toX = milestone ? targetStartX + dayWidth / 2 - taskHeight / 2 - 2 : targetStartX - 2
+  const fromY = predecessor.index * rowHeight + rowHeight / 2
+  const toY = target.index * rowHeight + rowHeight / 2
+
+  if (toX >= fromX + 20) {
+    const midX = (fromX + toX) / 2
+    return `M ${fromX} ${fromY} C ${midX} ${fromY}, ${midX} ${toY}, ${toX} ${toY}`
+  }
+
+  const detourX = Math.max(fromX, toX) + 22
+  const verticalSpan = Math.abs(toY - fromY)
+  const radius = Math.min(
+    DEPENDENCY_CORNER_RADIUS,
+    verticalSpan / 2,
+    (detourX - Math.max(fromX, toX)) / 2,
+    (detourX - toX) / 2,
+  )
+  const direction = toY >= fromY ? 1 : -1
+
+  return radius >= 1
+    ? `M ${fromX} ${fromY} H ${detourX - radius} Q ${detourX} ${fromY} ${detourX} ${fromY + direction * radius} V ${toY - direction * radius} Q ${detourX} ${toY} ${detourX - radius} ${toY} H ${toX}`
+    : `M ${fromX} ${fromY} H ${detourX} V ${toY} H ${toX}`
+}
+
+export function buildDependencyGraph(
+  rows: GanttRow[],
+  rangeStart: Date,
+  dayWidth: number,
+  rowHeight: number,
+  taskHeight: number,
+): DependencyGraph {
+  const rangeStartSerial = daySerial(rangeStart)
+  const visible = new Map<string, GanttRow>()
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!
+    visible.set(row.key, row)
+  }
+
+  const lines: DependencyLine[] = []
+  const byKey = new Map<string, number>()
+  const incident = new Map<
+    string,
+    { predecessor: GanttRow; target: GanttRow; lineIndex: number }[]
+  >()
+
+  const pushIncident = (
+    rowKey: string,
+    edge: { predecessor: GanttRow; target: GanttRow; lineIndex: number },
+  ) => {
+    let list = incident.get(rowKey)
+    if (!list) {
+      list = []
+      incident.set(rowKey, list)
+    }
+    list.push(edge)
+  }
+
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!
+    const deps = row.task.dependencies
+    if (!deps || deps.length === 0) continue
+
+    const seen = deps.length > 1 ? new Set<string>() : null
+    for (let depIndex = 0; depIndex < deps.length; depIndex += 1) {
+      const depKey = taskKey(deps[depIndex]!)
+      if (seen) {
+        if (seen.has(depKey)) continue
+        seen.add(depKey)
+      }
+      const predecessor = visible.get(depKey)
+      if (!predecessor || predecessor.key === row.key) continue
+
+      const key = `${predecessor.key}->${row.key}`
+      const lineIndex = lines.length
+      lines.push({
+        key,
+        path: buildDependencyPath(
+          predecessor,
+          row,
+          predecessor.start,
+          predecessor.end,
+          row.start,
+          rangeStartSerial,
+          dayWidth,
+          rowHeight,
+          taskHeight,
+        ),
+      })
+      byKey.set(key, lineIndex)
+      const edge = { predecessor, target: row, lineIndex }
+      pushIncident(predecessor.key, edge)
+      pushIncident(row.key, edge)
+    }
+  }
+
+  return { lines, byKey, incident }
+}
+
+/**
+ * Updates only dependency paths incident to the currently dragged task in
+ * O(deg(task)) time instead of rebuilding all dependency edges across the chart.
+ */
+export function patchDependencyGraphForDrag(
+  graph: DependencyGraph,
+  draggedKey: string,
+  previewStart: Date,
+  previewEnd: Date,
+  rangeStartSerial: number,
+  dayWidth: number,
+  rowHeight: number,
+  taskHeight: number,
+): DependencyLine[] {
+  const edges = graph.incident.get(draggedKey)
+  if (!edges || edges.length === 0) return graph.lines
+
+  const next = graph.lines.slice()
+  for (let index = 0; index < edges.length; index += 1) {
+    const { predecessor, target, lineIndex } = edges[index]!
+    const predStart = predecessor.key === draggedKey ? previewStart : predecessor.start
+    const predEnd = predecessor.key === draggedKey ? previewEnd : predecessor.end
+    const targetStart = target.key === draggedKey ? previewStart : target.start
+
+    next[lineIndex] = {
+      key: graph.lines[lineIndex]!.key,
+      path: buildDependencyPath(
+        predecessor,
+        target,
+        predStart,
+        predEnd,
+        targetStart,
+        rangeStartSerial,
+        dayWidth,
+        rowHeight,
+        taskHeight,
+      ),
+    }
+  }
+  return next
+}
+
 export function buildDependencyLines(
   rows: GanttRow[],
   getEffectiveDates: (row: GanttRow) => { start: Date; end: Date },
@@ -157,59 +323,44 @@ export function buildDependencyLines(
   rowHeight: number,
   taskHeight: number,
 ): DependencyLine[] {
-  const visible = new Map(rows.map((row) => [row.key, row]))
-  const lines: DependencyLine[] = []
+  const rangeStartSerial = daySerial(rangeStart)
+  const visible = new Map<string, GanttRow>()
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!
+    visible.set(row.key, row)
+  }
 
-  for (const row of rows) {
-    for (const dependencyId of new Set(row.task.dependencies ?? [])) {
-      const predecessor = visible.get(taskKey(dependencyId))
+  const lines: DependencyLine[] = []
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!
+    const deps = row.task.dependencies
+    if (!deps || deps.length === 0) continue
+
+    const seen = deps.length > 1 ? new Set<string>() : null
+    for (let depIndex = 0; depIndex < deps.length; depIndex += 1) {
+      const depKey = taskKey(deps[depIndex]!)
+      if (seen) {
+        if (seen.has(depKey)) continue
+        seen.add(depKey)
+      }
+      const predecessor = visible.get(depKey)
       if (!predecessor || predecessor.key === row.key) continue
 
       const predDates = getEffectiveDates(predecessor)
       const dates = getEffectiveDates(row)
-      const predMilestone = Boolean(predecessor.task.milestone) && !predecessor.hasChildren
-      const milestone = Boolean(row.task.milestone) && !row.hasChildren
-
-      const predStartX = dayDiff(predDates.start, rangeStart) * dayWidth
-      const predEndX = (dayDiff(predDates.end, rangeStart) + 1) * dayWidth
-      const targetStartX = dayDiff(dates.start, rangeStart) * dayWidth
-
-      const fromX = predMilestone ? predStartX + dayWidth / 2 + taskHeight / 2 : predEndX + 2
-      const toX = milestone ? targetStartX + dayWidth / 2 - taskHeight / 2 - 2 : targetStartX - 2
-      const fromY = predecessor.index * rowHeight + rowHeight / 2
-      const toY = row.index * rowHeight + rowHeight / 2
-
-      let path: string
-      if (toX >= fromX + 20) {
-        const midX = (fromX + toX) / 2
-        path = `M ${fromX} ${fromY} C ${midX} ${fromY}, ${midX} ${toY}, ${toX} ${toY}`
-      } else {
-        const detourX = Math.max(fromX, toX) + 22
-        const verticalSpan = Math.abs(toY - fromY)
-        const radius = Math.min(
-          DEPENDENCY_CORNER_RADIUS,
-          verticalSpan / 2,
-          (detourX - Math.max(fromX, toX)) / 2,
-          (detourX - toX) / 2,
-        )
-        const direction = toY >= fromY ? 1 : -1
-
-        path =
-          radius >= 1
-            ? [
-                `M ${fromX} ${fromY}`,
-                `H ${detourX - radius}`,
-                `Q ${detourX} ${fromY} ${detourX} ${fromY + direction * radius}`,
-                `V ${toY - direction * radius}`,
-                `Q ${detourX} ${toY} ${detourX - radius} ${toY}`,
-                `H ${toX}`,
-              ].join(' ')
-            : `M ${fromX} ${fromY} H ${detourX} V ${toY} H ${toX}`
-      }
-
       lines.push({
         key: `${predecessor.key}->${row.key}`,
-        path,
+        path: buildDependencyPath(
+          predecessor,
+          row,
+          predDates.start,
+          predDates.end,
+          dates.start,
+          rangeStartSerial,
+          dayWidth,
+          rowHeight,
+          taskHeight,
+        ),
       })
     }
   }

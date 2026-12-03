@@ -128,33 +128,25 @@ function invalidateItemCenters() {
   itemCenters = null
 }
 
-function measureItemCenters(): number[] | null {
-  const root = rootRef.value
-  if (!root) return null
-
-  const rootRect = root.getBoundingClientRect()
-  const horizontal = isHorizontal.value
-
-  itemCenters = items.value.map((_, index) => {
-    const element = itemRefs.value[index]
-    if (!element) return Number.NaN
-    const rect = element.getBoundingClientRect()
-    return horizontal
-      ? rect.left - rootRect.left + rect.width / 2
-      : rect.top - rootRect.top + rect.height / 2
-  })
-  return itemCenters
-}
-
 function applyPointer(clientX: number, clientY: number) {
   const root = rootRef.value
   if (!root) return
 
-  const centers = itemCenters ?? measureItemCenters()
-  if (!centers) return
-
   const horizontal = isHorizontal.value
   const rootRect = root.getBoundingClientRect()
+
+  if (!itemCenters) {
+    itemCenters = items.value.map((_, index) => {
+      const element = itemRefs.value[index]
+      if (!element) return Number.NaN
+      const rect = element.getBoundingClientRect()
+      return horizontal
+        ? rect.left - rootRect.left + rect.width / 2
+        : rect.top - rootRect.top + rect.height / 2
+    })
+  }
+
+  const centers = itemCenters
   const pointer = horizontal ? clientX - rootRect.left : clientY - rootRect.top
   // Influence radius: neighbouring items start growing before the pointer reaches them.
   const radius = Math.max(props.baseSize * 2.5, 1)
@@ -174,9 +166,6 @@ function applyPointer(clientX: number, clientY: number) {
 
   if (next.some((value, index) => value !== scales.value[index])) {
     scales.value = next
-    // Scaled items reserve layout space, so their centres move. Re-measure on
-    // the next pointer frame instead of using the pre-magnification snapshot.
-    invalidateItemCenters()
   }
 }
 

@@ -397,13 +397,14 @@ const editor = useEditor({
   onCreate: ({ editor: instance }) => {
     updateStats(instance)
     syncAria()
-    previewHtml.value = instance.getHTML()
+    if (previewEnabled.value) previewHtml.value = instance.getHTML()
     emit('ready', instance)
   },
   onUpdate: ({ editor: instance }) => {
     scheduleStats(instance)
     const html = instance.getHTML()
-    previewHtml.value = html
+    lastEmittedHtml = html
+    if (previewEnabled.value) previewHtml.value = html
     if (html === props.value) return
     emit('update:value', html)
     emit('change', html)
@@ -415,6 +416,14 @@ const editor = useEditor({
   },
 })
 
+let lastEmittedHtml: string | null = null
+
+watch(previewEnabled, (enabled) => {
+  if (enabled && editor.value) {
+    previewHtml.value = editor.value.getHTML()
+  }
+})
+
 watch(
   () => props.value,
   (value) => {
@@ -422,9 +431,11 @@ watch(
     if (!instance) return
 
     const next = value ?? ''
+    if (next === lastEmittedHtml) return
     if (next === instance.getHTML() || (!next && instance.isEmpty)) return
+    lastEmittedHtml = next
     instance.commands.setContent(next, { emitUpdate: false })
-    previewHtml.value = instance.getHTML()
+    if (previewEnabled.value) previewHtml.value = instance.getHTML()
     updateStats(instance)
   },
 )

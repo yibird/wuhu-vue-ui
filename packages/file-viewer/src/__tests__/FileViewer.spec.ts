@@ -1,7 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeAll, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent, h, nextTick, onMounted } from 'vue'
-import { FileViewer, fileViewerDarkTheme, fileViewerLightTheme } from '../../index'
+import {
+  FileViewer,
+  fileViewerDarkTheme,
+  fileViewerLightTheme,
+  registerFileViewerRenderer,
+  unregisterFileViewerRenderer,
+} from '../../index'
 
 beforeAll(() => {
   Object.defineProperty(URL, 'createObjectURL', {
@@ -312,6 +318,61 @@ describe('FileViewer', () => {
     await wrapper.find('.w-file-viewer').trigger('drop', { dataTransfer })
     expect(wrapper.find('.w-file-viewer__drop-overlay').exists()).toBe(false)
     expect(wrapper.emitted('file-drop')?.[0]?.[0]).toBe(file)
+    wrapper.unmount()
+  })
+
+  it('supports registering and unregistering a custom lazy renderer', async () => {
+    const CustomTextRenderer = defineComponent({
+      name: 'CustomRegisteredTextRenderer',
+      props: { source: { type: Object, required: true } },
+      emits: ['ready'],
+      setup(_, { emit }) {
+        onMounted(() => emit('ready', { pageCount: 1 }))
+        return () => h('div', { class: 'custom-registered-renderer' }, 'registered-renderer-ok')
+      },
+    })
+
+    registerFileViewerRenderer('text', async () => ({ default: CustomTextRenderer }))
+    try {
+      const file = new File(['hello'], 'custom.txt', { type: 'text/plain' })
+      const wrapper = mount(FileViewer, { props: { file } })
+      await waitForText('registered-renderer-ok', wrapper)
+      expect(wrapper.find('.custom-registered-renderer').exists()).toBe(true)
+      wrapper.unmount()
+    } finally {
+      unregisterFileViewerRenderer('text')
+    }
+
+    const fallbackFile = new File(['restored-built-in'], 'restored.txt', { type: 'text/plain' })
+    const restored = mount(FileViewer, { props: { file: fallbackFile } })
+    await waitForText('restored-built-in', restored)
+    expect(restored.find('.custom-registered-renderer').exists()).toBe(false)
+    restored.unmount()
+  })
+
+  it('ignores pointermove on ImageRenderer when not actively dragging', async () => {
+    const file = new File(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], 'sample.svg', {
+      type: 'image/svg+xml',
+    })
+    const wrapper = mount(FileViewer, { props: { file } })
+    const started = Date.now()
+    while (Date.now() - started < 4000) {
+      await flushPromises()
+      if (wrapper.find('.w-file-viewer__image-viewport').exists()) break
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+
+    const viewport = wrapper.get('.w-file-viewer__image-viewport')
+    const el = viewport.element as HTMLElement
+    el.scrollLeft = 10
+    el.scrollTop = 10
+
+    const moveEvent = new Event('pointermove', { bubbles: true })
+    Object.assign(moveEvent, { clientX: 120, clientY: 140 })
+    el.dispatchEvent(moveEvent)
+    await nextTick()
+    expect(el.scrollLeft).toBe(10)
+    expect(el.scrollTop).toBe(10)
     wrapper.unmount()
   })
 })

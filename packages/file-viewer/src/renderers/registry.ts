@@ -1,9 +1,11 @@
 import type { Component } from 'vue'
 import type { FileViewerKind, FileViewerRendererComponent } from '../types'
 
-type RendererModule = { default: Component }
+type RendererModule = { default: Component } | Component
 
-const loaders: Record<FileViewerKind, () => Promise<RendererModule>> = {
+export type FileViewerRendererLoader = () => Promise<RendererModule>
+
+const builtInLoaders: Record<FileViewerKind, () => Promise<{ default: Component }>> = {
   image: () => import('./ImageRenderer.vue'),
   video: () => import('./VideoRenderer.vue'),
   audio: () => import('./AudioRenderer.vue'),
@@ -25,6 +27,30 @@ const loaders: Record<FileViewerKind, () => Promise<RendererModule>> = {
   unsupported: () => import('./UnsupportedRenderer.vue'),
 }
 
+const registeredLoaders = new Map<FileViewerKind, FileViewerRendererLoader>()
+
+function unwrapModule(loaded: RendererModule): Component {
+  return typeof loaded === 'object' && loaded !== null && 'default' in loaded
+    ? loaded.default
+    : loaded
+}
+
+/**
+ * Register a global lazy renderer loader for a file kind. Per-instance
+ * `renderers` props still take precedence over global registrations.
+ */
+export function registerFileViewerRenderer(
+  kind: FileViewerKind,
+  loader: FileViewerRendererLoader,
+): void {
+  registeredLoaders.set(kind, loader)
+}
+
+/** Remove a custom renderer registration and restore the built-in loader. */
+export function unregisterFileViewerRenderer(kind: FileViewerKind): void {
+  registeredLoaders.delete(kind)
+}
+
 /**
  * Load the renderer for a kind. Each renderer lives in its own dynamic chunk,
  * so previewing an image never downloads the Office or PDF code.
@@ -35,15 +61,14 @@ export async function loadFileViewerRenderer(
 ): Promise<Component> {
   const custom = customRenderers?.[kind]
   if (custom) return custom
-  const loader = loaders[kind] ?? loaders.unsupported
-  const module = await loader()
-  return module.default
+  const loader = registeredLoaders.get(kind) ?? builtInLoaders[kind] ?? builtInLoaders.unsupported
+  return unwrapModule(await loader())
 }
 
 /** Warm up a renderer chunk without mounting it. */
 export function preloadFileViewerRenderer(kind: FileViewerKind): Promise<void> {
-  const loader = loaders[kind]
+  const loader = registeredLoaders.get(kind) ?? builtInLoaders[kind]
   return loader ? loader().then(() => undefined) : Promise.resolve()
 }
 
-export const fileViewerRendererKinds = Object.keys(loaders) as FileViewerKind[]
+export const fileViewerRendererKinds = Object.keys(builtInLoaders) as FileViewerKind[]

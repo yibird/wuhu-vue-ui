@@ -1,6 +1,13 @@
 import { useVirtualizer, type Rect, type Virtualizer } from '@tanstack/vue-virtual'
 import { computed, watch, type ComputedRef, type Ref } from 'vue'
-import { HEADER_HEIGHT, type HeaderSegment, type RowView } from '../utils/layout'
+import type { GanttRow } from '../types'
+import {
+  buildBarStyle,
+  computeBarLayout,
+  HEADER_HEIGHT,
+  type HeaderSegment,
+  type RowView,
+} from '../utils/layout'
 
 const ROW_OVERSCAN = 6
 const COLUMN_OVERSCAN = 2
@@ -9,14 +16,44 @@ const FALLBACK_VIEWPORT_HEIGHT = 600
 
 export interface UseGanttVirtualOptions {
   scrollRef: Ref<HTMLElement | undefined>
-  rowViews: ComputedRef<RowView[]>
+  rows: ComputedRef<GanttRow[]>
+  range: ComputedRef<{ start: Date; end: Date }>
+  rangeStartSerial: ComputedRef<number>
   days: ComputedRef<Date[]>
   dayWidth: ComputedRef<number>
   primarySegments: ComputedRef<HeaderSegment[]>
   secondarySegments: ComputedRef<HeaderSegment[]>
   rowHeight: () => number
+  taskHeight: () => number
   sidebarWidth: () => number
   height: () => string | number
+}
+
+/** Binary-searches sorted non-overlapping header segments for `[start, end]`. */
+function sliceVisibleSegments(
+  segments: HeaderSegment[],
+  start: number,
+  end: number,
+): HeaderSegment[] {
+  const length = segments.length
+  if (length === 0 || end < start) return []
+
+  let lo = 0
+  let hi = length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    const seg = segments[mid]!
+    if (seg.startIndex + seg.count <= start) lo = mid + 1
+    else hi = mid
+  }
+
+  const result: HeaderSegment[] = []
+  for (let index = lo; index < length; index += 1) {
+    const seg = segments[index]!
+    if (seg.startIndex > end) break
+    result.push(seg)
+  }
+  return result
 }
 
 export function useGanttVirtual(options: UseGanttVirtualOptions) {
@@ -52,7 +89,7 @@ export function useGanttVirtual(options: UseGanttVirtualOptions) {
   }
 
   const rowVirtualizerOptions = computed(() => ({
-    count: options.rowViews.value.length,
+    count: options.rows.value.length,
     getScrollElement: () => options.scrollRef.value ?? null,
     estimateSize: () => options.rowHeight(),
     overscan: ROW_OVERSCAN,
@@ -78,12 +115,46 @@ export function useGanttVirtual(options: UseGanttVirtualOptions) {
   const columnVirtualizer = useVirtualizer(columnVirtualizerOptions)
   const virtualColumns = computed(() => columnVirtualizer.value.getVirtualItems())
 
-  const virtualRowViews = computed(() =>
-    virtualRows.value.flatMap((item) => {
-      const view = options.rowViews.value[item.index]
-      return view ? [{ item, view }] : []
-    }),
-  )
+  // Lazily compute BarLayout + style ONLY for the currently visible virtual rows.
+  const virtualRowViews = computed(() => {
+    const allRows = options.rows.value
+    const rangeStart = options.range.value.start
+    const rangeStartSerial = options.rangeStartSerial.value
+    const width = options.dayWidth.value
+    const rowHeight = options.rowHeight()
+    const taskHeight = options.taskHeight()
+    const items = virtualRows.value
+    const result: { item: (typeof items)[number]; view: RowView }[] = []
+
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index]!
+      const row = allRows[item.index]
+      if (!row) continue
+      const layout = computeBarLayout(
+        row,
+        row.start,
+        row.end,
+        rangeStart,
+        width,
+        rowHeight,
+        taskHeight,
+        rangeStartSerial,
+      )
+      result.push({
+        item,
+        view: {
+          row,
+          layout,
+          style: buildBarStyle(layout, row.color, {
+            textColor: row.task.textColor,
+            progressColor: row.task.progressColor,
+          }),
+        },
+      })
+    }
+
+    return result
+  })
 
   const visibleDayRange = computed(() => {
     const items = virtualColumns.value
@@ -94,23 +165,33 @@ export function useGanttVirtual(options: UseGanttVirtualOptions) {
     }
   })
 
-  const visibleDayCells = computed(() =>
-    virtualColumns.value.flatMap((item) => {
-      const day = options.days.value[item.index]
-      return day ? [{ day, index: item.index }] : []
-    }),
+  const visibleDayCells = computed(() => {
+    const allDays = options.days.value
+    const items = virtualColumns.value
+    const result: { day: Date; index: number }[] = []
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index]!
+      const day = allDays[item.index]
+      if (day) result.push({ day, index: item.index })
+    }
+    return result
+  })
+
+  const visiblePrimarySegments = computed(() =>
+    sliceVisibleSegments(
+      options.primarySegments.value,
+      visibleDayRange.value.start,
+      visibleDayRange.value.end,
+    ),
   )
 
-  function windowSegments(segments: HeaderSegment[]): HeaderSegment[] {
-    const { start, end } = visibleDayRange.value
-    if (end < start) return []
-    return segments.filter(
-      (segment) => segment.startIndex <= end && segment.startIndex + segment.count > start,
-    )
-  }
-
-  const visiblePrimarySegments = computed(() => windowSegments(options.primarySegments.value))
-  const visibleSecondarySegments = computed(() => windowSegments(options.secondarySegments.value))
+  const visibleSecondarySegments = computed(() =>
+    sliceVisibleSegments(
+      options.secondarySegments.value,
+      visibleDayRange.value.start,
+      visibleDayRange.value.end,
+    ),
+  )
 
   watch(options.rowHeight, () => rowVirtualizer.value.measure())
   watch(options.dayWidth, () => columnVirtualizer.value.measure())

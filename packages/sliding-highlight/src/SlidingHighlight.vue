@@ -187,8 +187,9 @@ const highlight = (element: HTMLElement) => {
   if (!root || !root.contains(element)) return
 
   if (element !== hoveredElement.value) {
+    const wasHidden = hoveredElement.value === null
     hoveredElement.value = element
-    syncObservers()
+    if (wasHidden) syncObservers()
   }
 
   measure()

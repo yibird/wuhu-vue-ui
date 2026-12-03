@@ -46,12 +46,13 @@ import type {
   GanttToolbarSlotProps,
   GanttTooltipSlotProps,
 } from './types'
-import { dayDiff, isSameDay, isWeekend, parseDate, startOfDay, type DateLike } from './utils/date'
+import { dayDiff, daySerial, isWeekend, parseDate, startOfDay, type DateLike } from './utils/date'
 import {
   buildBarStyle,
-  buildDependencyLines,
+  buildDependencyGraph,
   computeBarLayout,
   HEADER_HEIGHT,
+  patchDependencyGraphForDrag,
   type RowView,
 } from './utils/layout'
 import { taskKey } from './utils/tasks'
@@ -130,7 +131,7 @@ const { value: selected, setValue: setSelected } = useControllableState<GanttTas
 
 const selectedKey = computed(() => (selected.value === null ? null : taskKey(selected.value)))
 
-const { resolution, byKey, rows, toggleTask, expandAncestors } = useGanttRows({
+const { resolution, byKey, rows, rowByKey, toggleTask, expandAncestors } = useGanttRows({
   tasks: () => props.tasks,
   today,
   defaultExpandAll: () => props.defaultExpandAll,
@@ -141,8 +142,10 @@ const {
   weekStartsOn,
   dayWidth,
   range,
+  rangeStartSerial,
   days,
   timelineWidth,
+  todaySerial,
   todayVisible,
   todayX,
   formatters,
@@ -243,28 +246,6 @@ const canvasStyle = computed(() => ({
   width: `${props.sidebarWidth + timelineWidth.value}px`,
 }))
 
-const rowViews = computed<RowView[]>(() =>
-  rows.value.map((row) => {
-    const layout = computeBarLayout(
-      row,
-      row.start,
-      row.end,
-      range.value.start,
-      dayWidth.value,
-      props.rowHeight,
-      props.taskHeight,
-    )
-    return {
-      row,
-      layout,
-      style: buildBarStyle(layout, row.color, {
-        textColor: row.task.textColor,
-        progressColor: row.task.progressColor,
-      }),
-    }
-  }),
-)
-
 const {
   rowVirtualizer,
   virtualRowViews,
@@ -273,12 +254,15 @@ const {
   visibleSecondarySegments,
 } = useGanttVirtual({
   scrollRef,
-  rowViews,
+  rows,
+  range,
+  rangeStartSerial,
   days,
   dayWidth,
   primarySegments,
   secondarySegments,
   rowHeight: () => props.rowHeight,
+  taskHeight: () => props.taskHeight,
   sidebarWidth: () => props.sidebarWidth,
   height: () => props.height,
 })
@@ -291,16 +275,47 @@ const tabStopKey = computed(() => {
   return rendered[0]?.view.row.key ?? rows.value[0]?.key ?? null
 })
 
-const dependencyLines = computed(() => {
-  if (!props.showDependencies) return []
-  return buildDependencyLines(
+const dependencyGraph = computed(() => {
+  if (!props.showDependencies) return null
+  return buildDependencyGraph(
     rows.value,
-    drag.effectiveDates,
     range.value.start,
     dayWidth.value,
     props.rowHeight,
     props.taskHeight,
   )
+})
+
+const dependencyLines = computed(() => {
+  const graph = dependencyGraph.value
+  if (!graph) return []
+  const activeDrag = drag.dragState.value
+  if (!activeDrag) return graph.lines
+  return patchDependencyGraphForDrag(
+    graph,
+    activeDrag.row.key,
+    activeDrag.previewStart,
+    activeDrag.previewEnd,
+    rangeStartSerial.value,
+    dayWidth.value,
+    props.rowHeight,
+    props.taskHeight,
+  )
+})
+
+const fullDateCache = computed(() => {
+  const fmt = formatters.value.fullDate
+  const cache = new Map<number, string>()
+  return (date: Date): string => {
+    const serial = daySerial(date)
+    let formatted = cache.get(serial)
+    if (formatted === undefined) {
+      formatted = fmt.format(date)
+      if (cache.size >= 1024) cache.clear()
+      cache.set(serial, formatted)
+    }
+    return formatted
+  }
 })
 
 function barStyle(view: RowView): CSSProperties {
@@ -315,6 +330,7 @@ function barStyle(view: RowView): CSSProperties {
     dayWidth.value,
     props.rowHeight,
     props.taskHeight,
+    rangeStartSerial.value,
   )
   return buildBarStyle(layout, view.row.color, {
     textColor: view.row.task.textColor,
@@ -324,8 +340,9 @@ function barStyle(view: RowView): CSSProperties {
 
 function barAriaLabel(view: RowView): string {
   const progressShown = props.showProgress && view.row.progress > 0 && view.layout.width > 110
-  const start = formatters.value.fullDate.format(view.row.start)
-  const end = formatters.value.fullDate.format(view.row.end)
+  const format = fullDateCache.value
+  const start = format(view.row.start)
+  const end = format(view.row.end)
   const dates = start === end ? start : `${start} - ${end}`
   const progress = progressShown ? ` ${view.row.progress}%` : ''
   const name = view.row.task.ariaLabel ?? view.row.task.name
@@ -344,7 +361,7 @@ function keyboardShortcuts(row: GanttRow): string {
 function dayClasses(day: Date) {
   return {
     'is-weekend': props.showWeekends && isWeekend(day),
-    'is-today': props.showToday && isSameDay(day, today.value),
+    'is-today': props.showToday && daySerial(day) === todaySerial.value,
     'is-boundary':
       props.view === 'day' ||
       (props.view === 'week' && day.getDay() === weekStartsOn.value) ||
@@ -425,8 +442,8 @@ function onBarKeydown(event: KeyboardEvent, row: GanttRow) {
     !event.altKey
   ) {
     const visible = rows.value
-    const current = visible.findIndex((item) => item.key === row.key)
-    if (current < 0) return
+    const current = row.index
+    if (current < 0 || visible[current]?.key !== row.key) return
 
     const nextIndex =
       event.key === 'Home'
@@ -526,7 +543,7 @@ async function scrollToTask(id: GanttTaskId) {
 
   if (expandAncestors(key)) await nextTick()
 
-  const row = rows.value.find((item) => item.key === key)
+  const row = rowByKey.value.get(key)
   if (!row) return
 
   const x = dayDiff(row.start, range.value.start) * dayWidth.value + dayWidth.value / 2

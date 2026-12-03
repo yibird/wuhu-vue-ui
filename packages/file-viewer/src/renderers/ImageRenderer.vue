@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRaf } from '@wuhu-vue-ui/core'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { defaultCapabilities } from '../core/capabilities'
 import type { FileViewerRendererProps } from '../types'
@@ -66,6 +67,8 @@ function measure() {
   }
 }
 
+const measureRaf = useRaf(measure)
+
 function emitReady() {
   if (readySource === props.source.url) return
   readySource = props.source.url
@@ -105,12 +108,13 @@ function handlePointerDown(event: PointerEvent) {
 }
 
 function handlePointerMove(event: PointerEvent) {
-  if (!dragging || !viewport.value) return
+  if (!dragging.value || !viewport.value) return
   viewport.value.scrollLeft = dragStart.left - (event.clientX - dragStart.x)
   viewport.value.scrollTop = dragStart.top - (event.clientY - dragStart.y)
 }
 
 function handlePointerUp(event: PointerEvent) {
+  if (!dragging.value) return
   dragging.value = false
   viewport.value?.releasePointerCapture?.(event.pointerId)
 }
@@ -118,12 +122,13 @@ function handlePointerUp(event: PointerEvent) {
 onMounted(() => {
   measure()
   if (typeof ResizeObserver !== 'undefined' && viewport.value) {
-    observer = new ResizeObserver(measure)
+    observer = new ResizeObserver(() => measureRaf.schedule())
     observer.observe(viewport.value)
   }
 })
 
 onBeforeUnmount(() => {
+  measureRaf.cancel()
   observer?.disconnect()
 })
 </script>

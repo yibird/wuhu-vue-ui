@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { parseDocx } from '../core/docx'
-import { createObjectUrlPool } from '../core/format'
-import { parseOdt } from '../core/odf'
-import { printHtml } from '../core/print'
-import { parseRtf } from '../core/rtf'
-import { ZipArchive } from '../core/zip'
-import { createZipMediaResolver } from '../core/zip-media'
-import { toRendererError } from '../core/errors'
+import { useRaf } from '@wuhu-vue-ui/core'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { defaultCapabilities } from '../core/capabilities'
+import { toRendererError } from '../core/errors'
+import { createObjectUrlPool } from '../core/format'
+import { printHtml } from '../core/print'
 import type { FileViewerRendererProps } from '../types'
 
 const props = defineProps<FileViewerRendererProps>()
@@ -24,7 +20,8 @@ const emit = defineEmits<{
   'page-change': [page: number]
 }>()
 
-const pages = ref<string[]>([])
+const pages = shallowRef<string[]>([])
+const pageElements: Array<HTMLElement | null> = []
 let reportedPage = 1
 const loaded = ref(false)
 const scrollRef = ref<HTMLElement>()
@@ -34,6 +31,10 @@ let disposed = false
 const pageSize = computed(() => props.options.office?.pageSize ?? 'a4')
 const pageWidth = computed(() => (pageSize.value === 'letter' ? 816 : 794))
 const pageMinHeight = computed(() => (pageSize.value === 'letter' ? 1056 : 1123))
+
+function setPageRef(index: number, el: unknown) {
+  pageElements[index] = el instanceof HTMLElement ? el : null
+}
 
 function decodeRtf(buffer: ArrayBuffer): string {
   try {
@@ -47,7 +48,10 @@ async function parse(): Promise<void> {
   let parsed = false
   try {
     if (props.source.extension === 'rtf') {
-      const buffer = await props.source.getArrayBuffer()
+      const [buffer, { parseRtf }] = await Promise.all([
+        props.source.getArrayBuffer(),
+        import('../core/rtf'),
+      ])
       if (disposed) return
       pages.value = [parseRtf(decodeRtf(buffer))]
       loaded.value = true
@@ -57,13 +61,21 @@ async function parse(): Promise<void> {
       })
       parsed = true
     } else {
-      const zip = await ZipArchive.open(await props.source.getArrayBuffer())
+      const [buffer, { ZipArchive }, { createZipMediaResolver }] = await Promise.all([
+        props.source.getArrayBuffer(),
+        import('../core/zip'),
+        import('../core/zip-media'),
+      ])
+      if (disposed) return
+      const zip = await ZipArchive.open(buffer)
       const resolveMedia = createZipMediaResolver(zip, urls, () => disposed).resolve
 
       const isOdt = props.source.extension === 'odt'
       const result = isOdt
-        ? await parseOdt(zip, resolveMedia, props.locale)
-        : await parseDocx(zip, { maxPages: props.options.office?.maxPages }, resolveMedia)
+        ? await (await import('../core/odf')).parseOdt(zip, resolveMedia, props.locale)
+        : await (
+            await import('../core/docx')
+          ).parseDocx(zip, { maxPages: props.options.office?.maxPages }, resolveMedia)
       if (disposed) return
 
       pages.value = result.pages
@@ -89,11 +101,10 @@ async function parse(): Promise<void> {
 function scrollToPage(page: number) {
   const container = scrollRef.value
   if (!container) return
-  const target = container.querySelector<HTMLElement>(`[data-page="${page}"]`)
+  const target =
+    pageElements[page - 1] ?? container.querySelector<HTMLElement>(`[data-page="${page}"]`)
   if (!target) return
 
-  // View updates are best-effort and must never turn a successful parse into
-  // a renderer error (jsdom and some embedded browsers lack scrollTo).
   try {
     const offset =
       target.getBoundingClientRect().top -
@@ -132,25 +143,30 @@ function print(): boolean {
   )
 }
 
-function handleScroll() {
+function syncScrollPage() {
   const container = scrollRef.value
   if (!container) return
-
-  const pageElements = Array.from(
-    container.querySelectorAll<HTMLElement>('.w-file-viewer__docx-page'),
-  )
-  if (pageElements.length === 0) return
+  const count = pages.value.length
+  if (count === 0) return
 
   const containerTop = container.getBoundingClientRect().top
   let current = 1
-  for (let index = 0; index < pageElements.length; index += 1) {
-    if (pageElements[index]!.getBoundingClientRect().top - containerTop > 24) break
+  for (let index = 0; index < count; index += 1) {
+    const el = pageElements[index]
+    if (!el) continue
+    if (el.getBoundingClientRect().top - containerTop > 24) break
     current = index + 1
   }
 
   if (current === reportedPage) return
   reportedPage = current
   emit('page-change', current)
+}
+
+const scrollRaf = useRaf(syncScrollPage)
+
+function handleScroll() {
+  scrollRaf.schedule()
 }
 
 defineExpose({ print })
@@ -163,6 +179,8 @@ watch(
 onMounted(parse)
 onBeforeUnmount(() => {
   disposed = true
+  scrollRaf.cancel()
+  pageElements.length = 0
   urls.clear()
 })
 </script>
@@ -187,6 +205,7 @@ onBeforeUnmount(() => {
       <article
         v-for="(page, index) in pages"
         :key="index"
+        :ref="(el) => setPageRef(index, el)"
         class="w-file-viewer__docx-page"
         :data-page="index + 1"
         :style="{ width: `${pageWidth}px`, minHeight: `${pageMinHeight}px` }"

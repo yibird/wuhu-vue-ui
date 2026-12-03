@@ -10,10 +10,17 @@ export interface CommandMenuDisplayGroup {
 const UNGROUPED_GROUP_KEY = '__w-command-menu-ungrouped__'
 const ALL_ITEMS_GROUP_KEY = '__w-command-menu-all__'
 
-function collectSearchSources(item: CommandMenuItem): string[] {
-  return [item.label, item.description, ...(item.keywords ?? [])].filter(
-    (source): source is string => Boolean(source),
-  )
+function buildSearchHaystack(item: CommandMenuItem): string {
+  let haystack = item.label
+  if (item.description) haystack += `\n${item.description}`
+  const keywords = item.keywords
+  if (keywords && keywords.length > 0) {
+    for (let index = 0; index < keywords.length; index += 1) {
+      const kw = keywords[index]
+      if (kw) haystack += `\n${kw}`
+    }
+  }
+  return haystack.toLowerCase()
 }
 
 /**
@@ -21,8 +28,12 @@ function collectSearchSources(item: CommandMenuItem): string[] {
  * the label, description, or keywords (case-insensitive).
  */
 export function defaultCommandFilter(item: CommandMenuItem, search: string): boolean {
-  const haystack = collectSearchSources(item).join('\n').toLowerCase()
-  return search.split(/\s+/).every((token) => haystack.includes(token))
+  const haystack = buildSearchHaystack(item)
+  const tokens = search.split(/\s+/)
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (!haystack.includes(tokens[index]!)) return false
+  }
+  return true
 }
 
 export interface UseCommandFilterOptions {
@@ -37,12 +48,38 @@ export interface UseCommandFilterOptions {
 export function useCommandFilter(options: UseCommandFilterOptions) {
   const normalizedQuery = computed(() => options.query.value.trim().toLowerCase())
 
+  const indexedItems = computed(() =>
+    options.items().map((item) => ({
+      item,
+      haystack: buildSearchHaystack(item),
+    })),
+  )
+
   const filteredItems = computed<CommandMenuItem[]>(() => {
     const items = options.items()
-    if (!options.filterable() || !normalizedQuery.value) return items
+    const query = normalizedQuery.value
+    if (!options.filterable() || !query) return items
 
-    const matcher = options.filter() ?? defaultCommandFilter
-    return items.filter((item) => matcher(item, normalizedQuery.value))
+    const customFilter = options.filter()
+    if (customFilter) {
+      return items.filter((item) => customFilter(item, query))
+    }
+
+    const tokens = query.split(/\s+/)
+    const indexed = indexedItems.value
+    const result: CommandMenuItem[] = []
+    for (let index = 0; index < indexed.length; index += 1) {
+      const entry = indexed[index]!
+      let matched = true
+      for (let t = 0; t < tokens.length; t += 1) {
+        if (!entry.haystack.includes(tokens[t]!)) {
+          matched = false
+          break
+        }
+      }
+      if (matched) result.push(entry.item)
+    }
+    return result
   })
 
   const hasGroups = computed(() => filteredItems.value.some((item) => Boolean(item.group?.trim())))

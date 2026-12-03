@@ -32,10 +32,17 @@ const emit = defineEmits<{
   itemSelect: [level: number, item: ContextMenuActionItem, el?: HTMLElement]
 }>()
 
-const enabledItems = computed(() => getEnabledItems(props.items))
+const enabledIndexByKey = computed(() => {
+  const map = new Map<ContextMenuKey, number>()
+  const enabled = getEnabledItems(props.items)
+  for (let index = 0; index < enabled.length; index += 1) {
+    map.set(enabled[index]!.key, index)
+  }
+  return map
+})
 
 function enabledIndex(item: ContextMenuActionItem): number {
-  return enabledItems.value.indexOf(item)
+  return enabledIndexByKey.value.get(item.key) ?? -1
 }
 
 function isExpanded(item: ContextMenuActionItem): boolean {

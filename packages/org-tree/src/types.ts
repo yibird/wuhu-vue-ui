@@ -146,6 +146,8 @@ export interface OrgTreeProps {
   beforeDragEnd?: (dragNode: OrgTreeNode, dropNode: OrgTreeNode) => boolean | Promise<boolean>
   /** Menu items, or `false` to disable the context menu entirely. */
   contextMenu?: OrgTreeMenuItem[] | false
+  /** Teleport target for the context menu. Pass `false` to render in place. Defaults to `'body'`. */
+  teleportTo?: string | HTMLElement | false
   emptyText?: string
   /** Root minimum height. Numbers are converted to pixels. */
   minHeight?: string | number

@@ -1,18 +1,18 @@
 // ---------------------------------------------------------------------------
 // File viewer tokens.
 //
-// This is the single source of truth for the CSS palette. Keep
-// `src/theme/index.ts` in sync when adding or changing a token: it exposes the
-// same values as JavaScript for SSR and for `themeVars` consumers.
+// Single source of truth for the CSS palette. Keep `src/theme/index.ts` in
+// sync when adding or changing a token so JS/SSR `themeVars` match CSS.
 // ---------------------------------------------------------------------------
 .w-file-viewer {
+  color-scheme: light;
   --w-file-viewer-bg: #f8fafc;
   --w-file-viewer-surface: #ffffff;
   --w-file-viewer-surface-subtle: #f1f5f9;
   --w-file-viewer-surface-hover: #f1f5f9;
   --w-file-viewer-surface-active: #e2e8f0;
   --w-file-viewer-border: #e2e8f0;
-  --w-file-viewer-border-subtle: #f1f5f9;
+  --w-file-viewer-border-subtle: #eef2f6;
   --w-file-viewer-text: #0f172a;
   --w-file-viewer-text-secondary: #475569;
   --w-file-viewer-text-tertiary: #5b6678;
@@ -24,17 +24,17 @@
   --w-file-viewer-warning-soft: rgba(180, 83, 9, 0.12);
   --w-file-viewer-danger: #dc2626;
   --w-file-viewer-danger-soft: rgba(220, 38, 38, 0.1);
-  --w-file-viewer-content-bg: #eef2f7;
+  --w-file-viewer-content-bg: #eef2f6;
   --w-file-viewer-page-bg: #ffffff;
   --w-file-viewer-page-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.08), 0 12px 32px -12px rgba(15, 23, 42, 0.18);
+    0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 28px -14px rgba(15, 23, 42, 0.16);
   --w-file-viewer-mask: rgba(15, 23, 42, 0.46);
   --w-file-viewer-code-bg: #f8fafc;
   --w-file-viewer-code-text: #1e293b;
   --w-file-viewer-code-gutter: #5b6678;
-  --w-file-viewer-scrollbar: rgba(100, 116, 139, 0.4);
-  --w-file-viewer-radius: var(--w-file-viewer-radius-xl);
-  --w-file-viewer-mono: var(--w-file-viewer-font-family-mono);
+  --w-file-viewer-scrollbar: #7b8799;
+  --w-file-viewer-radius: 12px;
+  --w-file-viewer-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   --w-file-viewer-watermark-color: #0f172a;
   --w-file-viewer-token-comment: #64748b;
   --w-file-viewer-token-string: #0f766e;
@@ -51,13 +51,14 @@
 }
 
 .file-viewer-dark-tokens() {
-  --w-file-viewer-bg: #080c14;
-  --w-file-viewer-surface: #1e293b;
-  --w-file-viewer-surface-subtle: #141d2f;
-  --w-file-viewer-surface-hover: #24334d;
-  --w-file-viewer-surface-active: #2a3a55;
-  --w-file-viewer-border: #2a3a55;
-  --w-file-viewer-border-subtle: #1e2c42;
+  color-scheme: dark;
+  --w-file-viewer-bg: #0b0f19;
+  --w-file-viewer-surface: #121826;
+  --w-file-viewer-surface-subtle: #182032;
+  --w-file-viewer-surface-hover: #1f2a40;
+  --w-file-viewer-surface-active: #27354f;
+  --w-file-viewer-border: #25324a;
+  --w-file-viewer-border-subtle: #1a2436;
   --w-file-viewer-text: #e2e8f0;
   --w-file-viewer-text-secondary: #cbd5e1;
   --w-file-viewer-text-tertiary: #94a3b8;
@@ -69,14 +70,14 @@
   --w-file-viewer-warning-soft: rgba(251, 191, 36, 0.14);
   --w-file-viewer-danger: #f87171;
   --w-file-viewer-danger-soft: rgba(248, 113, 113, 0.14);
-  --w-file-viewer-content-bg: #060a12;
+  --w-file-viewer-content-bg: #080c14;
   --w-file-viewer-page-bg: #0f172a;
-  --w-file-viewer-page-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px -16px rgba(0, 0, 0, 0.72);
+  --w-file-viewer-page-shadow: 0 1px 2px rgba(0, 0, 0, 0.42), 0 16px 36px -16px rgba(0, 0, 0, 0.72);
   --w-file-viewer-mask: rgba(2, 6, 23, 0.72);
-  --w-file-viewer-code-bg: #0b1220;
+  --w-file-viewer-code-bg: #0b111e;
   --w-file-viewer-code-text: #dbe4f0;
   --w-file-viewer-code-gutter: #7c8aa5;
-  --w-file-viewer-scrollbar: rgba(148, 163, 184, 0.36);
+  --w-file-viewer-scrollbar: #64748b;
   --w-file-viewer-watermark-color: #e2e8f0;
   --w-file-viewer-token-comment: #7c8aa5;
   --w-file-viewer-token-string: #5eead4;
@@ -92,51 +93,17 @@
   --w-file-viewer-token-regex: #fdba74;
 }
 
-// Component-level dark mode (explicit prop / toggle), plus app-level dark
-// mode when the viewer itself has no explicit light theme.
 .w-file-viewer.is-dark,
 .w-file-viewer[data-w-theme='dark'],
-[data-w-theme='dark'] .w-file-viewer:not(.is-light) {
+.w-file-viewer[data-theme='dark'],
+[data-w-theme='dark'] .w-file-viewer:not(.is-light),
+[data-theme='dark'] .w-file-viewer:not(.is-light),
+.dark .w-file-viewer:not(.is-light) {
   .file-viewer-dark-tokens();
 }
 
-// System dark mode when neither the app nor the component chose a theme.
 @media (prefers-color-scheme: dark) {
   .w-file-viewer:not(.is-light):not(.is-dark) {
     .file-viewer-dark-tokens();
-  }
-}
-
-/* Self-contained tokens: this package no longer reads theme variables from the app. */
-.w-file-viewer {
-  --w-file-viewer-shadow-lg:
-    0 2px 4px rgba(15, 23, 42, 0.04), 0 16px 40px -16px rgba(15, 23, 42, 0.22);
-  --w-file-viewer-font-family: inherit;
-  --w-file-viewer-duration-normal: 220ms;
-  --w-file-viewer-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --w-file-viewer-focus-ring-width: 2px;
-  --w-file-viewer-focus-ring-color: #4f46e5;
-  --w-file-viewer-focus-ring-offset: 2px;
-  --w-file-viewer-z-overlay: 2000;
-  --w-file-viewer-radius-md: 8px;
-  --w-file-viewer-radius-sm: 6px;
-  --w-file-viewer-duration-fast: 120ms;
-  --w-file-viewer-opacity-disabled: 0.55;
-  --w-file-viewer-radius-xs: 4px;
-  --w-file-viewer-shadow-md:
-    0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.18);
-  --w-file-viewer-radius-lg: 12px;
-  --w-file-viewer-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 1px rgba(15, 23, 42, 0.03);
-  --w-file-viewer-radius-xl: 16px;
-  --w-file-viewer-font-family-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-}
-
-[data-w-theme='dark'] .w-file-viewer {
-  --w-file-viewer-focus-ring-color: #8e98f9;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-file-viewer {
-    --w-file-viewer-focus-ring-color: #8e98f9;
   }
 }

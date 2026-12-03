@@ -175,7 +175,7 @@
     .w-motion-slide-right-leave-active
   ) {
     transition:
-      opacity var(--w-motion-duration) var(--w-motion-ease),
+      opacity var(--w-motion-duration) var(--w-motion-fade-ease),
       transform var(--w-motion-duration) var(--w-motion-ease);
   }
 
@@ -184,19 +184,19 @@
     transform-style: preserve-3d;
     transform-origin: center;
     transition:
-      opacity var(--w-motion-duration) var(--w-motion-ease),
+      opacity var(--w-motion-duration) var(--w-motion-fade-ease),
       transform var(--w-motion-duration) var(--w-motion-ease);
   }
 
   .w-motion-bounce-enter-active {
     transition:
-      opacity var(--w-motion-duration) var(--w-motion-ease),
+      opacity var(--w-motion-duration) var(--w-motion-fade-ease),
       transform var(--w-motion-duration) var(--w-motion-overshoot);
   }
 
   .w-motion-bounce-leave-active {
     transition:
-      opacity var(--w-motion-duration) var(--w-motion-ease),
+      opacity var(--w-motion-duration) var(--w-motion-fade-ease),
       transform var(--w-motion-duration) var(--w-motion-ease);
   }
 
@@ -209,6 +209,64 @@
   .w-motion-bounce-move {
     transition: transform var(--w-motion-move-duration) var(--w-motion-ease);
     will-change: transform;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Spring physics mode — WAAPI drives interruptible layout moves on `translate`
+ * while CSS `linear()` powers spring enter transitions on `transform`.
+ * Opacity keeps a non-overshooting ease to prevent alpha flickering.
+ * ------------------------------------------------------------------------ */
+
+.w-motion-group--spring {
+  > * {
+    translate: 0px 0px;
+  }
+
+  :is(
+    .w-motion-slide-up-enter-active,
+    .w-motion-slide-down-enter-active,
+    .w-motion-slide-left-enter-active,
+    .w-motion-slide-right-enter-active,
+    .w-motion-flip-enter-active,
+    .w-motion-bounce-enter-active
+  ) {
+    transition:
+      opacity var(--w-motion-duration) var(--w-motion-fade-ease),
+      transform var(--w-motion-spring-duration, var(--w-motion-duration))
+        var(--w-motion-spring-ease, var(--w-motion-overshoot));
+  }
+
+  /* Disable TransitionGroup's CSS FLIP move so the WAAPI spring engine owns
+   * layout motion without conflicting transforms. */
+  :is(
+    .w-motion-fade-move,
+    .w-motion-slide-up-move,
+    .w-motion-slide-down-move,
+    .w-motion-slide-left-move,
+    .w-motion-slide-right-move,
+    .w-motion-flip-move,
+    .w-motion-bounce-move
+  ) {
+    transition: none;
+    will-change: auto;
+  }
+}
+
+@supports not (animation-timing-function: linear(0, 1)) {
+  .w-motion-group--spring {
+    :is(
+      .w-motion-slide-up-enter-active,
+      .w-motion-slide-down-enter-active,
+      .w-motion-slide-left-enter-active,
+      .w-motion-slide-right-enter-active,
+      .w-motion-flip-enter-active,
+      .w-motion-bounce-enter-active
+    ) {
+      transition:
+        opacity var(--w-motion-duration) var(--w-motion-fade-ease),
+        transform var(--w-motion-duration) var(--w-motion-overshoot);
+    }
   }
 }
 

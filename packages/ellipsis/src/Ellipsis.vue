@@ -68,9 +68,12 @@ const tooltipSlotProps = computed<EllipsisTooltipSlotProps>(() => ({
  * paint, so no visual jump occurs and the ResizeObserver sees a net-zero
  * change.
  */
+let lastMeasuredText = ''
+
 function measureOverflow() {
   const element = contentRef.value
   if (!element) return
+  lastMeasuredText = element.textContent ?? ''
 
   if (!expanded.value) {
     overflowed.value = element.scrollHeight > element.clientHeight + 1
@@ -144,14 +147,15 @@ watch(showTooltip, (value) => {
 
 onMounted(() => {
   if (typeof ResizeObserver !== 'undefined' && contentRef.value) {
-    observer = new ResizeObserver(measureOverflow)
+    observer = new ResizeObserver(scheduleMeasure)
     observer.observe(contentRef.value)
   }
   measureOverflow()
 })
 
 onUpdated(() => {
-  scheduleMeasure()
+  const currentText = contentRef.value?.textContent ?? ''
+  if (currentText !== lastMeasuredText) scheduleMeasure()
 })
 
 onBeforeUnmount(() => {

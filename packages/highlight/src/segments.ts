@@ -118,42 +118,65 @@ export function normalizeKeywords(keywords: string | string[] | undefined): stri
   return [...unique].sort((a, b) => b.length - a.length)
 }
 
+function findNextWholeWordMatch(
+  sourceText: string,
+  matcher: RegExp,
+  fromIndex: number,
+): { index: number; text: string } | null {
+  matcher.lastIndex = fromIndex
+  let match: RegExpExecArray | null
+  while ((match = matcher.exec(sourceText)) !== null) {
+    const text = match[0]
+    const startsAtBoundary =
+      match.index === 0 || !blocksBoundary(codePointBefore(sourceText, match.index), text)
+    const endsAtBoundary =
+      match.index + text.length >= sourceText.length ||
+      !blocksBoundary(codePointAt(sourceText, match.index + text.length), text)
+
+    if (startsAtBoundary && endsAtBoundary) {
+      return { index: match.index, text }
+    }
+
+    if (text.length === 0) matcher.lastIndex += 1
+  }
+  return null
+}
+
 function buildWholeWordSegments(
   sourceText: string,
   matchers: WholeWordMatcher[],
 ): HighlightSegment[] {
   const result: HighlightSegment[] = []
-  let cursor = 0
+  const count = matchers.length
+  // Cache each matcher's next valid boundary match so exhausted or far-ahead
+  // keywords are never rescanned across the tail of the string (O(K*N)).
+  const nextMatches: ({ index: number; text: string } | null)[] = []
+  for (let i = 0; i < count; i += 1) {
+    nextMatches.push(findNextWholeWordMatch(sourceText, matchers[i]!.matcher, 0))
+  }
 
+  let cursor = 0
   while (cursor < sourceText.length) {
     let bestIndex = Number.POSITIVE_INFINITY
     let bestText = ''
     let bestKeyword = ''
 
-    for (const { keyword, matcher } of matchers) {
-      matcher.lastIndex = cursor
-      let match: RegExpExecArray | null
-      while ((match = matcher.exec(sourceText)) !== null) {
-        const text = match[0]
-        const startsAtBoundary =
-          match.index === 0 || !blocksBoundary(codePointBefore(sourceText, match.index), text)
-        const endsAtBoundary =
-          match.index + text.length >= sourceText.length ||
-          !blocksBoundary(codePointAt(sourceText, match.index + text.length), text)
+    for (let i = 0; i < count; i += 1) {
+      let cached = nextMatches[i]
+      if (!cached) continue
+      if (cached.index < cursor) {
+        cached = findNextWholeWordMatch(sourceText, matchers[i]!.matcher, cursor)
+        nextMatches[i] = cached
+        if (!cached) continue
+      }
 
-        if (startsAtBoundary && endsAtBoundary) {
-          if (
-            match.index < bestIndex ||
-            (match.index === bestIndex && text.length > bestText.length)
-          ) {
-            bestIndex = match.index
-            bestText = text
-            bestKeyword = keyword
-          }
-          break
-        }
-
-        if (text.length === 0) matcher.lastIndex += 1
+      if (
+        cached.index < bestIndex ||
+        (cached.index === bestIndex && cached.text.length > bestText.length)
+      ) {
+        bestIndex = cached.index
+        bestText = cached.text
+        bestKeyword = matchers[i]!.keyword
       }
     }
 

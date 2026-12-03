@@ -87,12 +87,23 @@ function parseDosDate(time: number, date: number): Date | undefined {
   return Number.isNaN(value.getTime()) ? undefined : value
 }
 
+let utf8NameDecoder: TextDecoder | null = null
+let win1252NameDecoder: TextDecoder | null = null
+
 function decodeName(bytes: Uint8Array, utf8: boolean): string {
-  try {
-    return new TextDecoder(utf8 ? 'utf-8' : 'windows-1252', { fatal: false }).decode(bytes)
-  } catch {
-    return new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+  if (utf8) {
+    utf8NameDecoder ??= new TextDecoder('utf-8', { fatal: false })
+    return utf8NameDecoder.decode(bytes)
   }
+  if (!win1252NameDecoder) {
+    try {
+      win1252NameDecoder = new TextDecoder('windows-1252', { fatal: false })
+    } catch {
+      utf8NameDecoder ??= new TextDecoder('utf-8', { fatal: false })
+      win1252NameDecoder = utf8NameDecoder
+    }
+  }
+  return win1252NameDecoder.decode(bytes)
 }
 
 async function decompress(
@@ -412,11 +423,15 @@ export class TarArchive implements ArchiveReader {
   readonly entries: ArchiveEntry[]
 
   private readonly data: Uint8Array
-  private readonly internalEntries: TarEntryInternal[]
+  private readonly entryMap: Map<string, TarEntryInternal>
 
   private constructor(data: Uint8Array, entries: TarEntryInternal[]) {
     this.data = data
-    this.internalEntries = entries
+    this.entryMap = new Map()
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]!
+      if (!this.entryMap.has(entry.name)) this.entryMap.set(entry.name, entry)
+    }
     this.entries = entries.map(({ dataOffset: _dataOffset, ...entry }) => entry)
   }
 
@@ -489,11 +504,11 @@ export class TarArchive implements ArchiveReader {
   }
 
   has(name: string): boolean {
-    return this.internalEntries.some((entry) => entry.name === name)
+    return this.entryMap.has(name)
   }
 
   async read(name: string): Promise<Uint8Array> {
-    const entry = this.internalEntries.find((candidate) => candidate.name === name)
+    const entry = this.entryMap.get(name)
     if (!entry) throw new Error(`Archive entry not found: ${name}`)
     return this.data.subarray(entry.dataOffset, entry.dataOffset + entry.size)
   }

@@ -50,8 +50,7 @@
   },
   "dependencies": {
     "@wuhu-vue-ui/core": "workspace:*",
-    "@wuhu-vue-ui/empty": "workspace:*",
-    "@wuhu-vue-ui/tooltip": "workspace:*"
+    "@wuhu-vue-ui/empty": "workspace:*"
   },
   "peerDependencies": {
     "vue": "^3.5.0"

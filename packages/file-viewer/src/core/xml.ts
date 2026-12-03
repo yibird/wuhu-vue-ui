@@ -18,14 +18,18 @@ export function descendants(parent: XmlParent, localName: string): Element[] {
 
 export function children(parent: XmlParent, localName: string): Element[] {
   const result: Element[] = []
-  for (const child of Array.from(parent.children)) {
+  const list = parent.children
+  for (let index = 0; index < list.length; index += 1) {
+    const child = list[index]!
     if (child.localName === localName) result.push(child)
   }
   return result
 }
 
 export function firstChild(parent: XmlParent, localName: string): Element | undefined {
-  for (const child of Array.from(parent.children)) {
+  const list = parent.children
+  for (let index = 0; index < list.length; index += 1) {
+    const child = list[index]!
     if (child.localName === localName) return child
   }
   return undefined
@@ -40,9 +44,11 @@ export function hasChild(parent: XmlParent, localName: string): boolean {
 }
 
 export function attribute(element: Element, localName: string): string | undefined {
-  const attr = element.attributes.getNamedItem(localName)
+  const attrs = element.attributes
+  const attr = attrs.getNamedItem(localName)
   if (attr) return attr.value
-  for (const candidate of Array.from(element.attributes)) {
+  for (let index = 0; index < attrs.length; index += 1) {
+    const candidate = attrs[index]!
     if (candidate.localName === localName) return candidate.value
   }
   return undefined

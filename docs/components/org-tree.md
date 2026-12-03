@@ -75,6 +75,12 @@ const expandKeys = ref<Array<string | number>>(['root'])
 
 <demo vue="../demos/org-tree/drag-parent.vue" />
 
+## 右键菜单
+
+在节点上点击鼠标右键会以 `position: fixed` 弹出菜单并自动限制在视口内。通过 `contextMenu` 配置菜单项（传 `false` 可完全禁用），监听 `menu-click` 接收 `(command, node)` 执行新增、标记或删除等业务操作。
+
+<demo vue="../demos/org-tree/context-menu.vue" />
+
 ## 画布交互
 
 - `draggable`（默认 `true`）：按住空白区域或节点平移画布，位移按 pointer 1:1 计算，并限制在合理边界内。
@@ -89,35 +95,36 @@ const expandKeys = ref<Array<string | number>>(['root'])
 
 ### Props
 
-| 属性                 | 类型                                                  | 默认值                                               | 说明                                  |
-| -------------------- | ----------------------------------------------------- | ---------------------------------------------------- | ------------------------------------- |
-| `data`               | `OrgTreeNode \| OrgTreeNode[]`                        | —（必填）                                            | 树数据，支持单个根节点或多个根节点    |
-| `keys`               | `{ id?; label?; children? }`                          | `{ id: 'id', label: 'label', children: 'children' }` | 自定义字段映射                        |
-| `horizontal`         | `boolean`                                             | `false`                                              | 横向布局（根在左、子节点向右）        |
-| `collapsable`        | `boolean`                                             | `true`                                               | 是否允许收起节点；`false` 时全部展开  |
-| `defaultExpandLevel` | `number`                                              | `2`                                                  | 默认展开层级（`depth < value`）       |
-| `defaultExpandKeys`  | `Array<string \| number>`                             | `[]`                                                 | 默认展开的节点 key                    |
-| `expandKeys`         | `Array<string \| number>`                             | —                                                    | 受控展开 key（`v-model:expandKeys`）  |
-| `selectedKey`        | `string \| number \| null`                            | —                                                    | 受控选中 key（`v-model:selectedKey`） |
-| `draggable`          | `boolean`                                             | `true`                                               | 允许画布平移                          |
-| `scalable`           | `boolean`                                             | `true`                                               | 允许滚轮缩放                          |
-| `wheelZoom`          | `'always' \| 'ctrl' \| 'none'`                        | `'always'`                                           | 滚轮缩放触发方式                      |
-| `nodeDraggable`      | `boolean`                                             | `false`                                              | 允许拖拽节点改父级                    |
-| `dropOnEmpty`        | `boolean`                                             | `true`                                               | 拖到空白画布时是否移到根层级          |
-| `mutateData`         | `boolean`                                             | `true`                                               | 拖拽改父级时是否直接修改 `data`       |
-| `disabled`           | `boolean`                                             | `false`                                              | 禁用全部交互                          |
-| `onlyOneNode`        | `boolean`                                             | `false`                                              | 拖到画布空白处时只允许一个根节点      |
-| `center`             | `boolean`                                             | `false`                                              | 初始居中                              |
-| `defaultScale`       | `number`                                              | `1`                                                  | 初始缩放                              |
-| `minScale`           | `number`                                              | `0.3`                                                | 最小缩放                              |
-| `maxScale`           | `number`                                              | `3`                                                  | 最大缩放                              |
-| `defaultOffset`      | `{ x?: number; y?: number }`                          | `{ x: 0, y: 0 }`                                     | 初始位移                              |
-| `beforeDragEnd`      | `(dragNode, dropNode) => boolean \| Promise<boolean>` | —                                                    | 返回 `false` 否决改父级               |
-| `contextMenu`        | `OrgTreeMenuItem[] \| false`                          | 编辑 / 新增 / 删除                                   | 右键菜单项，`false` 完全禁用          |
-| `emptyText`          | `string`                                              | `'暂无数据'`                                         | 空状态文本                            |
-| `minHeight`          | `string \| number`                                    | `400`                                                | 根容器最小高度，数字按 `px` 处理      |
-| `classes`            | `OrgTreeClasses`                                      | —                                                    | 语义化类名，按内部部件注入            |
-| `styles`             | `OrgTreeStyles`                                       | —                                                    | 语义化内联样式，按内部部件注入        |
+| 属性                 | 类型                                                  | 默认值                                               | 说明                                            |
+| -------------------- | ----------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------- |
+| `data`               | `OrgTreeNode \| OrgTreeNode[]`                        | —（必填）                                            | 树数据，支持单个根节点或多个根节点              |
+| `keys`               | `{ id?; label?; children? }`                          | `{ id: 'id', label: 'label', children: 'children' }` | 自定义字段映射                                  |
+| `horizontal`         | `boolean`                                             | `false`                                              | 横向布局（根在左、子节点向右）                  |
+| `collapsable`        | `boolean`                                             | `true`                                               | 是否允许收起节点；`false` 时全部展开            |
+| `defaultExpandLevel` | `number`                                              | `2`                                                  | 默认展开层级（`depth < value`）                 |
+| `defaultExpandKeys`  | `Array<string \| number>`                             | `[]`                                                 | 默认展开的节点 key                              |
+| `expandKeys`         | `Array<string \| number>`                             | —                                                    | 受控展开 key（`v-model:expandKeys`）            |
+| `selectedKey`        | `string \| number \| null`                            | —                                                    | 受控选中 key（`v-model:selectedKey`）           |
+| `draggable`          | `boolean`                                             | `true`                                               | 允许画布平移                                    |
+| `scalable`           | `boolean`                                             | `true`                                               | 允许滚轮缩放                                    |
+| `wheelZoom`          | `'always' \| 'ctrl' \| 'none'`                        | `'always'`                                           | 滚轮缩放触发方式                                |
+| `nodeDraggable`      | `boolean`                                             | `false`                                              | 允许拖拽节点改父级                              |
+| `dropOnEmpty`        | `boolean`                                             | `true`                                               | 拖到空白画布时是否移到根层级                    |
+| `mutateData`         | `boolean`                                             | `true`                                               | 拖拽改父级时是否直接修改 `data`                 |
+| `disabled`           | `boolean`                                             | `false`                                              | 禁用全部交互                                    |
+| `onlyOneNode`        | `boolean`                                             | `false`                                              | 拖到画布空白处时只允许一个根节点                |
+| `center`             | `boolean`                                             | `false`                                              | 初始居中                                        |
+| `defaultScale`       | `number`                                              | `1`                                                  | 初始缩放                                        |
+| `minScale`           | `number`                                              | `0.3`                                                | 最小缩放                                        |
+| `maxScale`           | `number`                                              | `3`                                                  | 最大缩放                                        |
+| `defaultOffset`      | `{ x?: number; y?: number }`                          | `{ x: 0, y: 0 }`                                     | 初始位移                                        |
+| `beforeDragEnd`      | `(dragNode, dropNode) => boolean \| Promise<boolean>` | —                                                    | 返回 `false` 否决改父级                         |
+| `contextMenu`        | `OrgTreeMenuItem[] \| false`                          | 编辑 / 新增 / 删除                                   | 右键菜单项，`false` 完全禁用                    |
+| `teleportTo`         | `string \| HTMLElement \| false`                      | `'body'`                                             | 右键菜单 Teleport 目标；传 `false` 禁用原地渲染 |
+| `emptyText`          | `string`                                              | `'暂无数据'`                                         | 空状态文本                                      |
+| `minHeight`          | `string \| number`                                    | `400`                                                | 根容器最小高度，数字按 `px` 处理                |
+| `classes`            | `OrgTreeClasses`                                      | —                                                    | 语义化类名，按内部部件注入                      |
+| `styles`             | `OrgTreeStyles`                                       | —                                                    | 语义化内联样式，按内部部件注入                  |
 
 ### Emits
 
@@ -179,20 +186,25 @@ const expandKeys = ref<Array<string | number>>(['root'])
 
 ### CSS 变量
 
-| 变量                             | 默认值                                            | 说明         |
-| -------------------------------- | ------------------------------------------------- | ------------ |
-| `--w-org-tree-line-color`        | `var(--w-color-border-strong, #cbd5e1)`           | 连线颜色     |
-| `--w-org-tree-line-width`        | `1.5px`                                           | 连线宽度     |
-| `--w-org-tree-line-style`        | `solid`                                           | 连线样式     |
-| `--w-org-tree-line-length`       | `44px`                                            | 连线长度     |
-| `--w-org-tree-node-gap`          | `20px`                                            | 同级节点间距 |
-| `--w-org-tree-card-bg`           | `var(--w-color-surface, #ffffff)`                 | 节点背景     |
-| `--w-org-tree-card-border`       | `var(--w-color-border, #e2e8f0)`                  | 节点边框     |
-| `--w-org-tree-card-hover`        | `var(--w-color-surface, #ffffff)`                 | 节点悬停背景 |
-| `--w-org-tree-card-hover-shadow` | 淡阴影                                            | 节点悬停阴影 |
-| `--w-org-tree-selected-bg`       | `var(--w-color-primary-soft, rgba(79,70,229,.1))` | 选中背景     |
-| `--w-org-tree-selected-color`    | `var(--w-color-primary, #4f46e5)`                 | 选中颜色     |
-| `--w-org-tree-menu-bg`           | `var(--w-color-surface, #ffffff)`                 | 菜单背景     |
+组件自带亮/暗色独立令牌，不依赖外部主题文件，可直接在 `.w-org-tree` 上覆盖定制：
+
+| 变量                       | 亮色默认值               | 暗色默认值                  | 说明             |
+| -------------------------- | ------------------------ | --------------------------- | ---------------- |
+| `--w-org-tree-bg`          | `#ffffff`                | `#111114`                   | 画布背景色       |
+| `--w-org-tree-card-bg`     | `#ffffff`                | `#18181d`                   | 节点卡片背景色   |
+| `--w-org-tree-border`      | `rgba(15, 23, 42, 0.09)` | `rgba(255, 255, 255, 0.1)`  | 边框颜色         |
+| `--w-org-tree-text`        | `#18181b`                | `#f4f4f5`                   | 主文本颜色       |
+| `--w-org-tree-text-muted`  | `#71717a`                | `#9898a6`                   | 次要图标与提示色 |
+| `--w-org-tree-accent`      | `#4f46e5`                | `#818cf8`                   | 选中、焦点与落点 |
+| `--w-org-tree-line-color`  | `rgba(15, 23, 42, 0.16)` | `rgba(255, 255, 255, 0.18)` | 连线颜色         |
+| `--w-org-tree-radius`      | `10px`                   | `10px`                      | 节点与菜单圆角   |
+| `--w-org-tree-shadow`      | 多层淡阴影               | 暗色阴影                    | 节点卡片阴影     |
+| `--w-org-tree-menu-bg`     | `rgba(255,255,255,0.92)` | `rgba(24,24,29,0.92)`       | 右键菜单背景     |
+| `--w-org-tree-menu-shadow` | 多层浮层阴影             | 多层暗色浮层阴影            | 右键菜单阴影     |
+| `--w-org-tree-line-width`  | `1px`                    | `1px`                       | 连线宽度         |
+| `--w-org-tree-line-style`  | `solid`                  | `solid`                     | 连线样式         |
+| `--w-org-tree-line-length` | `44px`                   | `44px`                      | 连线长度         |
+| `--w-org-tree-node-gap`    | `20px`                   | `20px`                      | 同级节点间距     |
 
 ### 类名
 

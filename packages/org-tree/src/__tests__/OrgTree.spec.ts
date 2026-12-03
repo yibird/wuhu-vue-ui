@@ -610,4 +610,33 @@ describe('OrgTree', () => {
     expect(slotted.get('.custom-empty').text()).toBe('自定义空状态')
     slotted.unmount()
   })
+
+  it('supports rendering the context menu inline via teleportTo: false or to a custom target', async () => {
+    const inlineWrapper = mountTree({
+      teleportTo: false,
+      contextMenu: [{ key: 'rename', label: '重命名' }],
+    })
+    await card(inlineWrapper, 'root').trigger('contextmenu', {
+      clientX: 40,
+      clientY: 40,
+    })
+    await nextTick()
+    expect(inlineWrapper.find('.w-org-tree__menu').exists()).toBe(true)
+    inlineWrapper.unmount()
+
+    const customHost = document.createElement('div')
+    document.body.appendChild(customHost)
+    const customWrapper = mountTree({
+      teleportTo: customHost,
+      contextMenu: [{ key: 'rename', label: '重命名' }],
+    })
+    await card(customWrapper, 'root').trigger('contextmenu', {
+      clientX: 40,
+      clientY: 40,
+    })
+    await nextTick()
+    expect(customHost.querySelector('.w-org-tree__menu')).not.toBeNull()
+    customWrapper.unmount()
+    customHost.remove()
+  })
 })

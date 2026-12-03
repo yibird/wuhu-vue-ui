@@ -4,12 +4,11 @@ import type { GanttView } from '../types'
 import {
   addDays,
   dayDiff,
+  daySerial,
   eachDay,
   endOfMonth,
   isSameDay,
   isWeekend,
-  maxDate,
-  minDate,
   parseDate,
   startOfDay,
   startOfMonth,
@@ -27,6 +26,8 @@ export interface GanttFormatters {
   monthPrimary: Intl.DateTimeFormat
   year: Intl.DateTimeFormat
   fullDate: Intl.DateTimeFormat
+  weekdayLabels: string[]
+  dayLabels: string[]
 }
 
 export interface UseGanttTimelineOptions {
@@ -55,8 +56,25 @@ export function useGanttTimeline(options: UseGanttTimelineOptions) {
     const tasks = options.resolution.value.all
     const view = options.view()
     const basePadding = options.rangePadding()
-    const min = minDate(tasks.map((task) => task.start))
-    const max = maxDate(tasks.map((task) => task.end))
+
+    let min: Date | null = null
+    let minSerial = Infinity
+    let max: Date | null = null
+    let maxSerial = -Infinity
+    for (let index = 0; index < tasks.length; index += 1) {
+      const task = tasks[index]!
+      const sSerial = daySerial(task.start)
+      if (sSerial < minSerial) {
+        minSerial = sSerial
+        min = task.start
+      }
+      const eSerial = daySerial(task.end)
+      if (eSerial > maxSerial) {
+        maxSerial = eSerial
+        max = task.end
+      }
+    }
+
     const padding =
       view === 'month'
         ? Math.max(basePadding, 20)
@@ -95,11 +113,13 @@ export function useGanttTimeline(options: UseGanttTimelineOptions) {
     return { start, end }
   })
 
+  const rangeStartSerial = computed(() => daySerial(range.value.start))
   const totalDays = computed(() => Math.max(1, dayDiff(range.value.end, range.value.start) + 1))
   const days = computed(() => eachDay(range.value.start, range.value.end))
   const timelineWidth = computed(() => totalDays.value * dayWidth.value)
 
-  const todayOffset = computed(() => dayDiff(options.today.value, range.value.start))
+  const todaySerial = computed(() => daySerial(options.today.value))
+  const todayOffset = computed(() => todaySerial.value - rangeStartSerial.value)
   const todayVisible = computed(
     () => options.showToday() && todayOffset.value >= 0 && todayOffset.value < totalDays.value,
   )
@@ -115,27 +135,46 @@ export function useGanttTimeline(options: UseGanttTimelineOptions) {
       }
     }
 
+    const day = create({ day: 'numeric' })
+    const weekday = create({ weekday: 'narrow' })
+
+    // Precompute the 7 weekday labels (2023-01-01 is a Sunday) and 31 day labels
+    // once per locale instead of calling Intl.DateTimeFormat 1,460+ times.
+    const weekdayLabels: string[] = []
+    for (let dow = 0; dow < 7; dow += 1) {
+      weekdayLabels.push(weekday.format(new Date(2023, 0, 1 + dow)))
+    }
+    const dayLabels: string[] = ['']
+    for (let dom = 1; dom <= 31; dom += 1) {
+      dayLabels.push(day.format(new Date(2023, 0, dom)))
+    }
+
     return {
-      day: create({ day: 'numeric' }),
-      weekday: create({ weekday: 'narrow' }),
+      day,
+      weekday,
       week: create({ month: 'numeric', day: 'numeric' }),
       monthShort: create({ month: 'short' }),
       monthPrimary: create({ year: '2-digit', month: 'short' }),
       year: create({ year: 'numeric' }),
       fullDate: create({ year: 'numeric', month: 'short', day: 'numeric' }),
+      weekdayLabels,
+      dayLabels,
     }
   })
 
   const primarySegments = computed<HeaderSegment[]>(() => {
-    const segments = new Map<string, HeaderSegment>()
+    const segments: HeaderSegment[] = []
     const formatter = formatters.value
     const isYear = options.view() === 'month'
+    const allDays = days.value
+    const width = dayWidth.value
+    let currentSegment: HeaderSegment | null = null
 
-    for (const [index, day] of days.value.entries()) {
+    for (let index = 0; index < allDays.length; index += 1) {
+      const day = allDays[index]!
       const key = isYear ? `y-${day.getFullYear()}` : `m-${day.getFullYear()}-${day.getMonth()}`
-      let segment = segments.get(key)
-      if (!segment) {
-        segment = {
+      if (!currentSegment || currentSegment.key !== key) {
+        currentSegment = {
           key,
           label: isYear ? formatter.year.format(day) : formatter.monthPrimary.format(day),
           width: 0,
@@ -145,45 +184,57 @@ export function useGanttTimeline(options: UseGanttTimelineOptions) {
           weekend: false,
           current: false,
         }
-        segments.set(key, segment)
+        segments.push(currentSegment)
       }
 
-      segment.width += dayWidth.value
-      segment.count += 1
+      currentSegment.width += width
+      currentSegment.count += 1
     }
 
-    return [...segments.values()]
+    return segments
   })
 
   const secondarySegments = computed<HeaderSegment[]>(() => {
     const formatter = formatters.value
     const view = options.view()
+    const allDays = days.value
+    const width = dayWidth.value
+    const showToday = options.showToday()
+    const tOffset = todayOffset.value
 
     if (view === 'day') {
-      return days.value.map((day, index) => ({
-        key: `d-${day.getTime()}`,
-        label: formatter.day.format(day),
-        sublabel: formatter.weekday.format(day),
-        width: dayWidth.value,
-        count: 1,
-        startIndex: index,
-        startDate: day,
-        weekend: isWeekend(day),
-        current: options.showToday() && isSameDay(day, options.today.value),
-      }))
+      const result: HeaderSegment[] = []
+      const { dayLabels, weekdayLabels } = formatter
+      for (let index = 0; index < allDays.length; index += 1) {
+        const day = allDays[index]!
+        result.push({
+          key: `d-${day.getTime()}`,
+          label: dayLabels[day.getDate()] ?? formatter.day.format(day),
+          sublabel: weekdayLabels[day.getDay()] ?? formatter.weekday.format(day),
+          width,
+          count: 1,
+          startIndex: index,
+          startDate: day,
+          weekend: isWeekend(day),
+          current: showToday && index === tOffset,
+        })
+      }
+      return result
     }
 
-    const segments = new Map<string, HeaderSegment>()
+    const segments: HeaderSegment[] = []
+    let currentSegment: HeaderSegment | null = null
+    const weekStart = weekStartsOn.value
 
-    for (const [index, day] of days.value.entries()) {
+    for (let index = 0; index < allDays.length; index += 1) {
+      const day = allDays[index]!
       const key =
         view === 'week'
-          ? `w-${startOfWeek(day, weekStartsOn.value).getTime()}`
+          ? `w-${startOfWeek(day, weekStart).getTime()}`
           : `m-${day.getFullYear()}-${day.getMonth()}`
 
-      let segment = segments.get(key)
-      if (!segment) {
-        segment = {
+      if (!currentSegment || currentSegment.key !== key) {
+        currentSegment = {
           key,
           label: view === 'week' ? formatter.week.format(day) : formatter.monthShort.format(day),
           width: 0,
@@ -193,15 +244,15 @@ export function useGanttTimeline(options: UseGanttTimelineOptions) {
           weekend: false,
           current: false,
         }
-        segments.set(key, segment)
+        segments.push(currentSegment)
       }
 
-      segment.width += dayWidth.value
-      segment.count += 1
-      if (options.showToday() && isSameDay(day, options.today.value)) segment.current = true
+      currentSegment.width += width
+      currentSegment.count += 1
+      if (showToday && index === tOffset) currentSegment.current = true
     }
 
-    return [...segments.values()]
+    return segments
   })
 
   function refreshToday() {
@@ -228,9 +279,11 @@ export function useGanttTimeline(options: UseGanttTimelineOptions) {
     weekStartsOn,
     dayWidth,
     range,
+    rangeStartSerial,
     totalDays,
     days,
     timelineWidth,
+    todaySerial,
     todayVisible,
     todayX,
     formatters,

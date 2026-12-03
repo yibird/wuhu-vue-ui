@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { defaultCapabilities } from '../core/capabilities'
+import { toRendererError } from '../core/errors'
 import { escapeHtml } from '../core/format'
-import { parseOds, type OdfSheet } from '../core/odf'
+import type { OdfSheet } from '../core/odf'
 import { printHtml } from '../core/print'
-import { parseXlsx, type XlsxSheet } from '../core/xlsx'
+import type { XlsxSheet } from '../core/xlsx'
 import { ZipArchive } from '../core/zip'
 import { formatFileViewerMessage } from '../i18n'
-import { toRendererError } from '../core/errors'
-import { defaultCapabilities } from '../core/capabilities'
 import type { FileViewerRendererProps } from '../types'
 
 const props = defineProps<FileViewerRendererProps>()
@@ -23,7 +23,7 @@ const emit = defineEmits<{
   'page-change': [page: number]
 }>()
 
-const sheets = ref<Array<XlsxSheet | OdfSheet>>([])
+const sheets = shallowRef<Array<XlsxSheet | OdfSheet>>([])
 const loaded = ref(false)
 let disposed = false
 const showSheetTabs = computed(() => props.options.office?.showSheetTabs !== false)
@@ -39,19 +39,15 @@ async function parse(): Promise<void> {
     const zip = await ZipArchive.open(await props.source.getArrayBuffer())
     const isOds = props.source.extension === 'ods'
     const officeOptions = props.options.office
+    const parseOptions = {
+      maxRows: officeOptions?.maxRows,
+      maxColumns: officeOptions?.maxColumns,
+      showGrid: officeOptions?.showGrid,
+      locale: props.locale,
+    }
     const result = isOds
-      ? await parseOds(zip, {
-          maxRows: officeOptions?.maxRows,
-          maxColumns: officeOptions?.maxColumns,
-          showGrid: officeOptions?.showGrid,
-          locale: props.locale,
-        })
-      : await parseXlsx(zip, {
-          maxRows: officeOptions?.maxRows,
-          maxColumns: officeOptions?.maxColumns,
-          showGrid: officeOptions?.showGrid,
-          locale: props.locale,
-        })
+      ? await (await import('../core/odf')).parseOds(zip, parseOptions)
+      : await (await import('../core/xlsx')).parseXlsx(zip, parseOptions)
 
     if (disposed) return
     const maxSheets = officeOptions?.maxPages ?? 300

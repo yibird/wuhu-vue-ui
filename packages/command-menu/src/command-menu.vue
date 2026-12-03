@@ -314,7 +314,7 @@ defineExpose<CommandMenuExpose>({
 
 <template>
   <Teleport
-    :to="props.teleportTo === false ? 'body' : props.teleportTo"
+    :to="props.teleportTo === false ? 'body' : props.teleportTo || 'body'"
     :disabled="props.teleportTo === false"
   >
     <Transition name="w-command-menu" appear>

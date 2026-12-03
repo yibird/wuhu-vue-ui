@@ -41,15 +41,41 @@ export function truncateText(
 ): { text: string; truncated: boolean } {
   if (maxBytes <= 0 || source.length * 3 <= maxBytes) return { text: source, truncated: false }
 
-  // Binary search by UTF-8 byte length to avoid cutting surrogate pairs.
-  let low = 0
-  let high = source.length
-  while (low < high) {
-    const middle = Math.floor((low + high + 1) / 2)
-    const byteLength = new TextEncoder().encode(source.slice(0, middle)).length
-    if (byteLength <= maxBytes) low = middle
-    else high = middle - 1
+  // Single-pass UTF-8 byte count preserving surrogate pairs without allocating
+  // intermediate Uint8Array buffers on every binary-search step.
+  let bytes = 0
+  let index = 0
+  const length = source.length
+
+  while (index < length) {
+    const code = source.charCodeAt(index)
+    let charBytes: number
+    let step = 1
+
+    if (code < 0x80) {
+      charBytes = 1
+    } else if (code < 0x800) {
+      charBytes = 2
+    } else if (
+      code >= 0xd800 &&
+      code <= 0xdbff &&
+      index + 1 < length &&
+      source.charCodeAt(index + 1) >= 0xdc00 &&
+      source.charCodeAt(index + 1) <= 0xdfff
+    ) {
+      charBytes = 4
+      step = 2
+    } else {
+      charBytes = 3
+    }
+
+    if (bytes + charBytes > maxBytes) {
+      return { text: source.slice(0, index), truncated: true }
+    }
+
+    bytes += charBytes
+    index += step
   }
 
-  return { text: source.slice(0, low), truncated: low < source.length }
+  return { text: source, truncated: false }
 }

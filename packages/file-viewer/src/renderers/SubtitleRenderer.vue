@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
 import { escapeHtml } from '../core/format'
 import { printHtml } from '../core/print'
 import { parseSubtitles, type SubtitleCue } from '../core/subtitle'
@@ -19,7 +19,7 @@ const emit = defineEmits<{
   error: [error: Error]
 }>()
 
-const cues = ref<SubtitleCue[]>([])
+const cues = shallowRef<SubtitleCue[]>([])
 const maxBytes = computed(() => props.options.text?.maxBytes ?? 4 * 1024 * 1024)
 const { loaded, load: loadText } = useTextSource(props, {
   maxBytes: () => maxBytes.value,

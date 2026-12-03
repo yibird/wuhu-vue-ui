@@ -106,10 +106,10 @@ function renderBlocks(lines: string[], options: MarkdownRenderOptions, depth = 0
       const minimumLength = marker.length
       const language = fence[2] ?? ''
       const code: string[] = []
+      const closing = new RegExp(`^ {0,3}\\${character}{${minimumLength},}\\s*$`)
       index += 1
       while (index < lines.length) {
         const current = lines[index] ?? ''
-        const closing = new RegExp(`^ {0,3}\\${character}{${minimumLength},}\\s*$`)
         if (closing.test(current)) {
           index += 1
           break

@@ -92,15 +92,31 @@ const emptyHint = computed(() => {
   return currentGroup.value ? '当前分组还没有图标' : '当前图标库还没有内容'
 })
 
+const indexedGroups = computed(() =>
+  groups.value.map((group) => ({
+    group,
+    items: group.items.map((item) => ({ item, lowerLabel: item.label.toLowerCase() })),
+  })),
+)
+
 const filteredItems = computed<IconPickerItem[]>(() => {
-  const source = currentGroup.value ? [currentGroup.value] : groups.value
+  const activeGroup = currentGroup.value
+  const source = activeGroup
+    ? indexedGroups.value.filter((entry) => entry.group === activeGroup)
+    : indexedGroups.value
   const keyword = query.value.trim().toLowerCase()
 
-  if (!keyword) return source.flatMap((group) => group.items)
+  if (!keyword) return source.flatMap((entry) => entry.group.items)
 
-  return source.flatMap((group) =>
-    group.items.filter((item) => item.label.toLowerCase().includes(keyword)),
-  )
+  const result: IconPickerItem[] = []
+  for (let g = 0; g < source.length; g += 1) {
+    const list = source[g]!.items
+    for (let i = 0; i < list.length; i += 1) {
+      const entry = list[i]!
+      if (entry.lowerLabel.includes(keyword)) result.push(entry.item)
+    }
+  }
+  return result
 })
 
 const columns = computed(() => {
@@ -154,7 +170,7 @@ const virtualizerOptions = computed(() => ({
   overscan: props.overscan,
   observeElementRect,
   initialRect: {
-    width: viewportWidth.value || 640,
+    width: 640,
     height: typeof props.height === 'number' ? props.height : 420,
   },
 }))

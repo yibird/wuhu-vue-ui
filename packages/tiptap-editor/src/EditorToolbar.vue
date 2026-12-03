@@ -169,6 +169,28 @@ function readSnapshot() {
   }
 }
 
+type ToolbarSnapshot = ReturnType<typeof readSnapshot>
+
+function snapshotsEqual(a: ToolbarSnapshot, b: ToolbarSnapshot): boolean {
+  if (
+    a.editable !== b.editable ||
+    a.canUndo !== b.canUndo ||
+    a.canRedo !== b.canRedo ||
+    a.color !== b.color ||
+    a.highlightColor !== b.highlightColor ||
+    a.fontFamily !== b.fontFamily ||
+    a.fontSize !== b.fontSize
+  ) {
+    return false
+  }
+  const activeA = a.active
+  const activeB = b.active
+  for (const key of Object.keys(activeA) as (keyof ToolbarSnapshot['active'])[]) {
+    if (activeA[key] !== activeB[key]) return false
+  }
+  return true
+}
+
 const snapshot = shallowRef(readSnapshot())
 
 function refresh() {
@@ -176,7 +198,10 @@ function refresh() {
   refreshScheduled = true
   queueMicrotask(() => {
     refreshScheduled = false
-    snapshot.value = readSnapshot()
+    const next = readSnapshot()
+    if (!snapshotsEqual(snapshot.value, next)) {
+      snapshot.value = next
+    }
   })
 }
 
@@ -202,8 +227,8 @@ onMounted(() => {
   props.editor.on('selectionUpdate', refresh)
   document.addEventListener('pointerdown', onDocumentPointerDown)
   window.addEventListener('keydown', onDocumentKeydown)
-  window.addEventListener('resize', onViewportChange)
-  window.addEventListener('scroll', onViewportChange, true)
+  window.addEventListener('resize', onViewportChange, { passive: true })
+  window.addEventListener('scroll', onViewportChange, { capture: true, passive: true })
 })
 
 onBeforeUnmount(() => {

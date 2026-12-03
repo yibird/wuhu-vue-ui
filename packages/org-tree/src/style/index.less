@@ -1,17 +1,10 @@
 @import './token.less';
 
 .w-org-tree {
-  --w-org-tree-line-color: color-mix(in srgb, var(--w-org-tree-color-text) 16%, transparent);
-  --w-org-tree-line-width: 1.5px;
+  --w-org-tree-line-width: 1px;
   --w-org-tree-line-style: solid;
   --w-org-tree-line-length: 44px;
   --w-org-tree-node-gap: 20px;
-  --w-org-tree-card-bg: var(--w-org-tree-color-surface);
-  --w-org-tree-card-border: var(--w-org-tree-color-border);
-  --w-org-tree-card-hover: var(--w-org-tree-color-surface);
-  --w-org-tree-selected-bg: var(--w-org-tree-color-primary-soft);
-  --w-org-tree-selected-color: var(--w-org-tree-color-primary);
-  --w-org-tree-menu-bg: var(--w-org-tree-color-surface);
 
   position: relative;
   display: flex;
@@ -19,12 +12,12 @@
   min-width: 0;
   min-height: 400px;
   overflow: hidden;
-  border: 1px solid var(--w-org-tree-color-border);
-  border-radius: var(--w-org-tree-radius-lg);
-  background: var(--w-org-tree-color-surface);
-  color: var(--w-org-tree-color-text);
-  font-family: var(--w-org-tree-font-family);
-  font-size: var(--w-org-tree-font-size-sm);
+  border: 1px solid var(--w-org-tree-border);
+  border-radius: calc(var(--w-org-tree-radius) + 2px);
+  background-color: var(--w-org-tree-bg);
+  color: var(--w-org-tree-text);
+  font-family: inherit;
+  font-size: 13px;
   box-sizing: border-box;
 
   *,
@@ -47,14 +40,21 @@
     cursor: grabbing;
   }
 
+  &.is-panning &__canvas {
+    will-change: transform;
+  }
+
   &.is-node-dragging &__viewport {
     cursor: default;
+  }
+
+  &.is-disabled &__viewport {
+    cursor: not-allowed;
   }
 
   &__canvas {
     display: inline-block;
     transform-origin: 0 0;
-    will-change: transform;
   }
 
   &__roots {
@@ -68,20 +68,18 @@
 
   &.is-horizontal &__roots {
     flex-direction: row;
-    align-items: center;
   }
 
   &__node {
     position: relative;
     display: flex;
+    flex: none;
     flex-direction: column;
     align-items: center;
-    flex: none;
   }
 
   &.is-horizontal &__node {
     flex-direction: row;
-    align-items: center;
   }
 
   &__node-head {
@@ -98,47 +96,37 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    min-height: 42px;
+    min-height: 40px;
     max-width: 280px;
-    padding: 9px 15px;
-    border: 1px solid var(--w-org-tree-card-border);
-    border-radius: var(--w-org-tree-radius-lg);
+    padding: 8px 14px;
+    border: 1px solid var(--w-org-tree-border);
+    border-radius: var(--w-org-tree-radius);
     background: var(--w-org-tree-card-bg);
-    color: var(--w-org-tree-color-text);
-    box-shadow: var(--w-org-tree-shadow-sm);
+    color: var(--w-org-tree-text);
+    box-shadow: var(--w-org-tree-shadow);
     cursor: pointer;
     outline: none;
     transition:
-      border-color var(--w-org-tree-duration-fast) ease,
-      background-color var(--w-org-tree-duration-fast) ease,
-      box-shadow var(--w-org-tree-duration-fast) ease;
+      border-color 140ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 140ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 140ms cubic-bezier(0.2, 0, 0, 1);
 
-    &:hover {
-      background: var(--w-org-tree-card-hover);
-      box-shadow: var(
-        --w-org-tree-card-hover-shadow,
-        0 4px 14px -6px rgba(15, 23, 42, 0.18),
-        0 2px 4px -2px rgba(15, 23, 42, 0.08)
-      );
+    &:hover:not(.is-disabled) {
+      box-shadow: var(--w-org-tree-shadow-hover);
     }
 
     &:focus-visible {
-      outline: var(--w-org-tree-focus-ring-width) solid var(--w-org-tree-focus-ring-color);
+      outline: 2px solid var(--w-org-tree-accent);
       outline-offset: 2px;
     }
 
     &.is-selected {
-      border-color: var(--w-org-tree-selected-color);
-      background: var(--w-org-tree-selected-bg);
-      color: var(--w-org-tree-selected-color);
-      box-shadow:
-        0 0 0 3px var(--w-org-tree-selected-bg),
-        0 6px 16px -10px var(--w-org-tree-selected-color);
+      box-shadow: var(--w-org-tree-shadow-selected);
     }
 
     &.is-disabled {
       cursor: not-allowed;
-      opacity: var(--w-org-tree-opacity-disabled);
+      opacity: 0.52;
     }
   }
 
@@ -149,22 +137,22 @@
   &__node.is-dragging > &__node-head > &__node-card {
     z-index: 3;
     cursor: grabbing;
-    opacity: var(--w-org-tree-opacity-disabled);
-    box-shadow: var(--w-org-tree-shadow-lg);
+    opacity: 0.55;
+    box-shadow: var(--w-org-tree-menu-shadow);
   }
 
   &__node.is-drop-target > &__node-head > &__node-card {
-    border-color: var(--w-org-tree-selected-color);
+    border-color: var(--w-org-tree-accent);
     border-style: dashed;
-    background: var(--w-org-tree-selected-bg);
-    box-shadow: 0 0 0 3px var(--w-org-tree-selected-bg);
+    background: color-mix(in srgb, var(--w-org-tree-accent) 8%, var(--w-org-tree-card-bg));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--w-org-tree-accent) 14%, transparent);
   }
 
-  /* The expand trigger sits on the connector line, not inside the card. */
+  /* Expand trigger sits on the connector stem, outside the node card. */
   &__toggle-wrap {
     position: absolute;
     z-index: 2;
-    top: calc(100% + var(--w-org-tree-line-length, 30px) / 2);
+    top: calc(100% + var(--w-org-tree-line-length) / 2);
     left: 50%;
     display: inline-flex;
     align-items: center;
@@ -174,86 +162,59 @@
 
   &.is-horizontal &__toggle-wrap {
     top: 50%;
-    left: calc(100% + var(--w-org-tree-line-length, 30px) / 2);
+    left: calc(100% + var(--w-org-tree-line-length) / 2);
   }
 
   &__toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     flex: none;
     padding: 0;
-    border: 1px solid var(--w-org-tree-card-border);
-    border-radius: var(--w-org-tree-radius-full);
+    border: 1px solid var(--w-org-tree-border);
+    border-radius: 9999px;
     appearance: none;
+    background: var(--w-org-tree-card-bg);
+    color: var(--w-org-tree-text-muted);
+    box-shadow: var(--w-org-tree-shadow);
     font: inherit;
     line-height: 1;
-    background: var(--w-org-tree-card-bg);
-    color: var(--w-org-tree-color-text-tertiary);
-    box-shadow: var(--w-org-tree-shadow-sm);
     cursor: pointer;
     transition:
-      background-color var(--w-org-tree-duration-fast) ease,
-      border-color var(--w-org-tree-duration-fast) ease,
-      color var(--w-org-tree-duration-fast) ease,
-      box-shadow var(--w-org-tree-duration-fast) ease;
+      background-color 120ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 120ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 140ms cubic-bezier(0.2, 0, 0, 1),
+      color 120ms cubic-bezier(0.2, 0, 0, 1),
+      transform 100ms cubic-bezier(0.2, 0, 0, 1);
 
     svg {
       display: block;
-      width: 14px;
-      height: 14px;
+      width: 12px;
+      height: 12px;
     }
 
     &:hover {
-      border-color: var(--w-org-tree-color-primary-soft-hover);
-      background: var(--w-org-tree-color-surface);
-      color: var(--w-org-tree-color-primary);
-      box-shadow: var(
-        --w-org-tree-card-hover-shadow,
-        0 4px 14px -6px rgba(15, 23, 42, 0.18),
-        0 2px 4px -2px rgba(15, 23, 42, 0.08)
-      );
+      color: var(--w-org-tree-text);
+      box-shadow: var(--w-org-tree-toggle-shadow-hover);
     }
 
     &:active {
-      transform: scale(0.96);
+      transform: scale(0.92);
     }
 
     &:focus-visible {
-      outline: var(--w-org-tree-focus-ring-width) solid var(--w-org-tree-focus-ring-color);
+      outline: 2px solid var(--w-org-tree-accent);
       outline-offset: 2px;
     }
-  }
-
-  /* Keep a visible stem when a collapsed node has no children container. */
-  &__node:not(.is-expanded):not(.is-leaf) &__node-head::after {
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    height: calc(var(--w-org-tree-line-length, 30px) / 2);
-    border-left: var(--w-org-tree-line-width, 1.5px) var(--w-org-tree-line-style, solid)
-      var(--w-org-tree-line-color);
-    content: '';
-    pointer-events: none;
-  }
-
-  &.is-horizontal &__node:not(.is-expanded):not(.is-leaf) &__node-head::after {
-    top: 50%;
-    left: 100%;
-    width: calc(var(--w-org-tree-line-length, 30px) / 2);
-    height: 0;
-    border-top: var(--w-org-tree-line-width, 1.5px) var(--w-org-tree-line-style, solid)
-      var(--w-org-tree-line-color);
-    border-left: 0;
   }
 
   &__toggle-vertical {
     transform-origin: center;
     transition:
-      opacity var(--w-org-tree-duration-fast) ease,
-      transform var(--w-org-tree-duration-fast) ease;
+      opacity 120ms ease,
+      transform 120ms ease;
   }
 
   &__node.is-expanded > &__node-head &__toggle-vertical {
@@ -267,9 +228,33 @@
     gap: 6px;
     min-width: 0;
     overflow: hidden;
+    font-weight: 500;
+    letter-spacing: -0.006em;
     line-height: 1.35;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Collapsed stem when a branch has children hidden. */
+  &__node:not(.is-expanded):not(.is-leaf) &__node-head::after {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    height: calc(var(--w-org-tree-line-length) / 2);
+    border-left: var(--w-org-tree-line-width) var(--w-org-tree-line-style)
+      var(--w-org-tree-line-color);
+    content: '';
+    pointer-events: none;
+  }
+
+  &.is-horizontal &__node:not(.is-expanded):not(.is-leaf) &__node-head::after {
+    top: 50%;
+    left: 100%;
+    width: calc(var(--w-org-tree-line-length) / 2);
+    height: 0;
+    border-top: var(--w-org-tree-line-width) var(--w-org-tree-line-style)
+      var(--w-org-tree-line-color);
+    border-left: 0;
   }
 
   /* Vertical connectors */
@@ -279,118 +264,109 @@
     flex-direction: row;
     align-items: flex-start;
     justify-content: center;
-    gap: var(--w-org-tree-node-gap, 16px);
-    padding-top: var(--w-org-tree-line-length, 30px);
-  }
+    gap: var(--w-org-tree-node-gap);
+    padding-top: var(--w-org-tree-line-length);
 
-  &__children::before {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    height: calc(var(--w-org-tree-line-length, 30px) / 2);
-    border-left: var(--w-org-tree-line-width, 1.5px) var(--w-org-tree-line-style, solid)
-      var(--w-org-tree-line-color);
-    content: '';
-    pointer-events: none;
-  }
+    &::before {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      height: calc(var(--w-org-tree-line-length) / 2);
+      border-left: var(--w-org-tree-line-width) var(--w-org-tree-line-style)
+        var(--w-org-tree-line-color);
+      content: '';
+      pointer-events: none;
+    }
 
-  &__children > &__node {
-    padding: 0;
-  }
+    > .w-org-tree__node {
+      padding: 0;
 
-  &__children > &__node::before {
-    position: absolute;
-    top: calc(var(--w-org-tree-line-length, 30px) / -2);
-    left: 0;
-    /* Bridge the flex gap so sibling connectors stay continuous. */
-    width: calc(100% + var(--w-org-tree-node-gap, 16px));
-    border-top: var(--w-org-tree-line-width, 1.5px) var(--w-org-tree-line-style, solid)
-      var(--w-org-tree-line-color);
-    content: '';
-    pointer-events: none;
-  }
+      &::before {
+        position: absolute;
+        top: calc(var(--w-org-tree-line-length) / -2);
+        left: 0;
+        width: calc(100% + var(--w-org-tree-node-gap));
+        border-top: var(--w-org-tree-line-width) var(--w-org-tree-line-style)
+          var(--w-org-tree-line-color);
+        content: '';
+        pointer-events: none;
+      }
 
-  &__children > &__node:first-child::before {
-    left: 50%;
-    width: calc(50% + var(--w-org-tree-node-gap, 16px));
-  }
+      &:first-child::before {
+        left: 50%;
+        width: calc(50% + var(--w-org-tree-node-gap));
+      }
 
-  &__children > &__node:last-child::before {
-    left: 0;
-    width: 50%;
-  }
+      &:last-child::before {
+        left: 0;
+        width: 50%;
+      }
 
-  &__children > &__node:only-child::before {
-    display: none;
-  }
+      &:only-child::before {
+        display: none;
+      }
 
-  &__children > &__node::after {
-    position: absolute;
-    top: calc(var(--w-org-tree-line-length, 30px) / -2);
-    left: 50%;
-    height: calc(var(--w-org-tree-line-length, 30px) / 2);
-    border-left: var(--w-org-tree-line-width, 1.5px) var(--w-org-tree-line-style, solid)
-      var(--w-org-tree-line-color);
-    content: '';
-    pointer-events: none;
+      &::after {
+        position: absolute;
+        top: calc(var(--w-org-tree-line-length) / -2);
+        left: 50%;
+        height: calc(var(--w-org-tree-line-length) / 2);
+        border-left: var(--w-org-tree-line-width) var(--w-org-tree-line-style)
+          var(--w-org-tree-line-color);
+        content: '';
+        pointer-events: none;
+      }
+    }
   }
 
   /* Horizontal connectors */
   &.is-horizontal &__children {
     flex-direction: column;
-    align-items: flex-start;
     justify-content: center;
     padding-top: 0;
-    padding-left: var(--w-org-tree-line-length, 30px);
-  }
+    padding-left: var(--w-org-tree-line-length);
 
-  &.is-horizontal &__children::before {
-    top: 50%;
-    left: 0;
-    width: calc(var(--w-org-tree-line-length, 30px) / 2);
-    height: 0;
-    border-top: var(--w-org-tree-line-width, 1.5px) var(--w-org-tree-line-style, solid)
-      var(--w-org-tree-line-color);
-    border-left: 0;
-  }
+    &::before {
+      top: 50%;
+      left: 0;
+      width: calc(var(--w-org-tree-line-length) / 2);
+      height: 0;
+      border-top: var(--w-org-tree-line-width) var(--w-org-tree-line-style)
+        var(--w-org-tree-line-color);
+      border-left: 0;
+    }
 
-  &.is-horizontal &__children > &__node {
-    padding: 0;
-  }
+    > .w-org-tree__node {
+      &::before {
+        top: 0;
+        left: calc(var(--w-org-tree-line-length) / -2);
+        width: 0;
+        height: calc(100% + var(--w-org-tree-node-gap));
+        border-top: 0;
+        border-left: var(--w-org-tree-line-width) var(--w-org-tree-line-style)
+          var(--w-org-tree-line-color);
+      }
 
-  &.is-horizontal &__children > &__node::before {
-    top: 0;
-    left: calc(var(--w-org-tree-line-length, 30px) / -2);
-    width: 0;
-    /* Bridge the flex gap so sibling connectors stay continuous. */
-    height: calc(100% + var(--w-org-tree-node-gap, 16px));
-    border-top: 0;
-    border-left: var(--w-org-tree-line-width, 1.5px) var(--w-org-tree-line-style, solid)
-      var(--w-org-tree-line-color);
-  }
+      &:first-child::before {
+        top: 50%;
+        height: calc(50% + var(--w-org-tree-node-gap));
+      }
 
-  &.is-horizontal &__children > &__node:first-child::before {
-    top: 50%;
-    height: calc(50% + var(--w-org-tree-node-gap, 16px));
-  }
+      &:last-child::before {
+        top: 0;
+        height: 50%;
+      }
 
-  &.is-horizontal &__children > &__node:last-child::before {
-    top: 0;
-    height: 50%;
-  }
-
-  &.is-horizontal &__children > &__node:only-child::before {
-    display: none;
-  }
-
-  &.is-horizontal &__children > &__node::after {
-    top: 50%;
-    left: calc(var(--w-org-tree-line-length, 30px) / -2);
-    width: calc(var(--w-org-tree-line-length, 30px) / 2);
-    height: 0;
-    border-top: var(--w-org-tree-line-width, 1.5px) var(--w-org-tree-line-style, solid)
-      var(--w-org-tree-line-color);
-    border-left: 0;
+      &::after {
+        top: 50%;
+        left: calc(var(--w-org-tree-line-length) / -2);
+        width: calc(var(--w-org-tree-line-length) / 2);
+        height: 0;
+        border-top: var(--w-org-tree-line-width) var(--w-org-tree-line-style)
+          var(--w-org-tree-line-color);
+        border-left: 0;
+      }
+    }
   }
 
   &__empty {
@@ -401,72 +377,64 @@
     align-items: center;
     justify-content: center;
     padding: 24px;
-    color: var(--w-org-tree-color-text-tertiary);
-    font-size: var(--w-org-tree-font-size-sm);
+    color: var(--w-org-tree-text-muted);
 
     .w-empty {
       width: 100%;
       padding: 0;
     }
   }
+}
 
-  /* The menu is teleported to <body> and positioned with viewport
-     coordinates, so transformed or scrolling ancestors cannot offset it. */
-  &__menu {
-    position: fixed;
-    z-index: var(--w-org-tree-z-dropdown);
-    min-width: 180px;
-    max-width: 260px;
-    padding: 6px;
-    color: var(--w-org-tree-color-text);
-    font-family: var(--w-org-tree-font-family);
-    font-size: var(--w-org-tree-font-size-sm);
-    border: 1px solid var(--w-org-tree-color-border);
-    border-radius: var(--w-org-tree-radius-lg);
-    background: var(--w-org-tree-menu-bg, #ffffff);
-    box-shadow: var(--w-org-tree-shadow-overlay);
-    transform-origin: top left;
-    animation: w-org-tree-menu-in 120ms var(--w-org-tree-easing-out) both;
+/* Teleported context menu: styled at top-level so Teleport to <body> inherits tokens. */
+.w-org-tree__menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 172px;
+  max-width: 248px;
+  padding: 4px;
+  border: 1px solid var(--w-org-tree-border);
+  border-radius: var(--w-org-tree-radius);
+  background: var(--w-org-tree-menu-bg);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--w-org-tree-menu-shadow);
+  color: var(--w-org-tree-text);
+  font-family: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+  transform-origin: top left;
+  animation: w-org-tree-menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.w-org-tree__menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: calc(var(--w-org-tree-radius) - 4px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 110ms cubic-bezier(0.2, 0, 0, 1);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--w-org-tree-text) 7%, transparent);
   }
 
-  &__menu-item {
-    display: block;
-    width: 100%;
-    min-height: 34px;
-    padding: 7px 10px;
-    border: none;
-    border-radius: var(--w-org-tree-radius-md);
-    background: transparent;
-    color: var(--w-org-tree-color-text);
-    font-family: inherit;
-    font-size: var(--w-org-tree-font-size-sm);
-    line-height: 1.4;
-    text-align: left;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color var(--w-org-tree-duration-fast) var(--w-org-tree-easing-standard);
-
-    &:hover:not(:disabled) {
-      background: color-mix(
-        in srgb,
-        var(--w-org-tree-color-text) 6%,
-        var(--w-org-tree-color-surface-elevated)
-      );
-    }
-
-    &:focus-visible {
-      outline: var(--w-org-tree-focus-ring-width) solid var(--w-org-tree-focus-ring-color);
-      outline-offset: -2px;
-    }
-
-    &:disabled {
-      color: var(--w-org-tree-color-text-tertiary);
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
+  &:focus-visible {
+    outline: 2px solid var(--w-org-tree-accent);
+    outline-offset: -2px;
   }
 
-  &.is-disabled &__viewport {
+  &:disabled {
+    color: var(--w-org-tree-text-muted);
+    opacity: 0.5;
     cursor: not-allowed;
   }
 }
@@ -479,11 +447,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-org-tree__menu {
-    animation: none;
-  }
-
+  .w-org-tree__node-card,
+  .w-org-tree__toggle,
+  .w-org-tree__toggle-vertical,
   .w-org-tree__menu-item {
     transition: none;
+  }
+
+  .w-org-tree__menu {
+    animation: none;
   }
 }
