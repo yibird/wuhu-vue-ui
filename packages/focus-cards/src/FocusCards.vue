@@ -12,7 +12,6 @@ const props = withDefaults(defineProps<FocusCardsProps>(), {
   columns: 3,
   gap: 20,
   height: 320,
-  ariaLabel: '聚焦卡片',
   classes: undefined,
   styles: undefined,
 })
@@ -79,7 +78,7 @@ defineExpose<FocusCardsExpose>({
     :class="props.classes?.root"
     :style="[gridStyle, props.styles?.root]"
     role="list"
-    :aria-label="props.ariaLabel"
+    aria-label="聚焦卡片"
     @pointerleave="clearFocused"
     @focusout="handleFocusOut"
   >

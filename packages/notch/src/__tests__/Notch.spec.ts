@@ -45,9 +45,24 @@ describe('Notch', () => {
     expect(wrapper.findAll('.w-notch__divider')).toHaveLength(1)
     expect(wrapper.get('.w-notch').classes()).toContain('w-notch--end')
     expect(wrapper.get('.w-notch').classes()).toContain('w-notch--bottom')
+    expect(wrapper.get('.w-notch').classes()).toContain('w-notch--open-top')
     expect(wrapper.get('.w-notch').classes()).not.toContain('w-notch--fixed')
     expect(wrapper.get('.w-notch').attributes('style')).toContain('--w-notch-offset: 24px')
     wrapper.unmount()
+  })
+
+  it('derives the open direction from position', () => {
+    const up = mount(Notch, {
+      props: { items, fixed: false },
+    })
+    expect(up.get('.w-notch').classes()).toContain('w-notch--open-top')
+    up.unmount()
+
+    const down = mount(Notch, {
+      props: { items, fixed: false, position: 'top' },
+    })
+    expect(down.get('.w-notch').classes()).toContain('w-notch--open-bottom')
+    down.unmount()
   })
 
   it('opens a listbox, selects an option and closes', async () => {

@@ -121,6 +121,53 @@ describe('CommandMenu (modal)', () => {
     expect(list?.classList.contains('w-sliding-highlight')).toBe(true)
   })
 
+  it('virtualizes long lists and renders only the visible window', async () => {
+    const manyItems: CommandMenuItem[] = Array.from({ length: 200 }, (_, index) => ({
+      key: `command-${index}`,
+      label: `命令 ${index}`,
+      group: index < 100 ? '第一组' : '第二组',
+    }))
+
+    mountMenu({ open: true, virtual: true, items: manyItems })
+    await flush()
+
+    const list = panel()!.querySelector<HTMLElement>('.w-command-menu__list--virtual')
+    expect(list).not.toBeNull()
+    expect(panel()!.querySelector('.w-sliding-highlight')).toBeNull()
+
+    const rendered = getOptions()
+    expect(rendered.length).toBeGreaterThan(0)
+    expect(rendered.length).toBeLessThan(200)
+    expect(getLabels()[0]).toBe('命令 0')
+    expect(panel()!.querySelector('.w-command-menu__virtual-row--label')?.textContent).toContain(
+      '第一组',
+    )
+  })
+
+  it('filters and navigates inside the virtualized list', async () => {
+    const manyItems: CommandMenuItem[] = Array.from({ length: 120 }, (_, index) => ({
+      key: `command-${index}`,
+      label: index === 77 ? '唯一目标' : `命令 ${index}`,
+    }))
+
+    const wrapper = mountMenu({ open: true, virtual: true, items: manyItems })
+    await flush()
+
+    const input = getInput()
+    input.value = '唯一目标'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+
+    expect(getOptions()).toHaveLength(1)
+    expect(getLabels()).toEqual(['唯一目标'])
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await flush()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flush()
+    expect(wrapper.emitted('select')?.[0]?.[0]).toMatchObject({ key: 'command-77' })
+  })
+
   it('falls back to the default accessible name', async () => {
     mountMenu({ open: true })
     await flush()

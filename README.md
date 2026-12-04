@@ -10,52 +10,52 @@
 
 ## 组件一览
 
-| 包                                   | 组件                    | 说明                                                                                |
-| ------------------------------------ | ----------------------- | ----------------------------------------------------------------------------------- |
-| `@wuhu-vue-ui/scrollbar`             | `Scrollbar`             | 模拟原生滚动行为，自定义滚动条，支持横向 / 纵向、拖拽与点击轨道                     |
-| `@wuhu-vue-ui/copy`                  | `Copy`                  | 剪贴板写入，`text` 支持同步 / 异步、成功 / 失败状态与降级方案                       |
-| `@wuhu-vue-ui/highlight`             | `Highlight`             | 安全的多关键词高亮，支持整词匹配、大小写与作用域插槽                                |
-| `@wuhu-vue-ui/lazy-container`        | `LazyContainer`         | 基于 IntersectionObserver 的懒渲染与进入 / 离开事件                                 |
-| `@wuhu-vue-ui/resize-container`      | `ResizeContainer`       | 基于 ResizeObserver 的尺寸监听，支持防抖                                            |
-| `@wuhu-vue-ui/error-boundary`        | `ErrorBoundary`         | 捕获子组件渲染错误，提供默认回退与重置能力                                          |
-| `@wuhu-vue-ui/time`                  | `Time`                  | 自动刷新的相对时间，基于 Intl.RelativeTimeFormat                                    |
-| `@wuhu-vue-ui/ellipsis`              | `Ellipsis`              | 单行 / 多行文本省略，支持展开收起、溢出检测与悬浮提示                               |
-| `@wuhu-vue-ui/permission`            | `Permission`            | 组件 / 组合式函数 / 指令三种权限校验，支持 all / any 与 fallback                    |
-| `@wuhu-vue-ui/count-down`            | `CountDown`             | 目标时间或时长倒计时，支持暂停、重置、格式化与完成插槽                              |
-| `@wuhu-vue-ui/loading`               | `Loading`               | 5 种内置加载动画，支持全屏遮罩、插槽与命令式创建 / 销毁                             |
-| `@wuhu-vue-ui/view`                  | `View`                  | 可组合的 Header / Sider / Content / Footer 页面布局，支持折叠                       |
-| `@wuhu-vue-ui/exception`             | `Exception`             | 400 / 403 / 404 / 500 异常页，支持插图、插槽与自定义操作                            |
-| `@wuhu-vue-ui/empty`                 | `Empty`                 | 统一空状态占位，内置插图，支持自定义图片、尺寸与操作插槽                            |
-| `@wuhu-vue-ui/tooltip`               | `Tooltip`               | 统一悬浮 / 聚焦文字提示，提供组件与指令两种用法，自动翻转并 Teleport                |
-| `@wuhu-vue-ui/animated-tooltip`      | `AnimatedTooltip`       | 重叠头像组与弹簧物理悬浮提示卡，复用 Tooltip 并随指针实时倾斜与位移跟随             |
-| `@wuhu-vue-ui/img-comparison-slider` | `ImageComparisonSlider` | 可拖拽、触摸与键盘操作的图片对比滑块                                                |
-| `@wuhu-vue-ui/lens`                  | `Lens`                  | 圆形图片放大镜容器，支持悬浮跟随、默认聚焦位、静态锁定与自定义高清插槽              |
-| `@wuhu-vue-ui/image-accordion`       | `ImageAccordion`        | 悬停展开的图片手风琴，邻近面板渐变让位，支持展开、扩散、回弹与间距调节              |
-| `@wuhu-vue-ui/focus-cards`           | `FocusCards`            | 悬停 / 聚焦时突出单张卡片的图片网格，其余卡片模糊缩小                               |
-| `@wuhu-vue-ui/card-stack`            | `CardStack`             | 自动轮换的评价卡片堆叠，支持手动切换、暂停与自定义卡片内容                          |
-| `@wuhu-vue-ui/notch`                 | `Notch`                 | 灵动岛式分组控制栏，固定或内联展示，点击展开选项面板                                |
-| `@wuhu-vue-ui/ripple`                | `Ripple`                | Material 风格水波纹，提供组件、指令与组合式函数三种用法                             |
-| `@wuhu-vue-ui/cropper`               | `Cropper`               | 基于 Cropper.js 2 的图片裁剪，支持缩放、旋转、比例与导出                            |
-| `@wuhu-vue-ui/motion-group`          | `MotionGroup`           | 基于 TransitionGroup 的列表重排动画，内置 4 套预设                                  |
-| `@wuhu-vue-ui/slider-captcha`        | `SliderCaptcha`         | Canvas 拼图滑块验证码，支持拖拽、键盘操作与自定义背景                               |
-| `@wuhu-vue-ui/gradient-text`         | `GradientText`          | 线性 / 径向 / 锥形渐变文字，支持背景流动动画                                        |
-| `@wuhu-vue-ui/number-ticker`         | `NumberTicker`          | 逐位滚动的数字动画，支持千分位、前缀与小数                                          |
-| `@wuhu-vue-ui/marquee`               | `Marquee`               | 无缝循环的跑马灯容器，支持横向 / 纵向、反向与悬浮暂停                               |
-| `@wuhu-vue-ui/text-animate`          | `TextAnimate`           | 按字符 / 词组 / 行 / 整段错峰入场的文本动画，内置 10 套预设、视口触发与无障碍读屏   |
-| `@wuhu-vue-ui/typing-animation`      | `TypingAnimation`       | 逐字打字与回删动画，支持多词循环、三种光标样式与视口触发                            |
-| `@wuhu-vue-ui/sliding-highlight`     | `SlidingHighlight`      | 跟随悬浮 / 焦点的滑块高亮容器，支持任意直接子项与自定义样式                         |
-| `@wuhu-vue-ui/command-menu`          | `CommandMenu`           | 模态命令与搜索面板：v-model:open、分组过滤、SlidingHighlight 滑动高亮与焦点管理     |
-| `@wuhu-vue-ui/context-menu`          | `ContextMenu`           | 命令式右键菜单：多级嵌套子菜单、分组、快捷键、键盘导航与视口内自动定位              |
-| `@wuhu-vue-ui/radial-menu`           | `RadialMenu`            | 扇形轮盘式径向菜单：双层嵌套扇环、色板选择、数字快捷键、射线命中与右键唤起          |
-| `@wuhu-vue-ui/tiptap-editor`         | `TiptapEditor`          | 基于 Tiptap 的富文本编辑器，内置图片 / 视频 / 附件、表格、格式刷、AI 指令与实时预览 |
-| `@wuhu-vue-ui/code-editor`           | `CodeEditor`            | 基于 Monaco 的代码编辑器，支持 v-model:value、语言 / 主题切换与只读模式             |
-| `@wuhu-vue-ui/json-viewer`           | `JsonViewer`            | 基于 CodeEditor 的只读 JSON 查看器，自动格式化对象与 JSON 字符串                    |
-| `@wuhu-vue-ui/dock`                  | `Dock`                  | macOS 风格程序坞，支持四向布局、指针放大与插槽定制                                  |
-| `@wuhu-vue-ui/icon-picker`           | `IconPicker`            | 分组、搜索与虚拟滚动的图标选择器，支持类名与 VNode 图标                             |
-| `@wuhu-vue-ui/gantt`                 | `Gantt`                 | 层级任务、依赖、进度、里程碑、日 / 周 / 月视图与拖拽排期                            |
-| `@wuhu-vue-ui/org-tree`              | `OrgTree`               | 可缩放平移、拖拽改父级的组织架构图，支持右键菜单与节点插槽                          |
-| `@wuhu-vue-ui/file-viewer`           | `FileViewer`            | 图片、音视频、PDF、Office、Markdown、代码、EPUB 与压缩包预览                        |
-| `@wuhu-vue-ui/core`                  | —                       | 公共工具函数与 Vue composables（防抖、节流、复制等）                                |
+| 包                                   | 组件                    | 说明                                                                                 |
+| ------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------ |
+| `@wuhu-vue-ui/scrollbar`             | `Scrollbar`             | 模拟原生滚动行为，自定义滚动条，支持横向 / 纵向、拖拽与点击轨道                      |
+| `@wuhu-vue-ui/copy`                  | `Copy`                  | 剪贴板写入，`text` 支持同步 / 异步、成功 / 失败状态与降级方案                        |
+| `@wuhu-vue-ui/highlight`             | `Highlight`             | 安全的多关键词高亮，支持整词匹配、大小写与作用域插槽                                 |
+| `@wuhu-vue-ui/lazy-container`        | `LazyContainer`         | 基于 IntersectionObserver 的懒渲染与进入 / 离开事件                                  |
+| `@wuhu-vue-ui/resize-container`      | `ResizeContainer`       | 基于 ResizeObserver 的尺寸监听，支持防抖                                             |
+| `@wuhu-vue-ui/error-boundary`        | `ErrorBoundary`         | 捕获子组件渲染错误，提供默认回退与重置能力                                           |
+| `@wuhu-vue-ui/time`                  | `Time`                  | 自动刷新的相对时间，基于 Intl.RelativeTimeFormat                                     |
+| `@wuhu-vue-ui/ellipsis`              | `Ellipsis`              | 单行 / 多行文本省略，支持展开收起、溢出检测与悬浮提示                                |
+| `@wuhu-vue-ui/permission`            | `Permission`            | 组件 / 组合式函数 / 指令三种权限校验，支持 all / any 与 fallback                     |
+| `@wuhu-vue-ui/count-down`            | `CountDown`             | 目标时间或时长倒计时，支持暂停、重置、格式化与完成插槽                               |
+| `@wuhu-vue-ui/loading`               | `Loading`               | 5 种内置加载动画，支持全屏遮罩、插槽与命令式创建 / 销毁                              |
+| `@wuhu-vue-ui/view`                  | `View`                  | 可组合的 Header / Sider / Content / Footer 页面布局，支持折叠                        |
+| `@wuhu-vue-ui/exception`             | `Exception`             | 400 / 403 / 404 / 500 异常页，支持插图、插槽与自定义操作                             |
+| `@wuhu-vue-ui/empty`                 | `Empty`                 | 统一空状态占位，内置插图，支持自定义图片、尺寸与操作插槽                             |
+| `@wuhu-vue-ui/tooltip`               | `Tooltip`               | 统一悬浮 / 聚焦文字提示，提供组件与指令两种用法，自动翻转并 Teleport                 |
+| `@wuhu-vue-ui/animated-tooltip`      | `AnimatedTooltip`       | 重叠头像组与弹簧物理悬浮提示卡，复用 Tooltip 并随指针实时倾斜与位移跟随              |
+| `@wuhu-vue-ui/img-comparison-slider` | `ImageComparisonSlider` | 可拖拽、触摸与键盘操作的图片对比滑块                                                 |
+| `@wuhu-vue-ui/lens`                  | `Lens`                  | 圆形图片放大镜容器，支持悬浮跟随、默认聚焦位、静态锁定与自定义高清插槽               |
+| `@wuhu-vue-ui/image-accordion`       | `ImageAccordion`        | 悬停展开的图片手风琴，邻近面板渐变让位，支持展开、扩散、回弹与间距调节               |
+| `@wuhu-vue-ui/focus-cards`           | `FocusCards`            | 悬停 / 聚焦时突出单张卡片的图片网格，其余卡片模糊缩小                                |
+| `@wuhu-vue-ui/card-stack`            | `CardStack`             | 自动轮换的评价卡片堆叠，支持手动切换、暂停与自定义卡片内容                           |
+| `@wuhu-vue-ui/notch`                 | `Notch`                 | 灵动岛式分组控制栏，固定或内联展示，点击展开选项面板                                 |
+| `@wuhu-vue-ui/ripple`                | `Ripple`                | Material 风格水波纹，提供组件、指令与组合式函数三种用法                              |
+| `@wuhu-vue-ui/cropper`               | `Cropper`               | 基于 Cropper.js 2 的图片裁剪，支持缩放、旋转、比例与导出                             |
+| `@wuhu-vue-ui/motion-group`          | `MotionGroup`           | 基于 TransitionGroup 的列表重排动画，内置 4 套预设                                   |
+| `@wuhu-vue-ui/slider-captcha`        | `SliderCaptcha`         | Canvas 拼图滑块验证码，支持拖拽、键盘操作与自定义背景                                |
+| `@wuhu-vue-ui/gradient-text`         | `GradientText`          | 线性 / 径向 / 锥形渐变文字，支持背景流动动画                                         |
+| `@wuhu-vue-ui/number-ticker`         | `NumberTicker`          | 逐位滚动的数字动画，支持千分位、前缀与小数                                           |
+| `@wuhu-vue-ui/marquee`               | `Marquee`               | 无缝循环的跑马灯容器，支持横向 / 纵向、反向与悬浮暂停                                |
+| `@wuhu-vue-ui/text-animate`          | `TextAnimate`           | 按字符 / 词组 / 行 / 整段错峰入场的文本动画，内置 10 套预设、视口触发与无障碍读屏    |
+| `@wuhu-vue-ui/typing-animation`      | `TypingAnimation`       | 逐字打字与回删动画，支持多词循环、三种光标样式与视口触发                             |
+| `@wuhu-vue-ui/sliding-highlight`     | `SlidingHighlight`      | 跟随悬浮 / 焦点的滑块高亮容器，支持任意直接子项与自定义样式                          |
+| `@wuhu-vue-ui/command-menu`          | `CommandMenu`           | 模态命令与搜索面板：v-model:open、分组过滤、SlidingHighlight、虚拟化长列表与焦点管理 |
+| `@wuhu-vue-ui/context-menu`          | `ContextMenu`           | 命令式右键菜单：多级嵌套子菜单、分组、快捷键、键盘导航与视口内自动定位               |
+| `@wuhu-vue-ui/radial-menu`           | `RadialMenu`            | 扇形轮盘式径向菜单：双层嵌套扇环、色板选择、数字快捷键、射线命中与右键唤起           |
+| `@wuhu-vue-ui/tiptap-editor`         | `TiptapEditor`          | 基于 Tiptap 的富文本编辑器，内置图片 / 视频 / 附件、表格、格式刷、AI 指令与实时预览  |
+| `@wuhu-vue-ui/code-editor`           | `CodeEditor`            | 基于 Monaco 的代码编辑器，支持 v-model:value、语言 / 主题切换与只读模式              |
+| `@wuhu-vue-ui/json-viewer`           | `JsonViewer`            | 基于 CodeEditor 的只读 JSON 查看器，自动格式化对象与 JSON 字符串                     |
+| `@wuhu-vue-ui/dock`                  | `Dock`                  | macOS 风格程序坞，支持四向布局、指针放大与插槽定制                                   |
+| `@wuhu-vue-ui/icon-picker`           | `IconPicker`            | 分组、搜索与虚拟滚动的图标选择器，支持类名与 VNode 图标                              |
+| `@wuhu-vue-ui/gantt`                 | `Gantt`                 | 层级任务、依赖、进度、里程碑、日 / 周 / 月视图与拖拽排期                             |
+| `@wuhu-vue-ui/org-tree`              | `OrgTree`               | 可缩放平移、拖拽改父级的组织架构图，支持右键菜单与节点插槽                           |
+| `@wuhu-vue-ui/file-viewer`           | `FileViewer`            | 图片、音视频、PDF、Office、Markdown、代码、EPUB 与压缩包预览                         |
+| `@wuhu-vue-ui/core`                  | —                       | 公共工具函数与 Vue composables（防抖、节流、复制等）                                 |
 
 ## 技术栈
 

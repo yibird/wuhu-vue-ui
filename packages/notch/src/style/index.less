@@ -1,8 +1,12 @@
 @import './token.less';
 
 .w-notch {
+  /* Reserve the closed bar height; the shell is absolutely anchored inside so
+     the panel can grow upward or downward without moving the layout. */
+  position: relative;
   display: flex;
   width: 100%;
+  height: 44px;
   padding-right: 16px;
   padding-left: 16px;
   pointer-events: none;
@@ -28,41 +32,74 @@
     bottom: max(var(--w-notch-offset, 16px), env(safe-area-inset-bottom, 0px));
   }
 
-  &--start {
-    justify-content: flex-start;
+  &--start &__shell {
+    left: 0;
+    right: auto;
+    margin-right: 0;
+    margin-left: 0;
   }
 
-  &--center {
-    justify-content: center;
+  &--center &__shell {
+    right: 0;
+    left: 0;
+    margin-right: auto;
+    margin-left: auto;
   }
 
-  &--end {
-    justify-content: flex-end;
+  &--end &__shell {
+    right: 0;
+    left: auto;
+    margin-right: 0;
+    margin-left: auto;
+  }
+
+  &--open-top &__shell {
+    top: auto;
+    bottom: 0;
+  }
+
+  &--open-bottom &__shell {
+    top: 0;
+    bottom: auto;
   }
 
   &__shell {
+    position: absolute;
     display: flex;
+    width: max-content;
     align-items: center;
-    gap: 2px;
     max-width: 100%;
     padding: 4px;
+    overflow: hidden;
     color: var(--w-notch-text);
     pointer-events: auto;
     background: var(--w-notch-surface);
     border: 1px solid var(--w-notch-border);
     border-radius: var(--w-notch-radius);
-    box-shadow:
-      var(--w-notch-shadow),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-    backdrop-filter: blur(16px) saturate(1.2);
+    box-shadow: var(--w-notch-shadow);
+    transform-origin: 0 0;
   }
 
   &__shell.is-revealed {
-    animation: w-notch-reveal-bottom 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: w-notch-reveal-bottom 480ms cubic-bezier(0.22, 1.12, 0.36, 1) both;
   }
 
   &--top &__shell.is-revealed {
     animation-name: w-notch-reveal-top;
+  }
+
+  &__content {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    transform-origin: 0 0;
+  }
+
+  &__triggers {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
   }
 
   &__trigger {
@@ -103,11 +140,7 @@
     width: 1px;
     height: 18px;
     margin: 0 4px;
-    background-image: repeating-linear-gradient(
-      to bottom,
-      var(--w-notch-divider) 0 2px,
-      transparent 2px 4px
-    );
+    background: var(--w-notch-divider);
   }
 
   &__icon {
@@ -127,36 +160,29 @@
 
   &__panel {
     display: flex;
+    flex: none;
     flex-direction: column;
     gap: 2px;
-    min-width: 188px;
+    min-width: 160px;
     padding: 6px;
-    animation: w-notch-panel-in var(--w-notch-duration) var(--w-notch-easing);
-  }
-
-  &__panel-label {
-    padding: 4px 8px 6px;
-    color: var(--w-notch-muted);
-    font-size: 11px;
-    letter-spacing: 0.04em;
   }
 
   &__option {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 10px;
+    padding: 7px 9px;
     border: 1px solid transparent;
     border-radius: 9px;
     background: transparent;
-    color: #d4d4d4;
+    color: var(--w-notch-option-text);
     font: inherit;
     font-size: 13px;
     text-align: start;
     cursor: pointer;
     transition:
       color var(--w-notch-duration) var(--w-notch-easing),
-      background-color var(--w-notch-duration) var(--w-notch-easing);
+      background-color 220ms var(--w-notch-easing);
 
     &:hover {
       color: var(--w-notch-text);
@@ -170,8 +196,11 @@
 
     &.is-selected {
       color: var(--w-notch-text);
-      background: color-mix(in srgb, var(--w-notch-accent, #5a54f9) 22%, transparent);
-      border-color: color-mix(in srgb, var(--w-notch-accent, #5a54f9) 45%, transparent);
+      background: var(--w-notch-selected);
+    }
+
+    &.is-selected:hover {
+      background: var(--w-notch-selected-hover);
     }
   }
 
@@ -195,13 +224,13 @@
   from {
     opacity: 0;
     filter: blur(6px);
-    transform: translateY(18px) scale(0.98);
+    transform: translateY(calc(var(--w-notch-offset, 16px) + 20px));
   }
 
   to {
     opacity: 1;
     filter: blur(0);
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -209,31 +238,18 @@
   from {
     opacity: 0;
     filter: blur(6px);
-    transform: translateY(-18px) scale(0.98);
+    transform: translateY(calc((var(--w-notch-offset, 16px) + 20px) * -1));
   }
 
   to {
     opacity: 1;
     filter: blur(0);
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes w-notch-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-notch__shell.is-revealed,
-  .w-notch__panel {
+  .w-notch__shell.is-revealed {
     animation: none;
   }
 

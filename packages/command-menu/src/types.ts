@@ -106,6 +106,8 @@ export interface CommandMenuProps {
   height?: string | number
   /** Maximum height of the scrollable result list. Numbers are pixels. Defaults to 320. */
   maxHeight?: string | number
+  /** Virtualize long result lists with `@tanstack/vue-virtual`. Defaults to `false`. */
+  virtual?: boolean
   /** Overlay stacking order. Defaults to 1001. */
   zIndex?: number | string
   /** Teleport target. Pass `false` to disable teleporting and render in place. Defaults to `'body'`. */

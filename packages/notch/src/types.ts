@@ -57,17 +57,16 @@ export interface NotchProps {
   offset?: number
   /** Show the selected option label inside each trigger. */
   showSelectedValue?: boolean
-  /** Draw dotted dividers between groups. */
+  /** Draw solid dividers between groups. */
   showDividers?: boolean
   /** Close the panel after choosing an option. */
   closeOnSelect?: boolean
-  /** Accent color used for the selected option. */
+  /** Accent color used for the selected option indicator dot. */
   accentColor?: string
   /** Play the entrance animation on mount. */
   reveal?: boolean
   /** Pin the bar to the viewport edge (`true`) or keep it inline. */
   fixed?: boolean
-  ariaLabel?: string
   classes?: NotchClasses
   styles?: NotchStyles
 }

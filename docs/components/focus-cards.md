@@ -15,14 +15,13 @@
 
 ### Props
 
-| 属性                 | 类型               | 默认值       | 说明                               |
-| -------------------- | ------------------ | ------------ | ---------------------------------- |
-| `cards`              | `FocusCardItem[]`  | —（必填）    | 卡片列表                           |
-| `columns`            | `number`           | `3`          | 宽屏列数                           |
-| `gap`                | `number`           | `20`         | 网格间距（px）                     |
-| `height`             | `string \| number` | `320`        | 卡片高度，数字按 px                |
-| `ariaLabel`          | `string`           | `'聚焦卡片'` | 网格的可访问名称                   |
-| `classes` / `styles` | —                  | —            | `root`、`card`、`image`、`overlay` |
+| 属性                 | 类型               | 默认值    | 说明                               |
+| -------------------- | ------------------ | --------- | ---------------------------------- |
+| `cards`              | `FocusCardItem[]`  | —（必填） | 卡片列表                           |
+| `columns`            | `number`           | `3`       | 宽屏列数                           |
+| `gap`                | `number`           | `20`      | 网格间距（px）                     |
+| `height`             | `string \| number` | `320`     | 卡片高度，数字按 px                |
+| `classes` / `styles` | —                  | —         | `root`、`card`、`image`、`overlay` |
 
 `FocusCardItem`：`{ id?, title, src, alt? }`。
 

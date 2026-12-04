@@ -48,6 +48,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
+    "@tanstack/vue-virtual": "^3.13.47",
     "@wuhu-vue-ui/core": "workspace:*",
     "@wuhu-vue-ui/empty": "workspace:*",
     "@wuhu-vue-ui/sliding-highlight": "workspace:*",

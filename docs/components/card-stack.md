@@ -15,18 +15,17 @@
 
 ### Props
 
-| 属性                 | 类型               | 默认值       | 说明                             |
-| -------------------- | ------------------ | ------------ | -------------------------------- |
-| `items`              | `CardStackItem[]`  | —（必填）    | 初始堆叠顺序，最后一张在最前轮换 |
-| `offset`             | `number`           | `10`         | 卡片之间的垂直偏移（px）         |
-| `scaleFactor`        | `number`           | `0.06`       | 每层卡片的缩放差                 |
-| `interval`           | `number`           | `5000`       | 自动轮换间隔（ms）               |
-| `width`              | `string \| number` | `384`        | 卡片宽度，数字按 px              |
-| `height`             | `string \| number` | `240`        | 卡片高度，数字按 px              |
-| `autoplay`           | `boolean`          | `true`       | 是否自动轮换                     |
-| `pauseOnHover`       | `boolean`          | `true`       | 悬停 / 聚焦时暂停                |
-| `ariaLabel`          | `string`           | `'卡片堆叠'` | 堆叠区域的可访问名称             |
-| `classes` / `styles` | —                  | —            | `root`、`card` 语义化样式入口    |
+| 属性                 | 类型               | 默认值    | 说明                             |
+| -------------------- | ------------------ | --------- | -------------------------------- |
+| `items`              | `CardStackItem[]`  | —（必填） | 初始堆叠顺序，最后一张在最前轮换 |
+| `offset`             | `number`           | `10`      | 卡片之间的垂直偏移（px）         |
+| `scaleFactor`        | `number`           | `0.06`    | 每层卡片的缩放差                 |
+| `interval`           | `number`           | `5000`    | 自动轮换间隔（ms）               |
+| `width`              | `string \| number` | `384`     | 卡片宽度，数字按 px              |
+| `height`             | `string \| number` | `240`     | 卡片高度，数字按 px              |
+| `autoplay`           | `boolean`          | `true`    | 是否自动轮换                     |
+| `pauseOnHover`       | `boolean`          | `true`    | 悬停 / 聚焦时暂停                |
+| `classes` / `styles` | —                  | —         | `root`、`card` 语义化样式入口    |
 
 `CardStackItem`：`{ id?, name, designation?, content? }`。
 

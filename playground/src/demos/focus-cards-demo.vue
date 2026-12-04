@@ -27,7 +27,7 @@ function handleSelect(card: FocusCardItem) {
     wide
   >
     <div class="focus-cards-demo">
-      <FocusCards :cards="cards" aria-label="风景画廊" @select="handleSelect" />
+      <FocusCards :cards="cards" @select="handleSelect" />
       <p class="hint">{{ selected }}</p>
     </div>
   </DemoCard>

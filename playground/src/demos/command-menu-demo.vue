@@ -65,6 +65,15 @@ const items: CommandMenuItem[] = [
   },
 ]
 
+const virtualOpen = ref(false)
+const virtualSelected = ref<CommandMenuKey>()
+const virtualItems: CommandMenuItem[] = Array.from({ length: 600 }, (_, index) => ({
+  key: `virtual-${index}`,
+  label: `命令 ${String(index + 1).padStart(3, '0')}`,
+  description: index % 5 === 0 ? `第 ${index + 1} 条命令` : undefined,
+  group: `第 ${Math.floor(index / 100) + 1} 组`,
+}))
+
 function handleSelect(item: CommandMenuItem) {
   feedback.value = `已执行「${item.label}」（${String(item.key)}）`
 }
@@ -135,6 +144,32 @@ function handleCustomClose(reason: CommandMenuCloseReason) {
           <span>Enter 执行 · ↑ ↓ 滑动切换 · Esc 退出</span>
         </template>
       </CommandMenu>
+    </DemoCard>
+
+    <DemoCard
+      title="虚拟化长列表"
+      description="开启 virtual 后，600 条命令只渲染可视窗口内的行；筛选、悬停与键盘导航保持可用。"
+      wide
+    >
+      <div class="command-demo-bar">
+        <button
+          type="button"
+          class="button button--primary button--small"
+          @click="virtualOpen = true"
+        >
+          打开 600 条命令
+        </button>
+        <span class="hint">滚动列表观察真实渲染行数，输入关键词可快速过滤</span>
+      </div>
+
+      <CommandMenu
+        v-model:open="virtualOpen"
+        v-model:value="virtualSelected"
+        :items="virtualItems"
+        virtual
+        placeholder="搜索 600 条命令..."
+        @select="handleSelect"
+      />
     </DemoCard>
   </div>
 </template>

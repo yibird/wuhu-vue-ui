@@ -39,8 +39,6 @@ export interface FocusCardsProps {
   gap?: number
   /** Card height. Number values are treated as pixels. */
   height?: number | string
-  /** Accessible name of the grid. */
-  ariaLabel?: string
   classes?: FocusCardsClasses
   styles?: FocusCardsStyles
 }

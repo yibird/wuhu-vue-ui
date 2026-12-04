@@ -12,6 +12,7 @@ import {
   type ComponentPublicInstance,
   type CSSProperties,
 } from 'vue'
+import { useVirtualizer, type Rect, type Virtualizer } from '@tanstack/vue-virtual'
 import { toCssUnit, useControllableState, useDismissable } from '@wuhu-vue-ui/core'
 import { Empty } from '@wuhu-vue-ui/empty'
 import { SlidingHighlight, type SlidingHighlightInstance } from '@wuhu-vue-ui/sliding-highlight'
@@ -46,6 +47,7 @@ const props = withDefaults(defineProps<CommandMenuProps>(), {
   width: 500,
   height: undefined,
   maxHeight: 320,
+  virtual: false,
   zIndex: 1001,
   teleportTo: 'body',
   classes: undefined,
@@ -118,6 +120,87 @@ const { groups, flatItems, enabledItems, optionIds, optionIndexes } = useCommand
   uid,
 })
 
+const listRef = ref<HTMLElement | null>(null)
+
+type VirtualRowSource =
+  | { type: 'label'; key: string; label: string; groupIndex: number }
+  | { type: 'item'; key: string; item: CommandMenuItem; groupIndex: number }
+
+/**
+ * Group labels and items share one flat row list so virtualization keeps them
+ * in visual order without measuring each group separately.
+ */
+const virtualRowSource = computed<VirtualRowSource[]>(() => {
+  const rows: VirtualRowSource[] = []
+
+  groups.value.forEach((group, groupIndex) => {
+    if (group.label) {
+      rows.push({ type: 'label', key: `label:${group.key}`, label: group.label, groupIndex })
+    }
+
+    for (const item of group.items) {
+      rows.push({ type: 'item', key: `item:${item.key}`, item, groupIndex })
+    }
+  })
+
+  return rows
+})
+
+/**
+ * Keep a usable viewport when the browser (or jsdom) has not measured the
+ * scroll container, mirroring the fallback used by IconPicker.
+ */
+function observeElementRect(
+  instance: Virtualizer<HTMLElement, Element>,
+  callback: (rect: Rect) => void,
+): (() => void) | undefined {
+  const element = instance.scrollElement
+  if (!element) return
+
+  const measure = () => {
+    const rect = element.getBoundingClientRect()
+    callback({
+      width: rect.width || 500,
+      height: rect.height || (typeof props.maxHeight === 'number' ? props.maxHeight : 320),
+    })
+  }
+
+  measure()
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }
+}
+
+const virtualizerOptions = computed(() => ({
+  count: props.virtual ? virtualRowSource.value.length : 0,
+  getScrollElement: () => (props.virtual ? listRef.value : null),
+  estimateSize: (index: number) => (virtualRowSource.value[index]?.type === 'label' ? 30 : 48),
+  overscan: 6,
+  observeElementRect,
+  initialRect: {
+    width: 500,
+    height: typeof props.maxHeight === 'number' ? props.maxHeight : 320,
+  },
+}))
+
+const listVirtualizer = useVirtualizer(virtualizerOptions)
+
+const virtualRows = computed(() =>
+  listVirtualizer.value.getVirtualItems().map((row) => {
+    const source = virtualRowSource.value[row.index]!
+    return { ...source, index: row.index, start: row.start }
+  }),
+)
+
+const virtualTotalSize = computed(() => listVirtualizer.value.getTotalSize())
+
+function measureVirtualRow(element: Element | ComponentPublicInstance | null) {
+  if (element instanceof HTMLElement) listVirtualizer.value.measureElement(element)
+}
+
 function updateQuery(value: string) {
   if (query.value === value) return
   query.value = value
@@ -132,6 +215,7 @@ function selectItem(item: CommandMenuItem) {
 }
 
 function getListElement(): HTMLElement | undefined {
+  if (props.virtual) return listRef.value ?? undefined
   const el = slidingHighlightRef.value?.$el
   return el instanceof HTMLElement ? el : undefined
 }
@@ -156,8 +240,24 @@ const {
   composing,
   inputEl: () => searchRef.value?.inputRef,
   listEl: getListElement,
-  slidingHighlight: () => slidingHighlightRef.value,
+  slidingHighlight: () => (props.virtual ? null : slidingHighlightRef.value),
   onSelect: selectItem,
+})
+
+watch(highlightKey, async (key) => {
+  if (!props.virtual || key === null) return
+
+  const rowIndex = virtualRowSource.value.findIndex(
+    (row) => row.type === 'item' && row.item.key === key,
+  )
+  if (rowIndex < 0) return
+
+  listVirtualizer.value.scrollToIndex(rowIndex, { align: 'auto' })
+  await nextTick()
+})
+
+watch(query, () => {
+  if (props.virtual && listRef.value) listRef.value.scrollTop = 0
 })
 
 function groupHeadingId(index: number): string {
@@ -368,7 +468,66 @@ defineExpose<CommandMenuExpose>({
             @compositionend="handleCompositionEnd"
           />
 
+          <div
+            v-if="props.virtual"
+            :id="`${uid}-listbox`"
+            ref="listRef"
+            class="w-command-menu__list w-command-menu__list--virtual"
+            :class="props.classes?.list"
+            :style="[listStyle, props.styles?.list]"
+            role="listbox"
+            aria-label="搜索命令"
+            @mouseleave="clearHover"
+            @mouseover="handleListMouseOver"
+            @mouseup="handleListMouseUp"
+          >
+            <div
+              v-if="flatItems.length > 0"
+              class="w-command-menu__virtual"
+              :style="{ height: `${virtualTotalSize}px` }"
+            >
+              <div
+                v-for="row in virtualRows"
+                :key="row.key"
+                :ref="measureVirtualRow"
+                class="w-command-menu__virtual-row"
+                :class="`w-command-menu__virtual-row--${row.type}`"
+                :data-index="row.index"
+                :style="{ transform: `translateY(${row.start}px)` }"
+              >
+                <div
+                  v-if="row.type === 'label'"
+                  class="w-command-menu__group-label"
+                  :class="props.classes?.groupLabel"
+                  :style="props.styles?.groupLabel"
+                >
+                  {{ row.label }}
+                </div>
+
+                <CommandMenuItemRow
+                  v-else
+                  :id="optionIds.get(row.item.key)"
+                  :item="row.item"
+                  :index="optionIndexes.get(row.item.key) ?? 0"
+                  :active="row.item.key === highlightKey"
+                  :hovered="row.item.key === hoveredKey"
+                  :selected="row.item.key === props.value"
+                  :disabled="isItemDisabled(row.item)"
+                  :item-class="props.classes?.item"
+                  :item-style="props.styles?.item"
+                  @hover="handleItemHover"
+                  @select="selectItem"
+                >
+                  <template v-if="slots.item" #default="slotProps">
+                    <slot name="item" v-bind="slotProps" />
+                  </template>
+                </CommandMenuItemRow>
+              </div>
+            </div>
+          </div>
+
           <SlidingHighlight
+            v-else
             :id="`${uid}-listbox`"
             ref="slidingHighlightRef"
             :inset="0"

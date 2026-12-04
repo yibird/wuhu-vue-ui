@@ -28,7 +28,11 @@
 
 ## 自定义搜索（拼音、模糊匹配等）
 
-`filter` 接收菜单项与归一化后的查询词（已 trim 并转小写），返回 `true` 保留该项。需要拼音搜索时由使用方传入自定义函数：
+`filter` 接收菜单项与归一化后的查询词（已 trim 并转小写），返回 `true` 保留该项。下面的示例把全拼写入 `keywords`，并用字符顺序匹配（子序列）实现首字母缩写与宽松模糊搜索，输入 `gzt`、`yhg` 或「设置」都能命中：
+
+<demo vue="../demos/command-menu/filter.vue" />
+
+需要更完整的拼音能力时，可结合 `pinyin-pro` 等库生成全拼与首字母：
 
 ```vue
 <script setup lang="ts">
@@ -55,6 +59,12 @@ function filter(item: CommandMenuItem, query: string) {
 </template>
 ```
 
+## 虚拟化长列表
+
+命令数量达到数百甚至上千条时，设置 `virtual` 开启 `@tanstack/vue-virtual`：分组标题与命令项共享同一虚拟行序列，只渲染可视窗口内的行，筛选、滚动与键盘导航保持可用；键盘高亮会自动滚动到窗口外的目标项。虚拟模式下列表不再使用 SlidingHighlight，高亮背景由行自身状态表达。
+
+<demo vue="../demos/command-menu/virtual.vue" />
+
 ## API
 
 ### Props
@@ -73,6 +83,7 @@ function filter(item: CommandMenuItem, query: string) {
 | `width`         | `string \| number`               | `500`           | 面板宽度，数字按 px                                   |
 | `height`        | `string \| number`               | —               | 面板高度，数字按 px；默认自适应并由 `max-height` 限制 |
 | `maxHeight`     | `string \| number`               | `320`           | 结果列表最大高度，数字按 px                           |
+| `virtual`       | `boolean`                        | `false`         | 使用 `@tanstack/vue-virtual` 虚拟化长列表             |
 | `zIndex`        | `number \| string`               | `1001`          | 遮罩层层级                                            |
 | `teleportTo`    | `string \| HTMLElement \| false` | `'body'`        | Teleport 目标；传 `false` 禁用 Teleport 原地渲染      |
 | `classes`       | `CommandMenuClasses`             | —               | 语义化类名，按内部部件注入                            |
@@ -80,7 +91,26 @@ function filter(item: CommandMenuItem, query: string) {
 
 `classes` / `styles` 支持的部件键：`overlay`、`backdrop`、`panel`、`header`、`search`、`input`、`clear`、`list`、`group`、`groupLabel`、`item`、`empty`、`footer`。
 
+启用 `virtual` 后，结果列表由 `@tanstack/vue-virtual` 按可视窗口渲染，适合上千条命令；此时列表容器不再使用 SlidingHighlight，悬停与键盘高亮由行自身的背景状态表达，键盘导航会自动滚动到渲染窗口之外的目标项。
+
 组件设置了 `inheritAttrs: false`，使用方的 `class`、`style`、`data-*` 与 `aria-label` 会落到对话面板 `.w-command-menu__panel`。
+
+### CommandMenuItem
+
+`items` 数组中的每个命令项结构如下：
+
+| 字段          | 类型                  | 必填 | 说明                                             |
+| ------------- | --------------------- | ---- | ------------------------------------------------ |
+| `key`         | `string \| number`    | 是   | 唯一标识，用于选择、`v-model:value` 与 ARIA 关联 |
+| `label`       | `string`              | 是   | 主文本，也是默认搜索来源                         |
+| `description` | `string`              | 否   | 副文本，显示在标签下方并参与搜索                 |
+| `group`       | `string`              | 否   | 分组名称；相同 `group` 的相邻项会合并渲染        |
+| `icon`        | `Component \| string` | 否   | 行首图标，支持 Vue 组件或短字符                  |
+| `keywords`    | `string[]`            | 否   | 额外搜索词，可用于别名、拼音、翻译等             |
+| `shortcut`    | `string`              | 否   | 右侧快捷键提示，仅展示不绑定按键                 |
+| `disabled`    | `boolean`             | 否   | 禁用后仍渲染，但跳过键盘导航与选择               |
+
+自定义过滤函数类型为 `CommandMenuFilter = (item: CommandMenuItem, query: string) => boolean`，`query` 已 trim 并转小写。
 
 ### Emits
 

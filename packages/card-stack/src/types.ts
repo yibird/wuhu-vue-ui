@@ -43,8 +43,6 @@ export interface CardStackProps {
   autoplay?: boolean
   /** Pause auto-rotation while hovering or focusing inside the stack. */
   pauseOnHover?: boolean
-  /** Accessible name of the stack. */
-  ariaLabel?: string
   classes?: CardStackClasses
   styles?: CardStackStyles
 }

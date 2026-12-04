@@ -204,6 +204,9 @@ importers:
 
   packages/command-menu:
     dependencies:
+      '@tanstack/vue-virtual':
+        specifier: ^3.13.47
+        version: 3.13.47(vue@3.5.44(typescript@5.9.3))
       '@wuhu-vue-ui/core':
         specifier: workspace:*
         version: link:../core

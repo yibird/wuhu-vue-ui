@@ -154,6 +154,28 @@
     scrollbar-color: color-mix(in srgb, var(--w-command-menu-text) 20%, transparent) transparent;
   }
 
+  /* Virtualized rows keep the same padding while positions are transform-driven. */
+  &__virtual {
+    position: relative;
+    width: 100%;
+  }
+
+  &__virtual-row {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    will-change: transform;
+  }
+
+  /* Without SlidingHighlight, virtual rows carry the active background themselves. */
+  &__list--virtual .w-command-menu__item {
+    &.is-hovered:not(.is-disabled),
+    &.is-active:not(.is-disabled) {
+      background-color: color-mix(in srgb, var(--w-command-menu-text) 7.5%, transparent);
+    }
+  }
+
   /* SlidingHighlight gliding pill behind hovered / active command items. */
   &__highlight-pill {
     border-radius: 8px;

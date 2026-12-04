@@ -49,7 +49,7 @@ function togglePause() {
   >
     <div class="card-stack-demo">
       <div class="card-stack-demo__stage">
-        <CardStack ref="stack" :items="cards" :interval="4200" aria-label="用户评价" />
+        <CardStack ref="stack" :items="cards" :interval="4200" />
       </div>
 
       <div class="card-stack-demo__actions">

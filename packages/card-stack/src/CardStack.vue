@@ -16,7 +16,6 @@ const props = withDefaults(defineProps<CardStackProps>(), {
   height: 240,
   autoplay: true,
   pauseOnHover: true,
-  ariaLabel: '卡片堆叠',
   classes: undefined,
   styles: undefined,
 })
@@ -161,7 +160,7 @@ defineExpose<CardStackExpose>({
     :class="props.classes?.root"
     :style="[rootStyle, props.styles?.root]"
     role="group"
-    :aria-label="props.ariaLabel"
+    aria-label="卡片堆叠"
     @pointerenter="handlePointerEnter"
     @pointerleave="handlePointerLeave"
     @focusin="handleFocusIn"
