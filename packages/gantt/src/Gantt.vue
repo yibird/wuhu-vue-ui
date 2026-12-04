@@ -78,7 +78,6 @@ const props = withDefaults(defineProps<GanttProps>(), {
   locale: 'zh-CN',
   loading: false,
   scrollToToday: false,
-  ariaLabel: '甘特图',
   expandLabel: '展开',
   collapseLabel: '收起',
   taskHeaderText: '任务',
@@ -345,7 +344,7 @@ function barAriaLabel(view: RowView): string {
   const end = format(view.row.end)
   const dates = start === end ? start : `${start} - ${end}`
   const progress = progressShown ? ` ${view.row.progress}%` : ''
-  const name = view.row.task.ariaLabel ?? view.row.task.name
+  const name = view.row.task.name
   return `${name}${progress}, ${dates}`.trim()
 }
 
@@ -605,7 +604,7 @@ defineExpose({
         class="w-gantt__canvas"
         :style="canvasStyle"
         role="treegrid"
-        :aria-label="ariaLabel"
+        aria-label="甘特图"
         :aria-rowcount="rows.length + 1"
         :aria-colcount="2"
       >

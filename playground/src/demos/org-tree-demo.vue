@@ -195,17 +195,12 @@ function handleSelect(key: OrgTreeId | null) {
           @node-drag-end="handleDragEnd"
           @update:selected-key="handleSelect"
         >
-          <template #node="{ node, depth, expanded }">
+          <template #node="{ node, depth }">
             <span class="org-node" :class="{ 'is-root': depth === 0 }">
               <span class="org-node__avatar" aria-hidden="true">{{ initials(node.label) }}</span>
               <span class="org-node__body">
                 <strong class="org-node__label">{{ node.label }}</strong>
-                <small class="org-node__meta">
-                  {{ node.role ?? '成员' }}
-                  <template v-if="node.children?.length">
-                    · {{ expanded ? '已展开' : '已收起' }}
-                  </template>
-                </small>
+                <small class="org-node__meta">{{ node.role ?? '成员' }}</small>
               </span>
             </span>
           </template>

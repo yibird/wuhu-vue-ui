@@ -40,10 +40,6 @@
     cursor: grabbing;
   }
 
-  &.is-panning &__canvas {
-    will-change: transform;
-  }
-
   &.is-node-dragging &__viewport {
     cursor: default;
   }
@@ -141,11 +137,17 @@
     box-shadow: var(--w-org-tree-menu-shadow);
   }
 
+  &__node.is-drop-target {
+    z-index: 4;
+  }
+
   &__node.is-drop-target > &__node-head > &__node-card {
-    border-color: var(--w-org-tree-accent);
-    border-style: dashed;
-    background: color-mix(in srgb, var(--w-org-tree-accent) 8%, var(--w-org-tree-card-bg));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--w-org-tree-accent) 14%, transparent);
+    z-index: 4;
+    border-color: transparent;
+    outline: 2px dashed var(--w-org-tree-accent);
+    outline-offset: 1px;
+    background: color-mix(in srgb, var(--w-org-tree-accent) 7%, var(--w-org-tree-card-bg));
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--w-org-tree-accent) 14%, transparent);
   }
 
   /* Expand trigger sits on the connector stem, outside the node card. */

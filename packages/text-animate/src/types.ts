@@ -71,11 +71,6 @@ export interface TextAnimateProps {
    */
   threshold?: number | number[]
   /**
-   * Render a screen-reader-only copy of the unbroken text and mark visual
-   * animated segments `aria-hidden="true"`. Defaults to `true`.
-   */
-  accessible?: boolean
-  /**
    * Optional CSS easing function override for segment animations.
    */
   easing?: string

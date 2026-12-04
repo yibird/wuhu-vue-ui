@@ -33,9 +33,9 @@ defineOptions({
 
 const props = withDefaults(defineProps<ContextMenuProps>(), {
   open: undefined,
+  size: 'medium',
   closeOnSelect: true,
   restoreFocus: true,
-  ariaLabel: '上下文菜单',
 })
 
 const emit = defineEmits<{
@@ -59,6 +59,8 @@ const submenuRefs = new Map<number, HTMLElement>()
 const itemRefs = new Map<string, HTMLElement>()
 const triggerEl = shallowRef<HTMLElement | null>(null)
 const position = ref<MenuPosition>({ x: 0, y: 0 })
+const rawPoint = ref<MenuPosition>({ x: 0, y: 0 })
+const placement = ref<'bottom' | 'top'>('bottom')
 const resolvedItems = shallowRef<ContextMenuItem[] | null>(null)
 const baseId = useId()
 let runId = 0
@@ -132,13 +134,15 @@ function beginOpen(point: MenuPosition, items: ContextMenuItem[], trigger?: HTML
   if (typeof props.items === 'function') resolvedItems.value = items
   if (trigger) triggerEl.value = trigger
   else if (!isOpen.value || !triggerEl.value) triggerEl.value = getActiveElement()
+  rawPoint.value = { x: point.x, y: point.y }
   position.value = { x: point.x, y: point.y }
+  placement.value = 'bottom'
   tree.reset()
 
   const wasOpen = isOpen.value
   openState.setValue(true)
-  // Already-open menus do not re-trigger the watch, so schedule explicitly.
-  if (wasOpen) scheduleOpen()
+  // Already-open menus do not re-trigger the watch, so schedule explicitly and replay enter motion.
+  if (wasOpen) scheduleOpen(true)
 }
 
 function openMenu(event: MouseEvent) {
@@ -167,6 +171,7 @@ function close() {
 function closeInternal() {
   if (!isOpen.value) return
   runId++
+  menuRef.value?.classList.remove('w-context-menu--reopen')
   openState.setValue(false)
   tree.reset()
 }
@@ -183,19 +188,36 @@ function closeWithRestore() {
 function clampPosition() {
   const menu = menuRef.value
   if (!menu) return
-  position.value = clampRootMenuPosition(position.value, menu)
+  const clamped = clampRootMenuPosition(position.value, menu)
+  position.value = clamped
+  placement.value = clamped.y < rawPoint.value.y - 4 ? 'top' : 'bottom'
+}
+
+function replayOpenAnimation() {
+  const menu = menuRef.value
+  if (!menu) return
+  menu.classList.remove('w-context-menu--reopen')
+  void menu.offsetWidth
+  menu.classList.add('w-context-menu--reopen')
+}
+
+function handleAnimationEnd(event: AnimationEvent) {
+  if (event.target === menuRef.value) {
+    menuRef.value?.classList.remove('w-context-menu--reopen')
+  }
 }
 
 function focusMenu() {
   menuRef.value?.focus()
 }
 
-function scheduleOpen() {
+function scheduleOpen(replay = false) {
   const id = ++runId
   nextTick(() => {
     if (unmounted || id !== runId || !isOpen.value) return
     if (!triggerEl.value) triggerEl.value = getActiveElement()
     clampPosition()
+    if (replay) replayOpenAnimation()
     focusMenu()
     emit('open', {
       x: position.value.x,
@@ -272,15 +294,17 @@ defineExpose<ContextMenuExpose>({
       <div
         v-if="shouldRender"
         ref="menuRef"
+        aria-label="上下文菜单"
         v-bind="restAttrs"
         class="w-context-menu"
-        :class="[attrs.class, props.classes?.root]"
+        :class="[`w-context-menu--${props.size}`, attrs.class, props.classes?.root]"
         :style="[menuStyle, attrs.style, props.styles?.root]"
+        :data-placement="placement"
         role="menu"
         aria-orientation="vertical"
-        :aria-label="props.ariaLabel"
         :aria-activedescendant="tree.activeItemId.value"
         tabindex="-1"
+        @animationend="handleAnimationEnd"
         @keydown="handleKeydown"
         @pointerenter="tree.handlePanelPointerEnter(0)"
         @contextmenu.prevent.stop
@@ -312,7 +336,7 @@ defineExpose<ContextMenuExpose>({
         <div
           :ref="(el) => registerSubmenuRef(depth, el)"
           class="w-context-menu w-context-menu--submenu"
-          :class="[props.classes?.root, props.classes?.submenu]"
+          :class="[`w-context-menu--${props.size}`, props.classes?.root, props.classes?.submenu]"
           :style="[
             submenuStyle(depth, submenu.position),
             props.styles?.root,

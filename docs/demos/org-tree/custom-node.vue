@@ -52,7 +52,7 @@ function handleAction(node: OrgTreeNode) {
       :min-height="320"
       center
     >
-      <template #node="{ node, depth, expanded }">
+      <template #node="{ node, depth }">
         <span class="org-node" :class="{ 'is-root': depth === 0 }">
           <span class="org-node__avatar" aria-hidden="true">{{ initials(node.label) }}</span>
           <span class="org-node__body">
@@ -60,9 +60,6 @@ function handleAction(node: OrgTreeNode) {
             <span class="org-node__meta">
               {{ node.role }}
               <template v-if="node.headcount"> · {{ node.headcount }} 人</template>
-              <template v-if="node.children?.length">
-                · {{ expanded ? '已展开' : '已收起' }}
-              </template>
             </span>
           </span>
           <button

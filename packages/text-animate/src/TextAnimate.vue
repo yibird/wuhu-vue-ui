@@ -37,7 +37,6 @@ const props = withDefaults(defineProps<TextAnimateProps>(), {
   once: false,
   rootMargin: '0px',
   threshold: 0,
-  accessible: true,
   easing: undefined,
   disabled: false,
   segmentClass: undefined,
@@ -322,12 +321,8 @@ defineExpose<TextAnimateExpose>({
 
 <template>
   <component :is="as" ref="rootRef" :class="rootClasses" :style="rootStyle">
-    <span v-if="accessible" class="w-text-animate__sr-only">{{ resolvedText }}</span>
-    <span
-      :key="playKey"
-      class="w-text-animate__visual"
-      :aria-hidden="accessible ? 'true' : undefined"
-    >
+    <span class="w-text-animate__sr-only">{{ resolvedText }}</span>
+    <span :key="playKey" class="w-text-animate__visual" aria-hidden="true">
       <template v-for="item in segments" :key="item.key">
         <br v-if="item.kind === 'break'" />
         <span v-else-if="item.kind === 'space'" class="w-text-animate__space">{{ item.text }}</span>

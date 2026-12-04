@@ -11,6 +11,7 @@
     "prebuild": "node ../scripts/generate-file-viewer-samples.mjs --docs-only"
   },
   "dependencies": {
+    "@wuhu-vue-ui/card-stack": "workspace:*",
     "@wuhu-vue-ui/command-menu": "workspace:*",
     "@wuhu-vue-ui/context-menu": "workspace:*",
     "@wuhu-vue-ui/copy": "workspace:*",
@@ -18,6 +19,7 @@
     "@wuhu-vue-ui/error-boundary": "workspace:*",
     "@wuhu-vue-ui/exception": "workspace:*",
     "@wuhu-vue-ui/file-viewer": "workspace:*",
+    "@wuhu-vue-ui/focus-cards": "workspace:*",
     "@wuhu-vue-ui/gantt": "workspace:*",
     "@wuhu-vue-ui/gradient-text": "workspace:*",
     "@wuhu-vue-ui/highlight": "workspace:*",
@@ -29,6 +31,7 @@
     "@wuhu-vue-ui/lens": "workspace:*",
     "@wuhu-vue-ui/loading": "workspace:*",
     "@wuhu-vue-ui/motion-group": "workspace:*",
+    "@wuhu-vue-ui/notch": "workspace:*",
     "@wuhu-vue-ui/number-ticker": "workspace:*",
     "@wuhu-vue-ui/org-tree": "workspace:*",
     "@wuhu-vue-ui/resize-container": "workspace:*",

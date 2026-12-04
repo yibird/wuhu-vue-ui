@@ -2,7 +2,7 @@
 
 一套面向复杂业务场景的 Vue 3 组件库。采用 pnpm monorepo 组织，一个组件一个独立包，使用 TypeScript、Less、设计令牌（Design Tokens）、Vite+ 与 Husky 构建。
 
-- 38 个业务组件，覆盖滚动、复制、高亮、懒加载、尺寸监听、错误边界、相对时间、文本省略、权限控制、倒计时、加载动画、页面布局、异常页、空状态、文字提示、水波纹、图片对比、图片手风琴、图片裁剪、列表重排、滑块验证、渐变文字、滚动数字、跑马灯、文本动画、打字动画、滑块高亮、命令面板、搜索面板、右键菜单、富文本编辑、代码编辑、JSON 查看、程序坞、图标选择、组织架构图、文件预览与甘特图。
+- 43 个业务组件，覆盖滚动、复制、高亮、懒加载、尺寸监听、错误边界、相对时间、文本省略、权限控制、倒计时、加载动画、页面布局、异常页、空状态、文字提示、水波纹、图片对比、图片手风琴、聚焦卡片、图片裁剪、列表重排、滑块验证、渐变文字、滚动数字、跑马灯、文本动画、打字动画、滑块高亮、卡片堆叠、命令面板、搜索面板、右键菜单、径向菜单、灵动岛、富文本编辑、代码编辑、JSON 查看、程序坞、图标选择、组织架构图、文件预览与甘特图。
 - 每个包只将 `vue` 作为 peer dependency；`@wuhu-vue-ui/cropper` 使用 `cropperjs` 提供裁剪能力，`@wuhu-vue-ui/icon-picker` 与 `@wuhu-vue-ui/gantt` 使用 `@tanstack/vue-virtual` 提供虚拟滚动，`@wuhu-vue-ui/tiptap-editor` 使用 Tiptap 提供富文本能力，`@wuhu-vue-ui/code-editor` 将 `monaco-editor` 作为可选 peer dependency。拼音等自定义搜索由使用方通过 `CommandMenu` 的 `filter` 注入。
 - 样式基于 `--w-*` CSS 变量，内置亮色 / 暗色主题，可按项目品牌覆盖。
 - 单包构建自动注入自身样式，无需手动引入组件 CSS。
@@ -27,9 +27,13 @@
 | `@wuhu-vue-ui/exception`             | `Exception`             | 400 / 403 / 404 / 500 异常页，支持插图、插槽与自定义操作                            |
 | `@wuhu-vue-ui/empty`                 | `Empty`                 | 统一空状态占位，内置插图，支持自定义图片、尺寸与操作插槽                            |
 | `@wuhu-vue-ui/tooltip`               | `Tooltip`               | 统一悬浮 / 聚焦文字提示，提供组件与指令两种用法，自动翻转并 Teleport                |
+| `@wuhu-vue-ui/animated-tooltip`      | `AnimatedTooltip`       | 重叠头像组与弹簧物理悬浮提示卡，复用 Tooltip 并随指针实时倾斜与位移跟随             |
 | `@wuhu-vue-ui/img-comparison-slider` | `ImageComparisonSlider` | 可拖拽、触摸与键盘操作的图片对比滑块                                                |
 | `@wuhu-vue-ui/lens`                  | `Lens`                  | 圆形图片放大镜容器，支持悬浮跟随、默认聚焦位、静态锁定与自定义高清插槽              |
 | `@wuhu-vue-ui/image-accordion`       | `ImageAccordion`        | 悬停展开的图片手风琴，邻近面板渐变让位，支持展开、扩散、回弹与间距调节              |
+| `@wuhu-vue-ui/focus-cards`           | `FocusCards`            | 悬停 / 聚焦时突出单张卡片的图片网格，其余卡片模糊缩小                               |
+| `@wuhu-vue-ui/card-stack`            | `CardStack`             | 自动轮换的评价卡片堆叠，支持手动切换、暂停与自定义卡片内容                          |
+| `@wuhu-vue-ui/notch`                 | `Notch`                 | 灵动岛式分组控制栏，固定或内联展示，点击展开选项面板                                |
 | `@wuhu-vue-ui/ripple`                | `Ripple`                | Material 风格水波纹，提供组件、指令与组合式函数三种用法                             |
 | `@wuhu-vue-ui/cropper`               | `Cropper`               | 基于 Cropper.js 2 的图片裁剪，支持缩放、旋转、比例与导出                            |
 | `@wuhu-vue-ui/motion-group`          | `MotionGroup`           | 基于 TransitionGroup 的列表重排动画，内置 4 套预设                                  |
@@ -42,6 +46,7 @@
 | `@wuhu-vue-ui/sliding-highlight`     | `SlidingHighlight`      | 跟随悬浮 / 焦点的滑块高亮容器，支持任意直接子项与自定义样式                         |
 | `@wuhu-vue-ui/command-menu`          | `CommandMenu`           | 模态命令与搜索面板：v-model:open、分组过滤、SlidingHighlight 滑动高亮与焦点管理     |
 | `@wuhu-vue-ui/context-menu`          | `ContextMenu`           | 命令式右键菜单：多级嵌套子菜单、分组、快捷键、键盘导航与视口内自动定位              |
+| `@wuhu-vue-ui/radial-menu`           | `RadialMenu`            | 扇形轮盘式径向菜单：双层嵌套扇环、色板选择、数字快捷键、射线命中与右键唤起          |
 | `@wuhu-vue-ui/tiptap-editor`         | `TiptapEditor`          | 基于 Tiptap 的富文本编辑器，内置图片 / 视频 / 附件、表格、格式刷、AI 指令与实时预览 |
 | `@wuhu-vue-ui/code-editor`           | `CodeEditor`            | 基于 Monaco 的代码编辑器，支持 v-model:value、语言 / 主题切换与只读模式             |
 | `@wuhu-vue-ui/json-viewer`           | `JsonViewer`            | 基于 CodeEditor 的只读 JSON 查看器，自动格式化对象与 JSON 字符串                    |
@@ -104,7 +109,7 @@ pnpm test:memory       # 路由切换后的 JS 堆趋势
 
 ```text
 .
-├─ packages/                   # 39 个 workspace 包：core + 38 个组件包
+├─ packages/                   # 44 个 workspace 包：core + 43 个组件包
 │  ├─ core/                    # 公共工具函数、composables 与 DOM 基础设施
 │  ├─ scrollbar/               # 基础能力组件
 │  ├─ copy/
@@ -128,9 +133,14 @@ pnpm test:memory       # 路由切换后的 JS 堆趋势
 │  ├─ sliding-highlight/
 │  ├─ img-comparison-slider/
 │  ├─ image-accordion/
+│  ├─ focus-cards/
+│  ├─ card-stack/
 │  ├─ ripple/
+│  ├─ animated-tooltip/
 │  ├─ command-menu/            # 交互增强组件
 │  ├─ context-menu/
+│  ├─ radial-menu/
+│  ├─ notch/
 │  ├─ cropper/
 │  ├─ motion-group/
 │  ├─ slider-captcha/

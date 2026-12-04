@@ -73,10 +73,9 @@ const menu = ref<ContextMenuExpose>()
 const activeMessage = ref<Message | null>(null)
 
 const messageMenuItems: ContextMenuItem[] = [
-  { type: 'header', label: '消息操作' },
   { key: 'copy', label: '复制消息' },
   { key: 'forward', label: '转发给同事' },
-  { type: 'separator' },
+  { type: 'divider' },
   { key: 'close', label: '结束会话', danger: true },
 ]
 

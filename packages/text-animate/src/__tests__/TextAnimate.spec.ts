@@ -172,16 +172,6 @@ describe('TextAnimate', () => {
     }
   })
 
-  it('omits screen-reader copy and aria-hidden when accessible is false', () => {
-    const wrapper = mount(TextAnimate, {
-      props: { text: 'Plain text', accessible: false, startOnView: false },
-    })
-
-    expect(wrapper.find('.w-text-animate__sr-only').exists()).toBe(false)
-    expect(wrapper.get('.w-text-animate__visual').attributes('aria-hidden')).toBeUndefined()
-    wrapper.unmount()
-  })
-
   it('computes stagger delays, segment duration, and custom easing CSS variables', () => {
     const autoStagger = mount(TextAnimate, {
       props: {

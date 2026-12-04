@@ -182,7 +182,6 @@ async function handleAiRequest({ editor, prompt }: TiptapEditorAiRequest) {
 | `preview`         | `boolean`                                                         | `false`         | 是否显示实时预览，支持 `v-model:preview`         |
 | `minHeight`       | `string \| number`                                                | `160`           | 编辑区最小高度                                   |
 | `maxHeight`       | `string \| number`                                                | `520`           | 编辑区最大高度，超出后内部滚动                   |
-| `ariaLabel`       | `string`                                                          | —               | 编辑区无障碍名称，默认取 `labels.editor`         |
 | `labels`          | `Partial<TiptapEditorLabels>`                                     | —               | 覆盖工具栏与提示文案                             |
 | `imageUpload`     | `(file: File, signal?: AbortSignal) => string \| Promise<string>` | —               | 自定义图片上传，返回图片 URL                     |
 | `imageAccept`     | `string`                                                          | `'image/*'`     | 文件选择器 accept 过滤                           |

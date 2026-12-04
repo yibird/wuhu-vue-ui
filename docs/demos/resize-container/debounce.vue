@@ -1,129 +1,54 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { ResizeContainer } from '@wuhu-vue-ui/resize-container'
+
+const boxWidth = ref(360)
+const instantCount = ref(0)
+const debouncedCount = ref(0)
 </script>
 
 <template>
-  <ResizeContainer v-slot="{ width, height }" :debounce="200" immediate>
-    <div class="resize-slot">
-      <span class="resize-slot__label">Debounced</span>
-      <strong>{{ Math.round(width) }} × {{ Math.round(height) }}</strong>
-      <p>父级宽度变化时，这里的数字会在 200ms 后更新。</p>
-    </div>
-  </ResizeContainer>
+  <label class="slider">
+    <span>容器宽度：{{ boxWidth }}px</span>
+    <input v-model.number="boxWidth" type="range" min="200" max="520" />
+  </label>
+
+  <div class="stack" :style="{ width: `${boxWidth}px` }">
+    <ResizeContainer v-slot="{ width }" class="card" @resize="instantCount += 1">
+      <span>debounce="0"</span>
+      <strong>{{ Math.round(width) }}px · 触发 {{ instantCount }} 次</strong>
+    </ResizeContainer>
+
+    <ResizeContainer v-slot="{ width }" :debounce="300" class="card" @resize="debouncedCount += 1">
+      <span>debounce="300"</span>
+      <strong>{{ Math.round(width) }}px · 触发 {{ debouncedCount }} 次</strong>
+    </ResizeContainer>
+  </div>
 </template>
 
-<style lang="less">
-.resize-slot {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 150px;
-  padding: 16px;
-  border: 1px dashed var(--w-color-primary);
-  border-radius: var(--w-radius-md);
-  background: var(--w-color-surface-subtle);
-
-  &__label {
-    color: var(--w-color-text-tertiary);
-    font-size: var(--w-font-size-3xs);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  strong {
-    color: var(--w-color-primary);
-    font-family: var(--w-font-family-mono);
-    font-size: 22px;
-    letter-spacing: -0.03em;
-  }
-
-  p {
-    margin: 0;
-    color: var(--w-color-text-secondary);
-    font-size: var(--w-font-size-xs);
-  }
-}
-
-.resize-boxes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.resize-mini {
+<style scoped>
+.slider {
   display: flex;
   align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.stack {
+  display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  min-height: 110px;
-  padding: 14px;
-  border: 1px dashed var(--w-color-border-strong);
-  border-radius: var(--w-radius-md);
-  background: var(--w-color-surface-subtle);
-
-  span {
-    color: var(--w-color-text-tertiary);
-    font-size: var(--w-font-size-3xs);
-  }
-
-  strong {
-    font-family: var(--w-font-family-mono);
-    font-size: var(--w-font-size-lg);
-  }
-}
-.resize-demo {
-  width: 100%;
-  height: 158px;
-  min-width: 160px;
-  min-height: 90px;
+  gap: 8px;
   max-width: 100%;
-  max-height: 260px;
-  overflow: auto;
-  border: 1px dashed var(--w-color-primary);
-  border-radius: 12px;
-  background:
-    linear-gradient(135deg, var(--w-color-primary-soft), transparent 55%),
-    var(--w-color-surface-subtle);
-  resize: both;
-
-  &__content {
-    display: flex;
-    align-items: center;
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    min-width: 100%;
-    min-height: 100%;
-    padding: 14px;
-    color: var(--w-color-text-secondary);
-
-    strong {
-      color: var(--w-color-primary);
-      font-family: var(--w-font-family-mono);
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-
-    span {
-      font-size: 10px;
-    }
-
-    i {
-      width: 10px;
-      height: 10px;
-      margin-top: 6px;
-      border-right: 2px solid var(--w-color-primary);
-      border-bottom: 2px solid var(--w-color-primary);
-      border-radius: 0 0 2px;
-      opacity: 0.55;
-    }
-  }
 }
-@media (max-width: 760px) {
-  .resize-boxes {
-    grid-template-columns: minmax(0, 1fr);
-  }
+
+.card {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--w-color-border);
+  border-radius: 8px;
+  background: var(--w-color-surface-subtle);
+  font-size: 13px;
 }
 </style>

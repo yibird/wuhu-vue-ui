@@ -1,0 +1,278 @@
+<script setup lang="ts">
+import { usePrefersReducedMotion } from '@wuhu-vue-ui/core'
+import { Tooltip } from '@wuhu-vue-ui/tooltip'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
+import type {
+  AnimatedTooltipEmits,
+  AnimatedTooltipItem,
+  AnimatedTooltipProps,
+  AnimatedTooltipSlots,
+} from './types'
+import { useAnimatedTooltipSpring } from './useAnimatedTooltipSpring'
+
+const props = withDefaults(defineProps<AnimatedTooltipProps>(), {
+  size: 56,
+  overlap: 16,
+  placement: 'top',
+  offset: 12,
+  maxRotate: 18,
+  maxTranslateX: 20,
+  showGlow: true,
+  teleportTo: 'body',
+})
+
+const emit = defineEmits<AnimatedTooltipEmits>()
+
+defineSlots<AnimatedTooltipSlots>()
+
+const itemRefs = ref<(HTMLElement | null)[]>([])
+const failedImages = reactive<Record<string, boolean>>({})
+const hoverIndex = ref(-1)
+const focusIndex = ref(-1)
+/**
+ * Snapshot each item's last spring transform so a leaving tooltip keeps its
+ * exact tilt & position while another avatar immediately starts a new spring.
+ */
+const frozenTransforms = reactive<Record<number, string>>({})
+
+const prefersReducedMotion = usePrefersReducedMotion()
+let pointerFocusing = false
+
+const items = computed(() => props.items ?? [])
+const activeIndex = computed(() => (hoverIndex.value >= 0 ? hoverIndex.value : focusIndex.value))
+
+const rootStyle = computed<Record<string, string>>(() => ({
+  '--w-animated-tooltip-size': `${Math.max(24, props.size)}px`,
+  '--w-animated-tooltip-overlap': `${Math.max(0, props.overlap)}px`,
+}))
+
+const enterOffsetY = computed(() => {
+  if (props.placement.startsWith('bottom')) return -20
+  if (props.placement.startsWith('left') || props.placement.startsWith('right')) return 12
+  return 20
+})
+
+const spring = useAnimatedTooltipSpring({
+  maxTranslateX: () => props.maxTranslateX,
+  maxRotate: () => props.maxRotate,
+  reducedMotion: () => prefersReducedMotion.value,
+})
+
+const liveTransform = computed(() => {
+  const { translateX, translateY, rotate, scale } = spring.state.value
+  return `translate3d(${translateX}px, ${translateY}px, 0) rotate(${rotate}deg) scale(${scale})`
+})
+
+watch(liveTransform, (value) => {
+  if (activeIndex.value >= 0) {
+    frozenTransforms[activeIndex.value] = value
+  }
+})
+
+watch(activeIndex, (nextIndex) => {
+  const nextItem = nextIndex >= 0 ? (items.value[nextIndex] ?? null) : null
+  emit('active-change', nextItem, nextIndex)
+})
+
+function setItemRef(el: Element | ComponentPublicInstance | null, index: number) {
+  itemRefs.value[index] = el instanceof HTMLElement ? el : null
+}
+
+function isActive(index: number): boolean {
+  const item = items.value[index]
+  if (!item || item.disabled) return false
+  return activeIndex.value === index
+}
+
+function imageKey(item: AnimatedTooltipItem): string {
+  return `${String(item.id)}::${item.image ?? ''}`
+}
+
+function hasUsableImage(item: AnimatedTooltipItem): boolean {
+  return Boolean(item.image) && !failedImages[imageKey(item)]
+}
+
+function handleImageError(item: AnimatedTooltipItem) {
+  failedImages[imageKey(item)] = true
+}
+
+function initialsOf(name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed) return '?'
+  const parts = trimmed.split(/\s+/)
+  if (parts.length >= 2) {
+    return `${parts[0]?.charAt(0) ?? ''}${parts[1]?.charAt(0) ?? ''}`.toUpperCase()
+  }
+  return trimmed.slice(0, 2).toUpperCase()
+}
+
+function pointerOffsetNormalized(event: PointerEvent, index: number): number {
+  const element = itemRefs.value[index]
+  if (!element) return 0
+  const rect = element.getBoundingClientRect()
+  const halfWidth = rect.width / 2
+  if (halfWidth <= 0) return 0
+  return (event.clientX - (rect.left + halfWidth)) / halfWidth
+}
+
+function handlePointerEnter(item: AnimatedTooltipItem, index: number, event: PointerEvent) {
+  if (item.disabled) return
+  hoverIndex.value = index
+  spring.enter(pointerOffsetNormalized(event, index), enterOffsetY.value)
+}
+
+function handlePointerMove(item: AnimatedTooltipItem, index: number, event: PointerEvent) {
+  if (item.disabled) return
+  if (hoverIndex.value !== index) {
+    hoverIndex.value = index
+    spring.enter(pointerOffsetNormalized(event, index), enterOffsetY.value)
+    return
+  }
+  spring.track(pointerOffsetNormalized(event, index))
+}
+
+function handlePointerLeave(index: number) {
+  if (hoverIndex.value === index) {
+    hoverIndex.value = -1
+  }
+  if (focusIndex.value >= 0) {
+    spring.recenter()
+  }
+}
+
+function handlePointerDown() {
+  pointerFocusing = true
+}
+
+function handlePointerUp() {
+  pointerFocusing = false
+}
+
+function handleFocus(item: AnimatedTooltipItem, index: number, event: FocusEvent) {
+  if (item.disabled) return
+  const fromPointer = pointerFocusing
+  pointerFocusing = false
+  if (fromPointer) return
+
+  const target = event.currentTarget as HTMLElement | null
+  if (target && typeof target.matches === 'function') {
+    try {
+      if (document.activeElement === target && !target.matches(':focus-visible')) {
+        return
+      }
+    } catch {
+      // Fall back to showing tooltip if `:focus-visible` is unsupported.
+    }
+  }
+
+  focusIndex.value = index
+  spring.enter(0, enterOffsetY.value)
+}
+
+function handleBlur(index: number) {
+  pointerFocusing = false
+  if (focusIndex.value === index) {
+    focusIndex.value = -1
+  }
+}
+
+function handleTooltipOpenChange(open: boolean) {
+  if (!open) {
+    hoverIndex.value = -1
+    focusIndex.value = -1
+  }
+}
+
+function handleSelect(item: AnimatedTooltipItem, event: Event) {
+  if (item.disabled) return
+  emit('select', item, event)
+}
+
+function cardStyle(index: number): Record<string, string> {
+  const transform = isActive(index) ? liveTransform.value : (frozenTransforms[index] ?? '')
+  return transform ? { transform } : {}
+}
+
+onBeforeUnmount(() => {
+  spring.stop()
+})
+</script>
+
+<template>
+  <ul class="w-animated-tooltip" :style="rootStyle">
+    <li
+      v-for="(item, index) in items"
+      :key="item.id"
+      class="w-animated-tooltip__item"
+      :class="{ 'is-active': isActive(index), 'is-disabled': item.disabled }"
+    >
+      <button
+        :ref="(el) => setItemRef(el, index)"
+        type="button"
+        class="w-animated-tooltip__trigger"
+        :class="{ 'is-active': isActive(index), 'is-disabled': item.disabled }"
+        :disabled="item.disabled"
+        :aria-label="item.designation ? `${item.name} - ${item.designation}` : item.name"
+        @pointerenter="handlePointerEnter(item, index, $event)"
+        @pointermove="handlePointerMove(item, index, $event)"
+        @pointerleave="handlePointerLeave(index)"
+        @pointerdown="handlePointerDown"
+        @pointerup="handlePointerUp"
+        @pointercancel="handlePointerUp"
+        @focus="handleFocus(item, index, $event)"
+        @blur="handleBlur(index)"
+        @click="handleSelect(item, $event)"
+      >
+        <slot name="avatar" :item="item" :index="index" :active="isActive(index)">
+          <img
+            v-if="hasUsableImage(item)"
+            class="w-animated-tooltip__avatar"
+            :src="item.image"
+            :alt="item.alt ?? item.name"
+            draggable="false"
+            @error="handleImageError(item)"
+          />
+          <span v-else class="w-animated-tooltip__fallback" aria-hidden="true">
+            {{ initialsOf(item.name) }}
+          </span>
+        </slot>
+      </button>
+
+      <Tooltip
+        :open="isActive(index)"
+        :anchor="itemRefs[index] ?? null"
+        :placement="placement"
+        :offset="offset"
+        :arrow="false"
+        :teleport-to="teleportTo"
+        @update:open="handleTooltipOpenChange"
+      >
+        <template #content>
+          <div
+            class="w-animated-tooltip__card"
+            :class="{ 'is-animating': isActive(index) && spring.isAnimating.value }"
+            :style="cardStyle(index)"
+          >
+            <template v-if="showGlow">
+              <span
+                class="w-animated-tooltip__glow w-animated-tooltip__glow--emerald"
+                aria-hidden="true"
+              />
+              <span
+                class="w-animated-tooltip__glow w-animated-tooltip__glow--sky"
+                aria-hidden="true"
+              />
+            </template>
+            <slot name="tooltip" :item="item" :index="index" :active="isActive(index)">
+              <div class="w-animated-tooltip__name">{{ item.name }}</div>
+              <div v-if="item.designation" class="w-animated-tooltip__designation">
+                {{ item.designation }}
+              </div>
+            </slot>
+          </div>
+        </template>
+      </Tooltip>
+    </li>
+  </ul>
+</template>

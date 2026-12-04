@@ -73,8 +73,6 @@ export interface TypingAnimationProps {
   hideCursorOnComplete?: boolean
   /** Pause typing progress when true. */
   paused?: boolean
-  /** Optional live-region politeness for assistive technology. */
-  ariaLive?: 'off' | 'polite' | 'assertive'
   /** Semantic class names for internal parts. */
   classes?: TypingAnimationClasses
   /** Semantic inline styles for internal parts. */

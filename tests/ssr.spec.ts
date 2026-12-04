@@ -37,6 +37,11 @@ import Tooltip from '../packages/tooltip/src/Tooltip.vue'
 import TypingAnimation from '../packages/typing-animation/src/TypingAnimation.vue'
 import Lens from '../packages/lens/src/Lens.vue'
 import ImageAccordion from '../packages/image-accordion/src/ImageAccordion.vue'
+import CardStack from '../packages/card-stack/src/CardStack.vue'
+import FocusCards from '../packages/focus-cards/src/FocusCards.vue'
+import Notch from '../packages/notch/src/Notch.vue'
+import RadialMenu from '../packages/radial-menu/src/RadialMenu.vue'
+import AnimatedTooltip from '../packages/animated-tooltip/src/AnimatedTooltip.vue'
 
 interface SsrCase {
   name: string
@@ -94,6 +99,33 @@ const cases: SsrCase[] = [
     name: 'ImageAccordion',
     component: ImageAccordion,
     props: { items: [{ src: '/a.svg', alt: 'A' }] },
+  },
+  {
+    name: 'RadialMenu',
+    component: RadialMenu,
+    props: { inline: true, items: [{ key: 'a', label: 'A' }] },
+  },
+  {
+    name: 'AnimatedTooltip',
+    component: AnimatedTooltip,
+    props: { items: [{ id: 1, name: 'Alice', designation: 'Designer' }] },
+  },
+  {
+    name: 'CardStack',
+    component: CardStack,
+    props: { items: [{ name: 'Alice', designation: 'Designer', content: 'Quote' }] },
+  },
+  {
+    name: 'FocusCards',
+    component: FocusCards,
+    props: { cards: [{ title: 'Forest', src: '/forest.svg' }] },
+  },
+  {
+    name: 'Notch',
+    component: Notch,
+    props: {
+      items: [{ id: 'theme', label: '主题', options: [{ id: 'light', label: '亮色' }] }],
+    },
   },
 ]
 

@@ -37,7 +37,6 @@ const props = withDefaults(defineProps<TypingAnimationProps>(), {
   cursorStyle: 'line',
   hideCursorOnComplete: false,
   paused: false,
-  ariaLive: undefined,
   classes: undefined,
   styles: undefined,
 })
@@ -253,13 +252,7 @@ defineExpose<TypingAnimationExpose>({
 </script>
 
 <template>
-  <component
-    :is="as"
-    ref="rootRef"
-    :class="rootClasses"
-    :style="styles?.root"
-    :aria-live="ariaLive"
-  >
+  <component :is="as" ref="rootRef" :class="rootClasses" :style="styles?.root">
     <SlotTextCapture v-if="!hasPropSource">
       <slot v-bind="slotProps" />
     </SlotTextCapture>

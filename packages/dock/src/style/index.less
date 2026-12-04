@@ -121,9 +121,9 @@
   height: 100%;
   border-radius: inherit;
   transition:
-    transform var(--w-dock-duration-normal) cubic-bezier(0.22, 1, 0.36, 1),
     background-color var(--w-dock-duration-fast) ease,
-    color var(--w-dock-duration-fast) ease;
+    color var(--w-dock-duration-fast) ease,
+    box-shadow var(--w-dock-duration-fast) ease;
 }
 
 .w-dock__item:hover .w-dock__inner,
@@ -134,12 +134,11 @@
 }
 
 /*
- * While magnifying, JS writes `transform` every frame. A transform transition
- * would restart on each write, so the icon would lag behind the pointer and
- * stay in a perpetual compositing transition.
+ * Promote icons to compositor layers only while the spring loop is actively
+ * animating so resting icons stay crisp and avoid idle layer memory.
  */
 .w-dock.is-magnifying .w-dock__inner {
-  transition-property: background-color, color;
+  will-change: transform;
 }
 
 .w-dock__item:active .w-dock__inner {

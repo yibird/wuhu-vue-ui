@@ -63,8 +63,6 @@ export interface LensProps {
   lensColor?: string
   /** Whether to render the subtle optical rim around the circular lens. */
   showRing?: boolean
-  /** Accessible label for the lens container region. */
-  ariaLabel?: string
   /** Disable pointer and keyboard interaction and hide the lens. */
   disabled?: boolean
   /** Distance in pixels moved per arrow key press (4x when holding Shift). */

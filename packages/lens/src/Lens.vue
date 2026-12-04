@@ -13,7 +13,6 @@ const props = withDefaults(defineProps<LensProps>(), {
   duration: 0.1,
   lensColor: 'black',
   showRing: true,
-  ariaLabel: '图片放大镜区域',
   disabled: false,
   keyboardStep: 16,
   classes: undefined,
@@ -132,7 +131,7 @@ defineExpose<LensExpose>({
     :class="rootClasses"
     :style="[rootVars, styles?.root]"
     role="region"
-    :aria-label="ariaLabel"
+    aria-label="图片放大镜区域"
     :tabindex="disabled || isStatic ? undefined : 0"
     @pointerenter="handlePointerEnter"
     @pointermove="handlePointerMove"

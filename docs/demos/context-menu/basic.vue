@@ -11,11 +11,10 @@ const menu = ref<ContextMenuExpose>()
 const message = ref('在卡片内点击右键')
 
 const items: ContextMenuItem[] = [
-  { type: 'header', label: '文档' },
   { key: 'open', label: '打开' },
   { key: 'rename', label: '重命名' },
   { key: 'duplicate', label: '创建副本', disabled: true },
-  { type: 'separator' },
+  { type: 'divider' },
   { key: 'delete', label: '删除', danger: true },
 ]
 
@@ -34,7 +33,7 @@ function handleSelect({ item }: ContextMenuSelectDetails) {
 
   <div class="context-menu-demo" @contextmenu.prevent="openMenu">
     <strong>右键点击此区域</strong>
-    <span>菜单支持分组标题、分隔线、禁用与危险项。</span>
+    <span>菜单支持分隔线、禁用与危险项。</span>
   </div>
   <p class="hint">{{ message }}</p>
 </template>

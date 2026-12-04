@@ -5,31 +5,36 @@
 }
 
 .w-tooltip {
-  /* Floating UI writes position/left/top/transform inline. */
+  /* Floating UI writes position/left/top/transform inline on this wrapper. */
   position: fixed;
   z-index: var(--w-tooltip-z-index, 1000);
   box-sizing: border-box;
   width: max-content;
   max-width: var(--w-tooltip-max-width, min(320px, calc(100vw - 16px)));
-  padding: var(--w-tooltip-padding, 6px 10px);
-  overflow-wrap: anywhere;
-  color: var(--w-tooltip-color, #f8fafc);
-  font-family: var(--w-font-family, inherit);
-  font-size: var(--w-tooltip-font-size, 12px);
-  font-weight: var(--w-tooltip-font-weight, 500);
-  letter-spacing: 0.01em;
-  line-height: var(--w-tooltip-line-height, 1.5);
-  text-align: left;
-  background: var(--w-tooltip-bg, #1e293b);
-  border: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-  border-radius: var(--w-tooltip-radius, 7px);
-  /* Unified drop-shadow wraps both the tooltip body and its directional arrow. */
-  filter: var(--w-tooltip-shadow);
   opacity: 0;
   pointer-events: none;
 
   &.is-ready {
     opacity: 1;
+  }
+
+  &__surface {
+    position: relative;
+    box-sizing: border-box;
+    padding: var(--w-tooltip-padding, 6px 10px);
+    overflow-wrap: anywhere;
+    color: var(--w-tooltip-color, #f8fafc);
+    font-family: var(--w-font-family, inherit);
+    font-size: var(--w-tooltip-font-size, 12px);
+    font-weight: var(--w-tooltip-font-weight, 500);
+    letter-spacing: 0.01em;
+    line-height: var(--w-tooltip-line-height, 1.5);
+    text-align: left;
+    background: var(--w-tooltip-bg, #1e293b);
+    border: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+    border-radius: var(--w-tooltip-radius, 7px);
+    /* Unified drop-shadow wraps both the tooltip body and its directional arrow. */
+    filter: var(--w-tooltip-shadow);
   }
 
   &__content {
@@ -50,76 +55,129 @@
   }
 
   &[data-placement^='top'] {
-    transform-origin: bottom center;
+    --w-tooltip-shift-x: 0px;
+    --w-tooltip-shift-y: var(--w-tooltip-motion-offset, 6px);
 
-    > .w-tooltip__arrow {
-      bottom: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
-      border-right: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-      border-bottom: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-      border-bottom-right-radius: 2px;
+    > .w-tooltip__surface {
+      transform-origin: bottom center;
+
+      > .w-tooltip__arrow {
+        bottom: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
+        border-right: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+        border-bottom: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+        border-bottom-right-radius: 2px;
+      }
     }
   }
 
   &[data-placement^='bottom'] {
-    transform-origin: top center;
+    --w-tooltip-shift-x: 0px;
+    --w-tooltip-shift-y: calc(var(--w-tooltip-motion-offset, 6px) * -1);
 
-    > .w-tooltip__arrow {
-      top: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
-      border-top: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-      border-left: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-      border-top-left-radius: 2px;
+    > .w-tooltip__surface {
+      transform-origin: top center;
+
+      > .w-tooltip__arrow {
+        top: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
+        border-top: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+        border-left: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+        border-top-left-radius: 2px;
+      }
     }
   }
 
   &[data-placement^='left'] {
-    transform-origin: right center;
+    --w-tooltip-shift-x: var(--w-tooltip-motion-offset, 6px);
+    --w-tooltip-shift-y: 0px;
 
-    > .w-tooltip__arrow {
-      right: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
-      border-top: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-      border-right: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-      border-top-right-radius: 2px;
+    > .w-tooltip__surface {
+      transform-origin: right center;
+
+      > .w-tooltip__arrow {
+        right: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
+        border-top: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+        border-right: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+        border-top-right-radius: 2px;
+      }
     }
   }
 
   &[data-placement^='right'] {
-    transform-origin: left center;
+    --w-tooltip-shift-x: calc(var(--w-tooltip-motion-offset, 6px) * -1);
+    --w-tooltip-shift-y: 0px;
 
-    > .w-tooltip__arrow {
-      left: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
-      border-bottom: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-      border-left: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
-      border-bottom-left-radius: 2px;
+    > .w-tooltip__surface {
+      transform-origin: left center;
+
+      > .w-tooltip__arrow {
+        left: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
+        border-bottom: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+        border-left: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
+        border-bottom-left-radius: 2px;
+      }
     }
   }
 }
 
 /*
- * Animate opacity only once positioned (`is-ready`). Avoid animating `scale`
- * or `transform` on the floating node itself, as `getBoundingClientRect()`
- * reads scaled bounds during Floating UI's `autoUpdate` and shifts the arrow.
+ * Animate opacity on the Floating UI wrapper and transform on the inner
+ * `.w-tooltip__surface` so `getBoundingClientRect()` on `.w-tooltip` stays
+ * unscaled during Floating UI's `autoUpdate` and never shifts the arrow.
  */
 @media (prefers-reduced-motion: no-preference) {
-  .w-tooltip.is-ready {
-    animation: w-tooltip-in var(--w-tooltip-duration, 140ms)
-      var(--w-tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) both;
-  }
-}
+  .w-tooltip {
+    transition: opacity var(--w-tooltip-duration, 160ms)
+      var(--w-tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1));
 
-@keyframes w-tooltip-in {
-  from {
-    opacity: 0;
-  }
+    > .w-tooltip__surface {
+      transform: translate3d(var(--w-tooltip-shift-x, 0px), var(--w-tooltip-shift-y, 0px), 0)
+        scale(0.94);
+      transition: transform var(--w-tooltip-duration, 160ms)
+        var(--w-tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1));
+    }
 
-  to {
-    opacity: 1;
+    &.is-ready > .w-tooltip__surface {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    &.w-tooltip-enter-from {
+      opacity: 0;
+
+      > .w-tooltip__surface {
+        transform: translate3d(var(--w-tooltip-shift-x, 0px), var(--w-tooltip-shift-y, 0px), 0)
+          scale(0.94);
+      }
+    }
+
+    &.w-tooltip-leave-active,
+    &.is-leaving {
+      transition: opacity var(--w-tooltip-leave-duration, 110ms)
+        var(--w-tooltip-leave-easing, cubic-bezier(0.4, 0, 1, 1));
+
+      > .w-tooltip__surface {
+        transition: transform var(--w-tooltip-leave-duration, 110ms)
+          var(--w-tooltip-leave-easing, cubic-bezier(0.4, 0, 1, 1));
+      }
+    }
+
+    &.w-tooltip-leave-to,
+    &.is-leaving {
+      opacity: 0;
+
+      > .w-tooltip__surface {
+        transform: translate3d(var(--w-tooltip-shift-x, 0px), var(--w-tooltip-shift-y, 0px), 0)
+          scale(0.94);
+      }
+    }
   }
 }
 
 @media (forced-colors: active) {
   .w-tooltip {
-    border-color: CanvasText;
-    filter: none;
+    &__surface {
+      border-color: CanvasText;
+      filter: none;
+    }
 
     &__arrow {
       border-color: CanvasText;

@@ -108,7 +108,6 @@ const tasks: GanttTask[] = [
 | `selected`              | `GanttTaskId \| null`        | —            | 受控选中任务                     |
 | `loading`               | `boolean`                    | `false`      | 显示加载遮罩                     |
 | `scrollToToday`         | `boolean`                    | `false`      | 挂载后滚动到今日                 |
-| `ariaLabel`             | `string`                     | `'甘特图'`   | 根区域无障碍名称                 |
 | `taskHeaderText`        | `string`                     | `'任务'`     | 任务列表标题                     |
 | `todayText`             | `string`                     | `'今天'`     | 今日线提示                       |
 | `emptyText`             | `string`                     | `'暂无任务'` | 空状态文本                       |

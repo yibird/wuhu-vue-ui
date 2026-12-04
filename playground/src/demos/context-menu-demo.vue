@@ -31,7 +31,6 @@ const items = computed<ContextMenuItem[]>(() => {
   if (!row) return []
 
   return [
-    { type: 'header', label: row.locked ? '只读文件' : '文件操作' },
     { key: 'open', label: '打开', icon: h('span', '↗') },
     {
       key: 'rename',
@@ -56,11 +55,11 @@ const items = computed<ContextMenuItem[]>(() => {
       children: [
         { key: 'move-docs', label: '项目文档' },
         { key: 'move-assets', label: '设计资源' },
-        { type: 'separator' },
+        { type: 'divider' },
         { key: 'move-archive', label: '历史归档' },
       ],
     },
-    { type: 'separator' },
+    { type: 'divider' },
     { key: 'delete', label: '删除', danger: true, disabled: row.locked },
   ]
 })

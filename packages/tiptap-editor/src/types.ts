@@ -144,8 +144,6 @@ export interface TiptapEditorProps
   minHeight?: TiptapEditorSize
   /** Maximum height of the editable area before it starts scrolling. */
   maxHeight?: TiptapEditorSize
-  /** Accessible name of the editable area. Defaults to `labels.editor`. */
-  ariaLabel?: string
   /** Overrides for the built-in toolbar/editor labels. */
   labels?: Partial<TiptapEditorLabels>
   /**

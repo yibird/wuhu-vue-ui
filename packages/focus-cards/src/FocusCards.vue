@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { computed, ref, watch, type CSSProperties } from 'vue'
+import type {
+  FocusCardItem,
+  FocusCardsEmits,
+  FocusCardsExpose,
+  FocusCardsProps,
+  FocusCardsSlots,
+} from './types'
+
+const props = withDefaults(defineProps<FocusCardsProps>(), {
+  columns: 3,
+  gap: 20,
+  height: 320,
+  ariaLabel: '聚焦卡片',
+  classes: undefined,
+  styles: undefined,
+})
+
+const emit = defineEmits<FocusCardsEmits>()
+const slots = defineSlots<FocusCardsSlots>()
+
+const rootRef = ref<HTMLElement | null>(null)
+const focusedIndex = ref<number | null>(null)
+
+function toCssUnit(value: number | string): string {
+  return typeof value === 'number' ? `${value}px` : value
+}
+
+const gridStyle = computed<CSSProperties>(() => ({
+  '--w-focus-cards-columns': `${Math.max(1, Math.round(props.columns))}`,
+  '--w-focus-cards-gap': `${Math.max(0, props.gap)}px`,
+  '--w-focus-cards-height': toCssUnit(props.height),
+}))
+
+function isDimmed(index: number): boolean {
+  return focusedIndex.value !== null && focusedIndex.value !== index
+}
+
+function setFocused(index: number) {
+  if (focusedIndex.value === index) return
+  focusedIndex.value = index
+}
+
+function clearFocused() {
+  focusedIndex.value = null
+}
+
+function blur() {
+  clearFocused()
+}
+
+watch(focusedIndex, (index) => {
+  emit('change', index)
+})
+
+function handleFocusOut(event: FocusEvent) {
+  const target = event.relatedTarget
+  if (target instanceof Node && rootRef.value?.contains(target)) return
+  clearFocused()
+}
+
+function handleSelect(card: FocusCardItem, index: number) {
+  emit('select', card, index)
+}
+
+defineExpose<FocusCardsExpose>({
+  get focusedIndex() {
+    return focusedIndex.value
+  },
+  blur,
+})
+</script>
+
+<template>
+  <div
+    ref="rootRef"
+    class="w-focus-cards"
+    :class="props.classes?.root"
+    :style="[gridStyle, props.styles?.root]"
+    role="list"
+    :aria-label="props.ariaLabel"
+    @pointerleave="clearFocused"
+    @focusout="handleFocusOut"
+  >
+    <button
+      v-for="(card, index) in props.cards"
+      :key="card.id ?? card.title"
+      type="button"
+      role="listitem"
+      class="w-focus-cards__card"
+      :class="[props.classes?.card, { 'is-dimmed': isDimmed(index) }]"
+      :style="props.styles?.card"
+      :aria-label="card.title"
+      @pointerenter="setFocused(index)"
+      @focus="setFocused(index)"
+      @click="handleSelect(card, index)"
+    >
+      <slot name="card" :card="card" :index="index" :focused="focusedIndex === index">
+        <img
+          class="w-focus-cards__image"
+          :class="props.classes?.image"
+          :style="props.styles?.image"
+          :src="card.src"
+          :alt="card.alt ?? card.title"
+          :loading="index < 3 ? 'eager' : 'lazy'"
+          draggable="false"
+        />
+        <span
+          class="w-focus-cards__overlay"
+          :class="props.classes?.overlay"
+          :style="props.styles?.overlay"
+        >
+          <span class="w-focus-cards__title">{{ card.title }}</span>
+        </span>
+      </slot>
+    </button>
+  </div>
+</template>

@@ -9,7 +9,7 @@ const active = ref('概览')
 
 <template>
   <div class="view-demo">
-    <View :full="false" direction="horizontal" gap="0">
+    <View :full="false" direction="horizontal" :gap="10" style="height: 100%">
       <ViewSider
         v-model:collapsed="collapsed"
         collapsible
@@ -31,7 +31,7 @@ const active = ref('概览')
         </nav>
       </ViewSider>
 
-      <ViewContent style="background-color: #eee">
+      <ViewContent>
         <section class="view-demo__panel">
           <h3>{{ active }}</h3>
           <p>
@@ -45,9 +45,9 @@ const active = ref('概览')
 
 <style scoped>
 .view-demo {
+  box-sizing: border-box;
   height: 320px;
-  padding: 20px;
-  overflow: visible;
+  padding: 14px;
   border: 1px solid var(--w-color-border, #e2e8f0);
   border-radius: var(--w-radius-lg, 12px);
   background: var(--w-color-surface-subtle, #f8fafc);
@@ -56,7 +56,8 @@ const active = ref('概览')
 .view-demo__sider {
   position: relative;
   z-index: 2;
-  border-right: 1px solid var(--w-color-border, #e2e8f0);
+  border: 1px solid var(--w-color-border, #e2e8f0);
+  border-radius: var(--w-radius-md, 8px);
   background: var(--w-color-surface, #fff);
 }
 
@@ -85,7 +86,8 @@ const active = ref('概览')
 }
 
 .view-demo__panel {
-  margin: 12px;
+  box-sizing: border-box;
+  height: 100%;
   padding: 14px;
   border: 1px solid var(--w-color-border, #e2e8f0);
   border-radius: var(--w-radius-md, 8px);

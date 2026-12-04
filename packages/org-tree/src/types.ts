@@ -128,8 +128,6 @@ export interface OrgTreeProps {
    */
   mutateData?: boolean
   disabled?: boolean
-  /** Accessible name of the tree. Defaults to `组织架构图`. */
-  ariaLabel?: string
   /** Accessible label of the expand button. Defaults to `展开`. */
   expandLabel?: string
   /** Accessible label of the collapse button. Defaults to `收起`. */

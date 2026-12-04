@@ -52,7 +52,6 @@ import { TypingAnimation } from '@wuhu-vue-ui/typing-animation'
 | `cursorStyle`          | `'line' \| 'block' \| 'underscore'` | `'line'`               | 光标视觉样式                                               |
 | `hideCursorOnComplete` | `boolean`                           | `false`                | 非循环动画完成后是否隐藏光标                               |
 | `paused`               | `boolean`                           | `false`                | 是否暂停动画                                               |
-| `ariaLive`             | `'off' \| 'polite' \| 'assertive'`  | —                      | 可选的实时区域播报策略，默认不开启以避免高频打字打断读屏器 |
 | `classes`              | `TypingAnimationClasses`            | —                      | 各语义化区域（`root` / `text` / `cursor`）的自定义类名     |
 | `styles`               | `TypingAnimationStyles`             | —                      | 各语义化区域（`root` / `text` / `cursor`）的自定义内联样式 |
 

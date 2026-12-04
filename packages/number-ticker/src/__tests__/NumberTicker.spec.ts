@@ -35,9 +35,10 @@ describe('NumberTicker', () => {
     wrapper.unmount()
   })
 
-  it('exposes optional live-region attributes', () => {
+  it('forwards native live-region attributes to the root element', () => {
     const wrapper = mount(NumberTicker, {
-      props: { value: 42, animateOnMount: false, ariaLive: 'polite', ariaAtomic: true },
+      props: { value: 42, animateOnMount: false },
+      attrs: { 'aria-live': 'polite', 'aria-atomic': 'true' },
     })
 
     expect(wrapper.attributes('aria-live')).toBe('polite')

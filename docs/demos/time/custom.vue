@@ -1,78 +1,45 @@
 <script setup lang="ts">
 import { Time } from '@wuhu-vue-ui/time'
 
-const timeSeed = Date.now()
-const sample = new Date(timeSeed - 3 * 24 * 60 * 60_000)
+const now = Date.now()
+const sample = now - 3 * 24 * 60 * 60_000
 
-function formatter(date: Date, now: Date): string {
-  const days = Math.round((now.getTime() - date.getTime()) / 86_400_000)
-  return days === 0 ? '今天' : `${days} 天前 · 自定义格式`
+function formatter(date: Date, current: Date): string {
+  const days = Math.round((current.getTime() - date.getTime()) / 86_400_000)
+  return days === 0 ? '今天' : `${days} 天前（自定义）`
+}
+
+const titleFormat: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
 }
 </script>
 
 <template>
-  <div class="time-custom">
-    <span class="time-custom__value">
-      <Time :time="sample" :now="new Date(timeSeed)" :formatter="formatter" />
-    </span>
-    <span class="hint">原生 title 中仍保留完整日期，悬停即可查看。</span>
+  <div class="list">
+    <div>
+      <span>自定义 formatter + titleFormat（悬停查看 title）：</span>
+      <Time :time="sample" :now="now" :formatter="formatter" :title-format="titleFormat" />
+    </div>
+    <div>
+      <span>关闭原生 title（showTitle="false"）：</span>
+      <Time :time="sample" :now="now" :show-title="false" />
+    </div>
   </div>
 </template>
 
-<style lang="less">
-.time-controls {
+<style scoped>
+.list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 12px;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
 }
 
-.time-custom {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-
-  &__value {
-    font-size: 20px;
-    font-weight: 650;
-    letter-spacing: -0.02em;
-  }
-
-  .hint {
-    margin: 0;
-  }
-}
-.time-list {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--w-color-border);
-  border-radius: 12px;
-  list-style: none;
-
-  li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 9px 13px;
-    border-top: 1px solid var(--w-color-border-subtle);
-
-    &:first-child {
-      border-top: 0;
-    }
-  }
-
-  &__label {
-    color: var(--w-color-text-tertiary);
-    font-size: 11px;
-  }
-
-  &__value {
-    color: var(--w-color-text);
-    font-size: 12px;
-    font-weight: 500;
-  }
+.list span {
+  color: var(--w-color-text-secondary);
 }
 </style>

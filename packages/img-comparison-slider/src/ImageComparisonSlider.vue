@@ -5,7 +5,6 @@ import type { ImageComparisonSliderProps, ImageComparisonSliderSlotProps } from 
 import { useSliderPhysics } from './useSliderPhysics'
 
 const props = withDefaults(defineProps<ImageComparisonSliderProps>(), {
-  ariaLabel: '图片对比滑块',
   before: '',
   after: '',
   direction: 'horizontal',
@@ -480,7 +479,7 @@ defineExpose({
       :class="classes?.handle"
       :style="[styles?.handle, handleStyle]"
       role="slider"
-      :aria-label="ariaLabel"
+      aria-label="图片对比滑块"
       :tabindex="disabled ? -1 : 0"
       :aria-valuemin="0"
       :aria-valuemax="100"

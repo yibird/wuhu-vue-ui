@@ -344,8 +344,6 @@ export interface FileViewerProps {
   keyboard?: boolean
   /** Zoom with Ctrl/Cmd + wheel. Defaults to true. */
   wheelZoom?: boolean
-  /** Accessible label for the viewer region. */
-  ariaLabel?: string
 }
 
 export interface FileViewerEmits {

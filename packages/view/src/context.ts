@@ -1,22 +1,29 @@
-import type { ComputedRef, InjectionKey } from 'vue'
+import type { InjectionKey, Ref } from 'vue'
 import type { ViewDirection, ViewSize } from './types'
 
 export interface ViewContext {
-  direction: ComputedRef<ViewDirection>
-  gap: ComputedRef<string>
+  direction: Readonly<Ref<ViewDirection>>
+  gap: Readonly<Ref<string>>
 }
 
 export const viewContextKey: InjectionKey<ViewContext> = Symbol('ViewContext')
 
 /**
- * 将尺寸统一为 CSS 字符串:数字按像素处理,字符串原样返回
+ * 将尺寸统一为 CSS 字符串：数字及纯数字字符串按像素处理，其余字符串原样返回
  * @param value 尺寸值
  * @returns CSS 尺寸
  */
 export function toCssSize(value: ViewSize) {
-  return typeof value === 'string' ? value : `${value}px`
+  const size = String(value).trim()
+  return /^-?\d*\.?\d+$/.test(size) ? `${size}px` : size
 }
 
-export function getCssSize(value: string) {
+/** 尺寸是否为 0（`0`、`'0'`、`'0px'`、`'0%'` 等） */
+export function isZeroCssSize(value: ViewSize) {
+  return Number.parseFloat(String(value)) === 0
+}
+
+/** 取 CSS 尺寸的相反数，用于抵消父级 `gap` */
+export function negateCssSize(value: string) {
   return `calc(-1 * ${value})`
 }

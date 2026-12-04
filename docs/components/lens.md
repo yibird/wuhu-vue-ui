@@ -28,22 +28,21 @@ import { Lens } from '@wuhu-vue-ui/lens'
 
 ### Props
 
-| 属性              | 类型           | 默认值             | 说明                                                      |
-| ----------------- | -------------- | ------------------ | --------------------------------------------------------- |
-| `zoomFactor`      | `number`       | `1.3`              | 放大倍率                                                  |
-| `lensSize`        | `number`       | `170`              | 圆形放大镜直径（px）                                      |
-| `position`        | `LensPosition` | —                  | 受控放大镜中心坐标 `{ x, y }`，支持 `v-model:position`    |
-| `defaultPosition` | `LensPosition` | —                  | 初始及非悬浮态的默认聚焦坐标 `{ x, y }`                   |
-| `isStatic`        | `boolean`      | `false`            | 静态锁定模式，放大镜固定在指定坐标不随指针移动            |
-| `hovering`        | `boolean`      | —                  | 受控悬浮状态，支持 `v-model:hovering`                     |
-| `duration`        | `number`       | `0.1`              | 放大镜显隐过渡时长（秒）                                  |
-| `lensColor`       | `string`       | `'black'`          | `radial-gradient` 遮罩色，配合透明度可实现半透明混合效果  |
-| `showRing`        | `boolean`      | `true`             | 是否显示圆形光学镜框高光与投影                            |
-| `ariaLabel`       | `string`       | `'图片放大镜区域'` | 根容器的 `aria-label`                                     |
-| `disabled`        | `boolean`      | `false`            | 禁用放大镜交互与显示                                      |
-| `keyboardStep`    | `number`       | `16`               | 方向键单次移动步长（px），按住 `Shift` 为 4 倍步长        |
-| `classes`         | `LensClasses`  | —                  | 语义化类名：`root` / `content` / `lens` / `zoom` / `ring` |
-| `styles`          | `LensStyles`   | —                  | 语义化样式：`root` / `content` / `lens` / `zoom` / `ring` |
+| 属性              | 类型           | 默认值    | 说明                                                      |
+| ----------------- | -------------- | --------- | --------------------------------------------------------- |
+| `zoomFactor`      | `number`       | `1.3`     | 放大倍率                                                  |
+| `lensSize`        | `number`       | `170`     | 圆形放大镜直径（px）                                      |
+| `position`        | `LensPosition` | —         | 受控放大镜中心坐标 `{ x, y }`，支持 `v-model:position`    |
+| `defaultPosition` | `LensPosition` | —         | 初始及非悬浮态的默认聚焦坐标 `{ x, y }`                   |
+| `isStatic`        | `boolean`      | `false`   | 静态锁定模式，放大镜固定在指定坐标不随指针移动            |
+| `hovering`        | `boolean`      | —         | 受控悬浮状态，支持 `v-model:hovering`                     |
+| `duration`        | `number`       | `0.1`     | 放大镜显隐过渡时长（秒）                                  |
+| `lensColor`       | `string`       | `'black'` | `radial-gradient` 遮罩色，配合透明度可实现半透明混合效果  |
+| `showRing`        | `boolean`      | `true`    | 是否显示圆形光学镜框高光与投影                            |
+| `disabled`        | `boolean`      | `false`   | 禁用放大镜交互与显示                                      |
+| `keyboardStep`    | `number`       | `16`      | 方向键单次移动步长（px），按住 `Shift` 为 4 倍步长        |
+| `classes`         | `LensClasses`  | —         | 语义化类名：`root` / `content` / `lens` / `zoom` / `ring` |
+| `styles`          | `LensStyles`   | —         | 语义化样式：`root` / `content` / `lens` / `zoom` / `ring` |
 
 ### Emits
 

@@ -56,6 +56,9 @@ importers:
 
   docs:
     dependencies:
+      '@wuhu-vue-ui/card-stack':
+        specifier: workspace:*
+        version: link:../packages/card-stack
       '@wuhu-vue-ui/command-menu':
         specifier: workspace:*
         version: link:../packages/command-menu
@@ -77,6 +80,9 @@ importers:
       '@wuhu-vue-ui/file-viewer':
         specifier: workspace:*
         version: link:../packages/file-viewer
+      '@wuhu-vue-ui/focus-cards':
+        specifier: workspace:*
+        version: link:../packages/focus-cards
       '@wuhu-vue-ui/gantt':
         specifier: workspace:*
         version: link:../packages/gantt
@@ -110,6 +116,9 @@ importers:
       '@wuhu-vue-ui/motion-group':
         specifier: workspace:*
         version: link:../packages/motion-group
+      '@wuhu-vue-ui/notch':
+        specifier: workspace:*
+        version: link:../packages/notch
       '@wuhu-vue-ui/number-ticker':
         specifier: workspace:*
         version: link:../packages/number-ticker
@@ -165,6 +174,24 @@ importers:
       vitepress-plugin-group-icons:
         specifier: 1.8.1
         version: 1.8.1(vite@5.4.21(@types/node@24.19.2)(less@4.9.1)(lightningcss@1.33.0))
+
+  packages/animated-tooltip:
+    dependencies:
+      '@wuhu-vue-ui/core':
+        specifier: workspace:*
+        version: link:../core
+      '@wuhu-vue-ui/tooltip':
+        specifier: workspace:*
+        version: link:../tooltip
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
+  packages/card-stack:
+    dependencies:
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
 
   packages/code-editor:
     dependencies:
@@ -295,6 +322,12 @@ importers:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
 
+  packages/focus-cards:
+    dependencies:
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
   packages/gantt:
     dependencies:
       '@tanstack/vue-virtual':
@@ -400,6 +433,12 @@ importers:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
 
+  packages/notch:
+    dependencies:
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
   packages/number-ticker:
     dependencies:
       '@wuhu-vue-ui/core':
@@ -417,15 +456,21 @@ importers:
       '@wuhu-vue-ui/empty':
         specifier: workspace:*
         version: link:../empty
-      '@wuhu-vue-ui/tooltip':
-        specifier: workspace:*
-        version: link:../tooltip
       vue:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
 
   packages/permission:
     dependencies:
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.44(typescript@5.9.3)
+
+  packages/radial-menu:
+    dependencies:
+      '@wuhu-vue-ui/core':
+        specifier: workspace:*
+        version: link:../core
       vue:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
@@ -549,15 +594,18 @@ importers:
 
   packages/view:
     dependencies:
-      '@wuhu-vue-ui/tooltip':
-        specifier: workspace:*
-        version: link:../tooltip
       vue:
         specifier: ^3.5.0
         version: 3.5.44(typescript@5.9.3)
 
   playground:
     dependencies:
+      '@wuhu-vue-ui/animated-tooltip':
+        specifier: workspace:*
+        version: link:../packages/animated-tooltip
+      '@wuhu-vue-ui/card-stack':
+        specifier: workspace:*
+        version: link:../packages/card-stack
       '@wuhu-vue-ui/code-editor':
         specifier: workspace:*
         version: link:../packages/code-editor
@@ -594,6 +642,9 @@ importers:
       '@wuhu-vue-ui/file-viewer':
         specifier: workspace:*
         version: link:../packages/file-viewer
+      '@wuhu-vue-ui/focus-cards':
+        specifier: workspace:*
+        version: link:../packages/focus-cards
       '@wuhu-vue-ui/gantt':
         specifier: workspace:*
         version: link:../packages/gantt
@@ -630,6 +681,9 @@ importers:
       '@wuhu-vue-ui/motion-group':
         specifier: workspace:*
         version: link:../packages/motion-group
+      '@wuhu-vue-ui/notch':
+        specifier: workspace:*
+        version: link:../packages/notch
       '@wuhu-vue-ui/number-ticker':
         specifier: workspace:*
         version: link:../packages/number-ticker
@@ -639,6 +693,9 @@ importers:
       '@wuhu-vue-ui/permission':
         specifier: workspace:*
         version: link:../packages/permission
+      '@wuhu-vue-ui/radial-menu':
+        specifier: workspace:*
+        version: link:../packages/radial-menu
       '@wuhu-vue-ui/resize-container':
         specifier: workspace:*
         version: link:../packages/resize-container

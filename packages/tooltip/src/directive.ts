@@ -16,6 +16,7 @@ interface NormalizedOptions {
 interface DirectiveState {
   options: NormalizedOptions | null
   floating: HTMLDivElement | null
+  surfaceEl: HTMLDivElement | null
   contentEl: HTMLSpanElement | null
   arrowEl: HTMLSpanElement | null
   stopAutoUpdate: (() => void) | undefined
@@ -60,7 +61,8 @@ function isDisabled(value: TooltipDirectiveValue): boolean {
 
 function syncArrowElement(state: DirectiveState, showArrow: boolean) {
   const floating = state.floating
-  if (!floating) return
+  const surface = state.surfaceEl
+  if (!floating || !surface) return
 
   floating.classList.toggle('has-arrow', showArrow)
 
@@ -69,7 +71,7 @@ function syncArrowElement(state: DirectiveState, showArrow: boolean) {
       const arrowEl = document.createElement('span')
       arrowEl.className = 'w-tooltip__arrow'
       arrowEl.setAttribute('aria-hidden', 'true')
-      floating.appendChild(arrowEl)
+      surface.appendChild(arrowEl)
       state.arrowEl = arrowEl
     }
   } else if (state.arrowEl) {
@@ -91,6 +93,7 @@ function updatePosition(el: HTMLElement, state: DirectiveState) {
     middleware: createTooltipMiddleware(() => options.offset, arrowEl),
   }).then(({ x, y, placement, middlewareData }) => {
     if (state.floating !== floating) return
+    const wasReady = floating.classList.contains('is-ready')
     floating.style.left = `${x}px`
     floating.style.top = `${y}px`
     floating.dataset.placement = placement
@@ -101,11 +104,44 @@ function updatePosition(el: HTMLElement, state: DirectiveState) {
       arrowEl.style.top = arrowStyle.top ?? ''
     }
 
-    floating.classList.add('is-ready')
+    if (!wasReady) {
+      // Flush initial placement offset before toggling `.is-ready` so the enter
+      // transition starts from the resolved placement direction.
+      void floating.offsetWidth
+      floating.classList.add('is-ready')
+    }
   })
 }
 
-function hideNow(el: HTMLElement, state: DirectiveState) {
+function removeFloating(floating: HTMLDivElement, immediate: boolean) {
+  if (immediate || typeof window === 'undefined' || !floating.classList.contains('is-ready')) {
+    floating.remove()
+    return
+  }
+
+  floating.classList.add('is-leaving')
+  const duration = Number.parseFloat(window.getComputedStyle(floating).transitionDuration)
+  if (!Number.isFinite(duration) || duration <= 0) {
+    floating.remove()
+    return
+  }
+
+  let removed = false
+  const cleanup = () => {
+    if (removed) return
+    removed = true
+    floating.removeEventListener('transitionend', handleEnd)
+    clearTimeout(fallbackTimer)
+    floating.remove()
+  }
+  const handleEnd = (event: TransitionEvent) => {
+    if (event.target === floating) cleanup()
+  }
+  const fallbackTimer = setTimeout(cleanup, Math.ceil(duration * 1000) + 50)
+  floating.addEventListener('transitionend', handleEnd)
+}
+
+function hideNow(el: HTMLElement, state: DirectiveState, immediate = false) {
   if (state.showTimer !== undefined) {
     clearTimeout(state.showTimer)
     state.showTimer = undefined
@@ -120,10 +156,15 @@ function hideNow(el: HTMLElement, state: DirectiveState) {
   state.stopAutoUpdate?.()
   state.stopAutoUpdate = undefined
 
-  state.floating?.remove()
+  const floating = state.floating
   state.floating = null
+  state.surfaceEl = null
   state.contentEl = null
   state.arrowEl = null
+
+  if (floating) {
+    removeFloating(floating, immediate)
+  }
 
   if (activeElement === el) activeElement = null
 }
@@ -145,15 +186,20 @@ function display(el: HTMLElement, state: DirectiveState) {
     floating.className = 'w-tooltip'
     floating.setAttribute('role', 'tooltip')
 
+    const surfaceEl = document.createElement('div')
+    surfaceEl.className = 'w-tooltip__surface'
+
     const contentEl = document.createElement('span')
     contentEl.className = 'w-tooltip__content'
-    floating.appendChild(contentEl)
+    surfaceEl.appendChild(contentEl)
+    floating.appendChild(surfaceEl)
 
     const theme = resolveTheme(el)
     if (theme) floating.setAttribute('data-w-theme', theme)
 
     document.body.appendChild(floating)
     state.floating = floating
+    state.surfaceEl = surfaceEl
     state.contentEl = contentEl
   }
 
@@ -213,6 +259,7 @@ function createState(el: HTMLElement, value: TooltipDirectiveValue): DirectiveSt
   const state: DirectiveState = {
     options: isDisabled(value) ? null : normalize(value),
     floating: null,
+    surfaceEl: null,
     contentEl: null,
     arrowEl: null,
     stopAutoUpdate: undefined,
@@ -286,7 +333,7 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
     if (state.originalTitle !== null) el.removeAttribute('title')
 
     if (!state.options) {
-      hideNow(el, state)
+      hideNow(el, state, true)
       return
     }
 
@@ -308,7 +355,7 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
     }
     state.listeners = []
 
-    hideNow(el, state)
+    hideNow(el, state, true)
 
     if (state.originalTitle !== null) {
       el.setAttribute('title', state.originalTitle)

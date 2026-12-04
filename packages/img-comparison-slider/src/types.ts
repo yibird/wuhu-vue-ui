@@ -37,8 +37,6 @@ export interface ImageComparisonSliderStyles {
  * own pointer behavior.
  */
 export interface ImageComparisonSliderProps {
-  /** Accessible name of the slider. Defaults to `图片对比滑块`. */
-  ariaLabel?: string
   /** Position of the divider, as a percentage from 0 to 100. Supports `v-model:value`. */
   value?: number
   /** Before image URL. Can be replaced by the `before` slot. */

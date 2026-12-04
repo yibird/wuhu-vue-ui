@@ -10,7 +10,7 @@ const active = ref('概览')
 
 <template>
   <div class="nested-triggers">
-    <View :full="false" direction="horizontal" gap="12">
+    <View :full="false" direction="horizontal" :gap="10" style="height: 100%">
       <ViewSider
         v-model:collapsed="siderCollapsed"
         collapsible
@@ -59,8 +59,9 @@ const active = ref('概览')
 
 <style scoped>
 .nested-triggers {
+  box-sizing: border-box;
   height: 380px;
-  padding: 0;
+  padding: 14px;
   overflow: visible;
   border: 1px solid var(--w-color-border, #e2e8f0);
   border-radius: var(--w-radius-lg, 12px);
@@ -70,7 +71,8 @@ const active = ref('概览')
 .nested-triggers__sider {
   position: relative;
   z-index: 2;
-  border-right: 1px solid var(--w-color-border, #e2e8f0);
+  border: 1px solid var(--w-color-border, #e2e8f0);
+  border-radius: var(--w-radius-md, 8px);
   background: var(--w-color-surface, #fff);
 }
 
@@ -101,9 +103,6 @@ const active = ref('概览')
 .nested-triggers__main {
   box-sizing: border-box;
   min-width: 0;
-  min-height: 0;
-  padding: 0 10px;
-  background-color: #eee;
 }
 
 .nested-triggers__header-inner {
@@ -133,6 +132,8 @@ const active = ref('概览')
 }
 
 .nested-triggers__panel {
+  box-sizing: border-box;
+  height: 100%;
   padding: 14px;
   border: 1px solid var(--w-color-border, #e2e8f0);
   border-radius: var(--w-radius-md, 8px);

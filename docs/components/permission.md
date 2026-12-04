@@ -1,73 +1,41 @@
 # Permission 权限控制
 
-基于 provide / inject 的权限守卫，支持 `all` / `any` 校验、显式权限列表与指令式隐藏。
+基于 `provide` / `inject` 的权限守卫，提供组件、`v-permission` 指令与 `usePermission` 组合式函数三种用法，支持 `all` / `any` 模式与局部显式权限列表。
 
-::: warning 只控制界面，不是鉴权
-`Permission` 与 `v-permission` 只决定客户端是否渲染或显示元素，属于 UI 层控制。用户仍可以直接调用接口或修改本地状态，因此服务端必须对每个受保护操作独立做权限校验。
+::: warning 仅控制界面呈现，不替代服务端鉴权
+`Permission` 与 `v-permission` 仅控制前端渲染与显隐，所有受保护接口仍必须在服务端独立校验权限。
 :::
 
-## 基础用法
+## 基础用法与回退插槽
 
-`Permission` 仅在具备所需权限时渲染默认插槽，否则渲染 `fallback` 插槽。组件默认 fail-closed：没有注入上下文且未传 `permissions` 时拒绝渲染。
+在父级或应用根部调用 `setPermissions()` 注入响应式权限来源（支持数组、`Set`、`ref` 或 getter）。子级 `<Permission>` 默认 fail-closed：未注入上下文且未传 `permissions` 时拒绝渲染，并展示 `#fallback` 插槽。
 
-<demo vue="../../playground/src/demos/permission-demo.vue" />
+<demo vue="../demos/permission/basic.vue" />
 
-## 提供权限上下文
+## 校验模式（all / any）
 
-在应用或页面根组件调用 `setPermissions`，来源可以是数组、`Set`、ref 或 getter，更新后所有子级校验会同步刷新：
+- `mode="all"`（默认）：`value` 中全部权限均满足时才通过。
+- `mode="any"`：具备任意一个权限即通过。
 
-```ts
-import { ref } from 'vue'
-import { setPermissions } from '@wuhu-vue-ui/permission'
-
-const permissions = ref(['user:read', 'user:write'])
-setPermissions(permissions)
-```
-
-## 校验模式
-
-- `mode="all"`（默认）：`value` 中的所有权限都必须具备。
-- `mode="any"`：具备任意一个权限即可。
-- `value` 为空数组时按集合语义处理：`all` 模式空列表视为全部满足（渲染默认插槽），`any` 模式视为无匹配（渲染 `fallback`）。没有提供者时始终拒绝。
-
-::: tip 空列表不是“无权限”
-`all` 的空列表满足是集合论上的“空真”，用于让动态生成的权限列表在为空时保持可用。如果业务要求“未声明权限就拒绝”，请在调用前显式判断 `value.length > 0`，或始终传入至少一个权限。
-:::
-
-```vue
-<Permission :value="['user:read', 'user:write']">
-  <button>编辑用户</button>
-</Permission>
-
-<Permission :value="['order:read', 'order:write']" mode="any">
-  <button>查看订单</button>
-</Permission>
-```
+<demo vue="../demos/permission/mode.vue" />
 
 ## 显式权限列表
 
-传入 `permissions` 时会优先使用该列表，不再读取注入上下文，适合局部覆盖或独立场景。
+直接传入 `permissions` 属性可跳过注入上下文，适合独立组件或局部权限覆盖场景。
 
-```vue
-<Permission value="admin" :permissions="['admin']">
-  <button>管理后台</button>
-</Permission>
-```
+<demo vue="../demos/permission/explicit.vue" />
 
 ## 指令 v-permission
 
-没有权限时把元素设为 `display: none`；权限恢复或组件卸载时还原原始 `display` 值。指令值支持字符串、数组或 `{ value, mode }`：
+无权限时通过 `display: none` 隐藏元素，权限恢复或卸载时自动还原原始 `display`。指令值支持字符串、数组或 `{ value, mode }` 对象。
 
-```vue
-<script setup lang="ts">
-import { vPermission } from '@wuhu-vue-ui/permission'
-</script>
+<demo vue="../demos/permission/directive.vue" />
 
-<template>
-  <button v-permission="'order:delete'">删除订单</button>
-  <button v-permission="{ value: ['user:read', 'user:write'], mode: 'all' }">编辑用户</button>
-</template>
-```
+## 组合式函数 usePermission
+
+在子组件逻辑中通过 `usePermission().has(value, mode)` 进行脚本级权限判断（如按钮禁用态或事件前置拦截）。
+
+<demo vue="../demos/permission/composable.vue" />
 
 ## API
 
@@ -79,6 +47,8 @@ import { vPermission } from '@wuhu-vue-ui/permission'
 | `mode`        | `'all' \| 'any'`     | `'all'` | 全部满足或任意满足             |
 | `permissions` | `string[]`           | —       | 显式权限列表，优先于注入上下文 |
 
+- 空数组 `value: []` 遵循集合语义：`all` 模式视为满足，`any` 模式视为不满足；无提供者时始终拒绝。
+
 ### Slots
 
 | 插槽       | 说明         |
@@ -88,34 +58,10 @@ import { vPermission } from '@wuhu-vue-ui/permission'
 
 ### 导出 API
 
-| 名称             | 类型                                                          | 说明                                     |
-| ---------------- | ------------------------------------------------------------- | ---------------------------------------- |
-| `PERMISSION_KEY` | `InjectionKey<PermissionContext>`                             | 注入键，可用于自定义 provide             |
-| `setPermissions` | `(source: MaybeRefOrGetter<string[] \| Set<string>>) => void` | 向子级提供响应式权限来源                 |
-| `usePermission`  | `() => PermissionContext`                                     | 读取上下文；无提供者时返回默认拒绝的实现 |
-| `vPermission`    | `ObjectDirective<HTMLElement, PermissionDirectiveValue>`      | 指令形式，无权限时隐藏元素               |
-
-### 类型
-
-```ts
-type PermissionMode = 'all' | 'any'
-type PermissionValue = string | string[]
-
-interface PermissionContext {
-  has: (value: PermissionValue, mode?: PermissionMode) => boolean
-}
-
-type PermissionDirectiveValue = PermissionValue | { value: PermissionValue; mode?: PermissionMode }
-```
-
-### usePermission 示例
-
-```ts
-import { usePermission } from '@wuhu-vue-ui/permission'
-
-const { has } = usePermission()
-
-if (has(['user:read', 'user:write'], 'all')) {
-  // 执行需要权限的逻辑
-}
-```
+| 名称              | 类型                                                          | 说明                                     |
+| ----------------- | ------------------------------------------------------------- | ---------------------------------------- |
+| `PERMISSION_KEY`  | `InjectionKey<PermissionContext>`                             | 注入键，可用于自定义 provide             |
+| `setPermissions`  | `(source: MaybeRefOrGetter<string[] \| Set<string>>) => void` | 向子级提供响应式权限来源                 |
+| `usePermission`   | `() => PermissionContext`                                     | 读取上下文；无提供者时返回默认拒绝的实现 |
+| `checkPermission` | `(required, granted, mode?) => boolean`                       | 独立权限校验纯函数                       |
+| `vPermission`     | `ObjectDirective<HTMLElement, PermissionDirectiveValue>`      | 指令形式，无权限时隐藏元素               |

@@ -214,4 +214,77 @@ describe('View', () => {
     expect(wrapper.get('.w-view-sider__body').classes()).not.toContain('consumer-sider')
     wrapper.unmount()
   })
+
+  it('normalizes numeric string gap and only offsets gap when collapsedWidth is zero', async () => {
+    const zeroWrapper = mount({
+      components: { View, ViewSider, ViewContent },
+      template: `
+        <View direction="horizontal" gap="12">
+          <ViewSider collapsible :width="180" :collapsed-width="0">Sider</ViewSider>
+          <ViewContent>Body</ViewContent>
+        </View>
+      `,
+    })
+
+    expect((zeroWrapper.element as HTMLElement).style.gap).toBe('12px')
+    const zeroSider = zeroWrapper.get('.w-view-sider').element as HTMLElement
+    await zeroWrapper.get('.w-view-sider__trigger-button').trigger('click')
+    expect(zeroSider.style.marginInlineEnd).toMatch(/calc\(-1\s*\*\s*12px\)|calc\(-12px\)/)
+    zeroWrapper.unmount()
+
+    const keepWidthWrapper = mount({
+      components: { View, ViewSider, ViewContent },
+      template: `
+        <View direction="horizontal" :gap="12">
+          <ViewSider collapsible :width="180" :collapsed-width="48">Sider</ViewSider>
+          <ViewContent>Body</ViewContent>
+        </View>
+      `,
+    })
+
+    const keepSider = keepWidthWrapper.get('.w-view-sider').element as HTMLElement
+    await keepWidthWrapper.get('.w-view-sider__trigger-button').trigger('click')
+    expect(keepSider.style.marginInlineEnd).toBe('')
+    keepWidthWrapper.unmount()
+  })
+
+  it('offsets the gap below a collapsed header and leaves margins alone otherwise', async () => {
+    const wrapper = mount({
+      components: { View, ViewHeader, ViewContent },
+      template: `
+        <View :gap="10">
+          <ViewHeader collapsible>Header</ViewHeader>
+          <ViewContent>Body</ViewContent>
+        </View>
+      `,
+    })
+
+    const header = wrapper.get('.w-view-header').element as HTMLElement
+    const icon = wrapper.get('.w-view-trigger-icon')
+    expect(header.style.marginBlockEnd).toBe('')
+    expect(icon.classes()).toContain('w-view-trigger-icon--vertical')
+    expect(icon.classes()).not.toContain('is-collapsed')
+
+    await wrapper.get('.w-view-header__trigger-button').trigger('click')
+    expect(header.style.marginBlockEnd).toMatch(/calc\(-1\s*\*\s*10px\)|calc\(-10px\)/)
+    expect(icon.classes()).toContain('is-collapsed')
+    wrapper.unmount()
+  })
+
+  it('does not mount tooltip when hovering header or sider triggers', async () => {
+    const wrapper = mount({
+      components: { View, ViewHeader, ViewSider },
+      template: `
+        <View>
+          <ViewHeader collapsible>Header</ViewHeader>
+          <ViewSider collapsible>Sider</ViewSider>
+        </View>
+      `,
+    })
+
+    await wrapper.get('.w-view-header__trigger-button').trigger('mouseenter')
+    await wrapper.get('.w-view-sider__trigger-button').trigger('mouseenter')
+    expect(document.querySelector('.w-tooltip')).toBeNull()
+    wrapper.unmount()
+  })
 })

@@ -14,7 +14,7 @@
   - `text`：将整段文本作为一个整体入场。
 - **时间与错峰**：未传 `stagger` 时，多片段场景会自动按 `duration / 片段数` 计算相邻错峰间隔，使整段文本在可控节奏内完成入场；传入 `stagger` 时则显式控制每段间隔，`duration` 用作单段时长。
 - **视口触发**：默认 `startOnView=true`，基于 `IntersectionObserver` 在进入视口时开始动画；`once=false` 会在离开并再次进入视口时重播，设为 `true` 则仅播放一次。
-- **无障碍与减少动态偏好**：默认开启 `accessible=true`，会为屏幕阅读器提供完整连续的 `.w-text-animate__sr-only` 文本并将动画片段标记为 `aria-hidden="true"`。入场关键帧仅在 `@media (prefers-reduced-motion: no-preference)` 下启用，减少动态偏好或 SSR 环境下始终直接展示完整可读文本。
+- **无障碍与减少动态偏好**：内置为屏幕阅读器提供完整连续的 `.w-text-animate__sr-only` 文本并将动画片段标记为 `aria-hidden="true"`。入场关键帧仅在 `@media (prefers-reduced-motion: no-preference)` 下启用，减少动态偏好或 SSR 环境下始终直接展示完整可读文本。
 
 ```vue
 <script setup lang="ts">
@@ -45,7 +45,6 @@ import { TextAnimate } from '@wuhu-vue-ui/text-animate'
 | `once`         | `boolean`                                       | `false`    | 开启 `startOnView` 时是否仅触发一次                                                                                                        |
 | `rootMargin`   | `string`                                        | `'0px'`    | `IntersectionObserver` 的 `rootMargin`                                                                                                     |
 | `threshold`    | `number \| number[]`                            | `0`        | `IntersectionObserver` 的 `threshold`                                                                                                      |
-| `accessible`   | `boolean`                                       | `true`     | 为读屏器提供连续隐藏文本，并将拆分后的视觉片段标记为 `aria-hidden`                                                                         |
 | `easing`       | `string`                                        | —          | 自定义 CSS 缓动函数，覆盖预设默认缓动                                                                                                      |
 | `disabled`     | `boolean`                                       | `false`    | 关闭动画并直接以最终态静态展示文本                                                                                                         |
 | `segmentClass` | `string \| string[] \| Record<string, boolean>` | —          | 附加到每个动画片段的自定义类名                                                                                                             |

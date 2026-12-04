@@ -16,17 +16,16 @@
 
 ### Props
 
-| 属性        | 类型                    | 默认值         | 说明                                        |
-| ----------- | ----------------------- | -------------- | ------------------------------------------- |
-| `items`     | `ImageAccordionItem[]`  | —（必填）      | 图片列表，按顺序渲染为面板                  |
-| `gap`       | `number`                | `8`            | 面板间距（0–20px），同时决定圆角，最大 12px |
-| `height`    | `string \| number`      | `300`          | 画廊高度，数字按 px                         |
-| `open`      | `number`                | `50`           | 展开面板的额外宽度比例，0–100               |
-| `reach`     | `number`                | `35`           | 向邻近面板扩散的范围，0–100                 |
-| `bounce`    | `number`                | `10`           | 宽度过渡的回弹强度，0–100                   |
-| `ariaLabel` | `string`                | `'图片手风琴'` | 画廊的 `role="group"` 可访问名称            |
-| `classes`   | `ImageAccordionClasses` | —              | 语义化类名：`root`、`item`、`image`         |
-| `styles`    | `ImageAccordionStyles`  | —              | 语义化内联样式：`root`、`item`、`image`     |
+| 属性      | 类型                    | 默认值    | 说明                                        |
+| --------- | ----------------------- | --------- | ------------------------------------------- |
+| `items`   | `ImageAccordionItem[]`  | —（必填） | 图片列表，按顺序渲染为面板                  |
+| `gap`     | `number`                | `8`       | 面板间距（0–20px），同时决定圆角，最大 12px |
+| `height`  | `string \| number`      | `300`     | 画廊高度，数字按 px                         |
+| `open`    | `number`                | `50`      | 展开面板的额外宽度比例，0–100               |
+| `reach`   | `number`                | `35`      | 向邻近面板扩散的范围，0–100                 |
+| `bounce`  | `number`                | `10`      | 宽度过渡的回弹强度，0–100                   |
+| `classes` | `ImageAccordionClasses` | —         | 语义化类名：`root`、`item`、`image`         |
+| `styles`  | `ImageAccordionStyles`  | —         | 语义化内联样式：`root`、`item`、`image`     |
 
 `ImageAccordionItem`：
 

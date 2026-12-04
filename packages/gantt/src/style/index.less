@@ -578,6 +578,7 @@
     flex: 1;
     min-width: 0;
     overflow: hidden;
+    line-height: 1.4;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -591,6 +592,9 @@
     font-size: 10.5px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
+    line-height: 1;
+    /* Trim empty ascender/descender space around digits so percent centers visually against the bar and label. */
+    text-box: trim-both cap alphabetic;
     opacity: 0.88;
   }
 

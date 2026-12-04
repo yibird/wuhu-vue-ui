@@ -81,6 +81,11 @@ import Tooltip from '../packages/tooltip/src/Tooltip.vue'
 import TypingAnimation from '../packages/typing-animation/src/TypingAnimation.vue'
 import Lens from '../packages/lens/src/Lens.vue'
 import ImageAccordion from '../packages/image-accordion/src/ImageAccordion.vue'
+import CardStack from '../packages/card-stack/src/CardStack.vue'
+import FocusCards from '../packages/focus-cards/src/FocusCards.vue'
+import Notch from '../packages/notch/src/Notch.vue'
+import RadialMenu from '../packages/radial-menu/src/RadialMenu.vue'
+import AnimatedTooltip from '../packages/animated-tooltip/src/AnimatedTooltip.vue'
 
 interface AttrCase {
   name: string
@@ -166,6 +171,34 @@ const components: AttrCase[] = [
     component: ImageAccordion,
     props: { items: [{ src: '/a.svg', alt: 'A' }] },
   },
+  {
+    name: 'CardStack',
+    component: CardStack,
+    props: { items: [{ name: 'A', content: 'Quote' }] },
+  },
+  {
+    name: 'FocusCards',
+    component: FocusCards,
+    props: { cards: [{ title: 'A', src: '/a.svg' }] },
+  },
+  {
+    name: 'Notch',
+    component: Notch,
+    props: {
+      fixed: false,
+      items: [{ id: 'theme', label: '主题', options: [{ id: 'light', label: '亮色' }] }],
+    },
+  },
+  {
+    name: 'RadialMenu',
+    component: RadialMenu,
+    props: { open: true, items: [{ key: 'a', label: 'A' }] },
+  },
+  {
+    name: 'AnimatedTooltip',
+    component: AnimatedTooltip,
+    props: { items: [{ id: 1, name: 'Alice' }] },
+  },
 ]
 
 describe('class / style pass-through contract', () => {
@@ -191,12 +224,15 @@ describe('class / style pass-through contract', () => {
       const loading = wrapper.find('.w-loading')
       // ContextMenu teleports its panel to body, so it is outside the wrapper tree.
       const contextMenu = document.querySelector<HTMLElement>('.w-context-menu')
+      // RadialMenu teleports its wheel to body when floating; consumer attrs land on .w-radial-menu.
+      const radialMenu = document.querySelector<HTMLElement>('.w-radial-menu')
       // CommandMenu teleports its dialog to body; consumer attrs land on the panel.
       const commandMenuPanel = document.querySelector<HTMLElement>('.w-command-menu__panel')
       // Tooltip renders a fragment (trigger wrapper + teleport), so expose it explicitly.
       const tooltipTrigger = wrapper.find('.w-tooltip__trigger')
       const first = wrapper.find('*')
       const root = (contextMenu ??
+        radialMenu ??
         commandMenuPanel ??
         (tooltipTrigger.exists()
           ? tooltipTrigger.element

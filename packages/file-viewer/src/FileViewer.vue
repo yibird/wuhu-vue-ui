@@ -64,7 +64,6 @@ const props = withDefaults(defineProps<FileViewerProps>(), {
   renderers: () => ({}),
   keyboard: true,
   wheelZoom: true,
-  ariaLabel: '',
 })
 
 const emit = defineEmits<FileViewerEmits>()
@@ -289,7 +288,7 @@ onBeforeUnmount(cleanupSource)
     :style="rootStyle"
     role="region"
     tabindex="0"
-    :aria-label="ariaLabel || displayTitle"
+    :aria-label="displayTitle"
     :data-w-file-viewer-theme="resolvedTheme"
     :data-kind="meta?.kind"
     :data-status="status"

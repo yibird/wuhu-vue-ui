@@ -130,7 +130,6 @@ ZIP、TAR 会展示目录结构，文本和图片条目可以直接在组件内�
 | `renderers`        | `Partial<Record<FileViewerKind, FileViewerRendererComponent>>` | `{}`      | 覆盖或扩展渲染器                                                    |
 | `keyboard`         | `boolean`                                                      | `true`    | 启用键盘快捷键                                                      |
 | `wheelZoom`        | `boolean`                                                      | `true`    | Ctrl / Cmd + 滚轮缩放                                               |
-| `ariaLabel`        | `string`                                                       | `''`      | 区域无障碍名称，默认使用标题                                        |
 
 ### Emits
 

@@ -126,11 +126,3 @@ Dock 使用 `position: absolute` 贴靠最近的定位祖先：`bottom` / `top` 
 | `--w-dock-max-scale` | `maxScale` prop | 最大放大倍数     |
 
 其余颜色、圆角与阴影均使用 `--w-*` 设计令牌，可通过主题覆盖。
-
-## 与 PrimeVue v3 Dock 的差异
-
-- 采用组件化 `items` 数组与 Vue 插槽，而不是 `MenuItem` 模板；图标支持图片 URL 或组件。
-- 放大基于指针与项目中心的距离并使用 smoothstep 衰减，缩放整个 item 内容，不改变 Dock 的布局宽度；PrimeVue 通过相邻项目缩放实现类似的视觉位移。
-- 激活顺序固定为 `command` → `url` → `select`，且 `disabled` 项不参与激活与放大。
-- 增加了可访问名称与禁用态支持；不内置键盘导航。
-- `position` 同时决定贴边位置、排列方向、放大原点与 Tooltip 方向；Dock 以内置的绝对定位贴靠最近的定位祖先，页面级固定停靠可通过覆盖 `position: fixed` 实现。

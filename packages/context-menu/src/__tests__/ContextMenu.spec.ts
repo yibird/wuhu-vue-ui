@@ -13,7 +13,6 @@ const wrappers: VueWrapper[] = []
 const extraElements: HTMLElement[] = []
 
 const items: ContextMenuItem[] = [
-  { type: 'header', label: '编辑' },
   {
     key: 'rename',
     label: '重命名',
@@ -22,7 +21,7 @@ const items: ContextMenuItem[] = [
   },
   { key: 'duplicate', label: '创建副本' },
   { key: 'archive', label: '归档', disabled: true },
-  { type: 'separator' },
+  { type: 'divider' },
   { key: 'delete', label: '删除', danger: true },
 ]
 
@@ -116,14 +115,26 @@ describe('ContextMenu', () => {
     expect(menu!.style.getPropertyValue('--w-context-menu-y')).toBe('40px')
   })
 
-  it('accepts a custom accessible label', async () => {
-    const wrapper = mountMenu({ ariaLabel: 'Actions' })
+  it('forwards native aria-label attribute and supports size presets', async () => {
+    const wrapper = mount(ContextMenu, {
+      props: { items },
+      attrs: { 'aria-label': 'Actions' },
+      attachTo: document.body,
+    })
+    wrappers.push(wrapper)
     await openMenu(wrapper)
 
     expect(getMenu()!.getAttribute('aria-label')).toBe('Actions')
+    expect(getMenu()!.classList.contains('w-context-menu--medium')).toBe(true)
+
+    await wrapper.setProps({ size: 'small' })
+    expect(getMenu()!.classList.contains('w-context-menu--small')).toBe(true)
+
+    await wrapper.setProps({ size: 'large' })
+    expect(getMenu()!.classList.contains('w-context-menu--large')).toBe(true)
   })
 
-  it('renders actions, headings and separators with menu semantics', async () => {
+  it('renders actions and dividers with menu semantics', async () => {
     const wrapper = mountMenu()
     await openMenu(wrapper)
 
@@ -132,8 +143,7 @@ describe('ContextMenu', () => {
     expect(menu!.getAttribute('role')).toBe('menu')
     expect(menu!.getAttribute('aria-label')).toBe('上下文菜单')
 
-    expect(document.querySelectorAll('.w-context-menu__group-label')).toHaveLength(1)
-    expect(document.querySelectorAll('.w-context-menu__separator')).toHaveLength(1)
+    expect(document.querySelectorAll('.w-context-menu__divider')).toHaveLength(1)
     expect(getItems()).toHaveLength(4)
 
     const rename = getItems()[0]!
@@ -189,11 +199,12 @@ describe('ContextMenu', () => {
     expect(menu.style.getPropertyValue('--w-context-menu-y')).toBe(
       `${window.innerHeight - 180 - 8}px`,
     )
+    expect(menu.dataset.placement).toBe('top')
   })
 
   it('keeps the native menu when there is nothing actionable', async () => {
     const wrapper = mountMenu({
-      items: [{ type: 'header', label: '仅标题' }, { type: 'separator' }],
+      items: [{ type: 'divider' }],
     })
     const { event, opened } = await openMenu(wrapper)
 
@@ -414,8 +425,7 @@ describe('ContextMenu', () => {
         icon: 'custom-icon',
         label: 'custom-label',
         suffix: 'custom-suffix',
-        groupLabel: 'custom-group',
-        separator: 'custom-separator',
+        divider: 'custom-divider',
       },
       styles: { root: { padding: '12px' }, item: { fontWeight: '700' } },
     })
@@ -431,8 +441,7 @@ describe('ContextMenu', () => {
     expect(rename.querySelector('.custom-icon')).not.toBeNull()
     expect(rename.querySelector('.custom-label')).not.toBeNull()
     expect(rename.querySelector('.custom-suffix')).not.toBeNull()
-    expect(document.querySelector('.custom-group')).not.toBeNull()
-    expect(document.querySelector('.custom-separator')).not.toBeNull()
+    expect(document.querySelector('.custom-divider')).not.toBeNull()
   })
 
   it('cleans up listeners on unmount', async () => {

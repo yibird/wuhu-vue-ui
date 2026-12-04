@@ -1,41 +1,36 @@
 # Time 相对时间
 
-基于 Intl.RelativeTimeFormat 的自动刷新相对时间，支持本地化与自定义格式。
+基于 `Intl.RelativeTimeFormat` 的自动刷新相对时间组件，支持过去/未来时间、本地化配置、自定义格式、默认插槽与组合式函数。
 
-## 相对时间样例
+## 基础用法
 
-默认每 30 秒刷新一次，也可以传入固定的 `now` 便于预览。同一页面中 `refreshInterval` 相同的实例共享一个定时器；长列表也可以设置 `refreshInterval=0` 后自行统一刷新。月 / 年按 30 / 365 天近似换算，跨自然月边界时文案可能存在偏差。
+支持 `Date`、时间戳与 ISO 字符串，自动区分过去与未来时间；传入空值或无效日期时渲染 `empty-text`（默认 `--`）。
 
 <demo vue="../demos/time/relative.vue" />
 
-## 本地化与格式
+## 本地化与格式风格
 
-`locale`、`numeric` 与 `formatStyle` 对应 Intl.RelativeTimeFormat 的配置。`formatStyle` 控制相对时间长度（`long` / `short` / `narrow`），因此组件的 `style` 属性可正常用于内联样式。
+通过 `locale`、`numeric`（`auto` 会输出「昨天」等自然语，`always` 固定输出数字）与 `format-style`（`long` / `short` / `narrow`）控制输出格式。
 
 <demo vue="../demos/time/locale.vue" />
 
-## 自定义格式化
+## 自定义格式与悬停提示
 
-`formatter` 接收 `date`、`now` 与 `locale`，可输出完全自定义的文案。
+使用 `formatter` 完全接管显示文案；通过 `title-format` 定制鼠标悬停时的原生 `title` 绝对时间，或设置 `:show-title="false"` 关闭。
 
 <demo vue="../demos/time/custom.vue" />
 
-## useRelativeTime
+## 自动刷新与默认插槽
 
-相对时间的响应式逻辑同时以组合式函数导出，可在自定义组件或逻辑层复用：
+通过 `refresh-interval` 控制自动刷新间隔（默认 `30000ms`，设为 `0` 关闭，同间隔实例共享同一个时钟）；默认插槽提供 `{ relative, title, refresh }` 便于自定义展示与手动刷新。
 
-```ts
-import { useRelativeTime } from '@wuhu-vue-ui/time'
+<demo vue="../demos/time/refresh.vue" />
 
-const { relative, date, now, refresh, stop } = useRelativeTime({
-  time: () => props.time,
-  locale: 'zh-CN',
-  refreshInterval: 30_000,
-  emptyText: '--',
-})
-```
+## 组合式函数与工具函数
 
-所有选项都支持 ref 或 getter，返回的 `date`、`now`、`relative` 为只读计算属性；`refresh()` 会立即重新读取当前时间，`stop()` 可手动停止自动刷新。传入固定的 `now` 时不会启动自动刷新；函数型 `now` 只在依赖的响应式数据变化或调用 `refresh()` 时重新求值，普通外部变量的变化不会被监听。没有组件或 effect scope 时不会自动启动定时器，避免遗漏清理；组件卸载或作用域销毁后会自动取消订阅。相同 `refreshInterval` 的实例复用一个共享时钟。
+非组件场景可直接调用 `useRelativeTime()`（支持 `refresh()` 与 `stop()`）或纯函数 `formatRelativeTime()`。
+
+<demo vue="../demos/time/composable.vue" />
 
 ## API
 
@@ -66,25 +61,11 @@ const { relative, date, now, refresh, stop } = useRelativeTime({
 | --------- | --------------------------------------------------- | -------------- |
 | `default` | `{ relative, date, now, title, datetime, refresh }` | 自定义显示内容 |
 
-### 实例方法
+### 实例成员与导出工具
 
-| 方法        | 类型                        | 说明               |
-| ----------- | --------------------------- | ------------------ |
-| `date`      | `ComputedRef<Date \| null>` | 解析后的目标日期   |
-| `relative`  | `ComputedRef<string>`       | 格式化后的相对时间 |
-| `refresh()` | `() => void`                | 立即刷新当前时间   |
-
-### CSS 变量
-
-无组件专属变量；空状态使用共享令牌 `--w-color-text-tertiary`。
-
-### 类名
-
-| 类名               | 说明                     |
-| ------------------ | ------------------------ |
-| `.w-time`          | 根元素，等宽数字、不换行 |
-| `.w-time.is-empty` | 无有效日期状态           |
-
-### 导出工具
-
-`formatDateTime`、`formatRelativeTime`、`toDate`、`useRelativeTime`，以及类型 `RelativeTimeOptions`、`TimeInput`、`UseRelativeTimeOptions`、`UseRelativeTimeReturn`。
+| 名称                                               | 说明                                         |
+| -------------------------------------------------- | -------------------------------------------- |
+| `date` / `relative` / `refresh()`                  | 组件实例暴露的解析日期、格式化文本与刷新方法 |
+| `useRelativeTime(options)`                         | 响应式相对时间 composable（含 `stop()`）     |
+| `formatRelativeTime` / `formatDateTime` / `toDate` | 可独立使用的纯工具函数                       |
+| `.w-time` / `.w-time.is-empty`                     | 组件根元素与空值状态类名                     |

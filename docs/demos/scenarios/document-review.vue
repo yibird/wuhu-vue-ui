@@ -18,10 +18,9 @@ const menu = ref<ContextMenuExpose>()
 const activeComment = ref<ReviewComment | null>(null)
 
 const menuItems = computed<ContextMenuItem[]>(() => [
-  { type: 'header', label: '批注操作' },
   { key: 'copy', label: '复制批注' },
   { key: 'resolve', label: '标记已解决' },
-  { type: 'separator' },
+  { type: 'divider' },
   { key: 'delete', label: '删除批注', danger: true },
 ])
 

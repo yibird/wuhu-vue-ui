@@ -1,5 +1,11 @@
 @import './token.less';
 
+@std: var(--w-view-easing-standard);
+@emph: var(--w-view-easing-emphasized);
+// Resolved per element: a collapsed Sider shortens it once for its own size
+// transition, the content fade and the trigger icon flip.
+@collapse: var(--w-view-duration-collapse);
+
 .w-view {
   box-sizing: border-box;
   width: 100%;
@@ -8,27 +14,23 @@
 .w-view-full {
   position: absolute;
   inset: 0;
-  height: 100%;
-  min-height: 100%;
   overflow: hidden;
 }
+
+/* Header ------------------------------------------------------------------ */
 
 .w-view-header {
   position: relative;
   box-sizing: border-box;
   min-width: 0;
-  overflow: visible;
-  transition: margin-block-end var(--w-view-duration-normal) var(--w-view-easing-standard);
+  transition: margin-block-end @collapse @emph;
 
   &__body {
     display: grid;
     grid-template-rows: 1fr;
     min-width: 0;
     overflow: hidden;
-    transition:
-      grid-template-rows var(--w-view-duration-normal) var(--w-view-easing-emphasized),
-      opacity var(--w-view-duration-fast) var(--w-view-easing-standard),
-      transform var(--w-view-duration-fast) var(--w-view-easing-emphasized);
+    transition-property: opacity, transform, grid-template-rows;
   }
 
   &__content {
@@ -38,65 +40,13 @@
     overflow: hidden;
   }
 
-  &__trigger {
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transform: translate(-50%, 50%);
-
-    &-button {
-      display: inline-grid;
-      place-items: center;
-      width: 48px;
-      height: 26px;
-      padding: 0;
-      color: var(--w-view-color-text-secondary);
-      cursor: pointer;
-      background: var(--w-view-color-surface);
-      border: 1px solid var(--w-view-color-border);
-      border-radius: var(--w-view-radius-sm);
-      box-shadow: var(--w-view-shadow-md);
-
-      &:hover .w-view-header__trigger-icon {
-        scale: 1.16;
-      }
-
-      &:active .w-view-header__trigger-icon {
-        scale: 1.08;
-      }
-
-      &:focus-visible {
-        outline: var(--w-view-focus-ring-width) solid var(--w-view-focus-ring-color);
-        outline-offset: var(--w-view-focus-ring-offset);
-      }
-    }
-
-    &-icon {
-      display: grid;
-      place-items: center;
-      transition:
-        scale var(--w-view-duration-fast) var(--w-view-easing-emphasized),
-        transform var(--w-view-duration-normal) var(--w-view-easing-emphasized);
-    }
-  }
-
-  &.w-view-header-collapsed {
-    .w-view-header__body {
-      grid-template-rows: 0fr;
-      pointer-events: none;
-      opacity: 0;
-      transform: translateY(-8px);
-    }
-
-    .w-view-header__trigger-icon {
-      transform: rotate(180deg);
-    }
+  &-collapsed &__body {
+    grid-template-rows: 0fr;
+    transform: translateY(-4px);
   }
 }
+
+/* Sider ------------------------------------------------------------------- */
 
 .w-view-sider {
   position: relative;
@@ -106,11 +56,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: visible;
-  transition:
-    width var(--w-view-duration-normal) var(--w-view-easing-emphasized),
-    flex-basis var(--w-view-duration-normal) var(--w-view-easing-emphasized),
-    margin-inline-end var(--w-view-duration-normal) var(--w-view-easing-emphasized);
+  transition: @collapse @emph;
+  transition-property: width, flex-basis, margin-inline-end, border-width;
 
   &__body {
     box-sizing: border-box;
@@ -122,71 +69,133 @@
   &__content {
     box-sizing: border-box;
     height: 100%;
-    min-height: 100%;
     overflow: hidden;
-    transition:
-      opacity var(--w-view-duration-fast) var(--w-view-easing-standard),
-      transform var(--w-view-duration-normal) var(--w-view-easing-emphasized);
+    transition-property: opacity, transform;
   }
 
-  &__trigger {
-    position: absolute;
-    top: 50%;
-    right: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transform: translate(50%, -50%);
-
-    &-button {
-      display: inline-grid;
-      place-items: center;
-      width: 26px;
-      height: 48px;
-      padding: 0;
-      color: var(--w-view-color-text-secondary);
-      cursor: pointer;
-      background: var(--w-view-color-surface);
-      border: 1px solid var(--w-view-color-border);
-      border-radius: var(--w-view-radius-sm);
-      box-shadow: var(--w-view-shadow-md);
-
-      &:hover .w-view-sider__trigger-icon {
-        scale: 1.16;
-      }
-
-      &:active .w-view-sider__trigger-icon {
-        scale: 1.08;
-      }
-
-      &:focus-visible {
-        outline: var(--w-view-focus-ring-width) solid var(--w-view-focus-ring-color);
-        outline-offset: var(--w-view-focus-ring-offset);
-      }
-    }
-
-    &-icon {
-      display: grid;
-      place-items: center;
-      transition:
-        scale var(--w-view-duration-fast) var(--w-view-easing-emphasized),
-        transform var(--w-view-duration-normal) var(--w-view-easing-emphasized);
-    }
+  // Collapse faster than expand; inherited by the content fade and icon flip.
+  &-collapsed {
+    --w-view-duration-collapse: var(--w-view-duration-sider-collapse);
   }
 
-  &.w-view-sider-collapsed {
-    .w-view-sider__content {
-      pointer-events: none;
-      opacity: 0;
-      transform: translateX(-8px);
-    }
-
-    .w-view-sider__trigger-icon {
-      transform: rotate(180deg);
-    }
+  &-collapsed &__content {
+    transform: translateX(-6px);
   }
 }
+
+/* Shared collapse fade ------------------------------------------------------
+ * Order: opacity, transform[, grid-template-rows]. Expanding fades in slightly
+ * late; collapsing fades out at twice the speed so nothing lingers while the
+ * box shrinks. */
+
+.w-view-header__body,
+.w-view-sider__content {
+  transition-duration: var(--w-view-duration-normal), @collapse, @collapse;
+  transition-timing-function: @std, @emph, @emph;
+  transition-delay: 40ms, 0s, 0s;
+}
+
+.w-view-header-collapsed .w-view-header__body,
+.w-view-sider-collapsed .w-view-sider__content {
+  pointer-events: none;
+  opacity: 0;
+  transition-duration: calc(@collapse * 0.5), @collapse, @collapse;
+  transition-delay: 0s;
+}
+
+/* Trigger ----------------------------------------------------------------- */
+
+.w-view-header__trigger,
+.w-view-sider__trigger {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+}
+
+.w-view-header__trigger {
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 50%);
+}
+
+.w-view-sider__trigger {
+  top: 50%;
+  right: 0;
+  transform: translate(50%, -50%);
+}
+
+.w-view-header__trigger-button,
+.w-view-sider__trigger-button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  color: var(--w-view-color-trigger-icon);
+  cursor: pointer;
+  background: var(--w-view-color-surface);
+  border: 1px solid var(--w-view-color-border);
+  border-radius: var(--w-view-radius-sm);
+  box-shadow: var(--w-view-shadow-md);
+  transition: var(--w-view-duration-fast) @std;
+  transition-property: color, border-color, box-shadow;
+
+  &:hover {
+    color: var(--w-view-color-primary);
+    border-color: color-mix(in srgb, var(--w-view-color-primary) 38%, var(--w-view-color-border));
+    box-shadow: var(--w-view-shadow-hover);
+
+    .w-view-trigger-icon {
+      transform: scale(1.1);
+    }
+  }
+
+  &:focus-visible {
+    outline: var(--w-view-focus-ring-width) solid var(--w-view-focus-ring-color);
+    outline-offset: var(--w-view-focus-ring-offset);
+  }
+}
+
+.w-view-header__trigger-button {
+  width: 48px;
+  height: 26px;
+}
+
+.w-view-sider__trigger-button {
+  width: 26px;
+  height: 48px;
+}
+
+/* Trigger icon: root scales on hover, `__flip` turns over in 3D. */
+
+.w-view-trigger-icon,
+.w-view-trigger-icon__flip,
+.w-view-trigger-icon__svg {
+  display: block;
+}
+
+.w-view-trigger-icon {
+  pointer-events: none;
+  transition: transform var(--w-view-duration-fast) @std;
+
+  &__flip {
+    transform: perspective(180px) rotateX(0deg);
+    transition: transform @collapse @emph;
+  }
+
+  &--horizontal &__flip {
+    transform: perspective(180px) rotateY(0deg);
+  }
+
+  &--vertical.is-collapsed &__flip {
+    transform: perspective(180px) rotateX(180deg);
+  }
+
+  &--horizontal.is-collapsed &__flip {
+    transform: perspective(180px) rotateY(180deg);
+  }
+}
+
+/* Content / Footer -------------------------------------------------------- */
 
 .w-view-content {
   box-sizing: border-box;
@@ -198,4 +207,17 @@
 .w-view-footer {
   flex: 0 0 auto;
   min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-view-header,
+  .w-view-header__body,
+  .w-view-sider,
+  .w-view-sider__content,
+  .w-view-header__trigger-button,
+  .w-view-sider__trigger-button,
+  .w-view-trigger-icon,
+  .w-view-trigger-icon__flip {
+    transition: none !important;
+  }
 }

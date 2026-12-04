@@ -43,7 +43,6 @@ const props = withDefaults(defineProps<OrgTreeProps>(), {
   dropOnEmpty: true,
   mutateData: true,
   disabled: false,
-  ariaLabel: '组织架构图',
   expandLabel: '展开',
   collapseLabel: '收起',
   onlyOneNode: false,
@@ -207,7 +206,7 @@ defineExpose({
           v-if="index.visibleRootNodes.value.length > 0"
           class="w-org-tree__roots"
           role="tree"
-          :aria-label="ariaLabel"
+          aria-label="组织架构图"
         >
           <OrgTreeNodeComponent
             v-for="node in index.visibleRootNodes.value"

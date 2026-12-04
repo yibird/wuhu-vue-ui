@@ -50,7 +50,7 @@ pnpm install
 
 ```text
 .
-├─ packages/                # 38 个 workspace 包：core + 37 个组件包
+├─ packages/                # 44 个 workspace 包：core + 43 个组件包
 │  ├─ core/                 # 公共工具、组合式函数与 DOM 基础设施
 │  ├─ scrollbar/            # 基础能力组件
 │  ├─ copy/
@@ -74,8 +74,11 @@ pnpm install
 │  ├─ sliding-highlight/
 │  ├─ img-comparison-slider/
 │  ├─ image-accordion/
+│  ├─ focus-cards/
+│  ├─ card-stack/
 │  ├─ ripple/
 │  ├─ command-menu/         # 交互增强组件
+│  ├─ notch/
 │  ├─ context-menu/
 │  ├─ cropper/
 │  ├─ motion-group/

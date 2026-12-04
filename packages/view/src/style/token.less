@@ -1,31 +1,48 @@
-/* Self-contained tokens: this package no longer reads theme variables from the app. */
-.w-view {
-  --w-view-duration-normal: 220ms;
+// Component-scoped tokens with literal light/dark values (only the accent
+// follows the app's `--w-color-primary` when present), so the package works on
+// its own. They are declared on the View root, and on Header/Sider only when
+// those are used outside a View, so overrides set on `.w-view` cascade down.
+// `:where()` keeps specificity at 0, so any consumer rule can override them.
+@w-view-token-roots: ~':where(.w-view, .w-view-header:not(.w-view *), .w-view-sider:not(.w-view *))';
+
+.w-view-dark-tokens() {
+  --w-view-color-primary: var(--w-color-primary, #818cf8);
+  --w-view-color-trigger-icon: #94a3b8;
+  --w-view-color-surface: #0f172a;
+  --w-view-color-border: #2a3a55;
+  --w-view-shadow-md: 0 1px 2px rgba(2, 6, 23, 0.35), 0 8px 24px -12px rgba(2, 6, 23, 0.6);
+  --w-view-shadow-hover: 0 2px 8px rgba(2, 6, 23, 0.45), 0 12px 28px -10px rgba(2, 6, 23, 0.72);
+  --w-view-focus-ring-color: #8e98f9;
+}
+
+@{w-view-token-roots} {
+  /* Motion */
+  --w-view-duration-collapse: 320ms;
+  --w-view-duration-sider-collapse: 200ms;
+  --w-view-duration-normal: 240ms;
+  --w-view-duration-fast: 160ms;
   --w-view-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --w-view-easing-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
-  --w-view-duration-fast: 120ms;
-  --w-view-color-text-secondary: #475569;
+  --w-view-easing-emphasized: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Trigger */
+  --w-view-color-primary: var(--w-color-primary, #4f46e5);
+  --w-view-color-trigger-icon: #8b95a5;
   --w-view-color-surface: #ffffff;
   --w-view-color-border: #e2e8f0;
   --w-view-radius-sm: 6px;
   --w-view-shadow-md: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.18);
+  --w-view-shadow-hover: 0 2px 6px rgba(15, 23, 42, 0.08), 0 10px 24px -10px rgba(15, 23, 42, 0.24);
   --w-view-focus-ring-width: 2px;
   --w-view-focus-ring-color: #4f46e5;
   --w-view-focus-ring-offset: 2px;
 }
 
-[data-w-theme='dark'] .w-view {
-  --w-view-color-text-secondary: #cbd5e1;
-  --w-view-color-surface: #0f172a;
-  --w-view-color-border: #2a3a55;
-  --w-view-focus-ring-color: #8e98f9;
+:where([data-w-theme='dark']) @{w-view-token-roots} {
+  .w-view-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-view {
-    --w-view-color-text-secondary: #cbd5e1;
-    --w-view-color-surface: #0f172a;
-    --w-view-color-border: #2a3a55;
-    --w-view-focus-ring-color: #8e98f9;
+  :where(:root:not([data-w-theme])) @{w-view-token-roots} {
+    .w-view-dark-tokens();
   }
 }

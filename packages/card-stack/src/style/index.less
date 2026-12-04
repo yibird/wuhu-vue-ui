@@ -1,0 +1,58 @@
+@import './token.less';
+
+.w-card-stack {
+  position: relative;
+  max-width: 100%;
+
+  &__card {
+    position: absolute;
+    right: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    padding: var(--w-card-stack-padding);
+    overflow: hidden;
+    color: var(--w-card-stack-text);
+    background: var(--w-card-stack-surface);
+    border: 1px solid var(--w-card-stack-border);
+    border-radius: var(--w-card-stack-radius);
+    box-shadow: var(--w-card-stack-shadow);
+    transform-origin: top center;
+    transition:
+      top var(--w-card-stack-duration) var(--w-card-stack-easing),
+      transform var(--w-card-stack-duration) var(--w-card-stack-easing),
+      opacity var(--w-card-stack-duration) var(--w-card-stack-easing);
+    will-change: transform, top;
+  }
+
+  &__content {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  &__author {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 16px;
+  }
+
+  &__name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  &__designation {
+    color: var(--w-card-stack-muted);
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-card-stack__card {
+    transition: none;
+  }
+}

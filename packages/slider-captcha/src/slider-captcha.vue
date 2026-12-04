@@ -21,7 +21,6 @@ const props = withDefaults(defineProps<SliderCaptchaProps>(), {
   failText: '验证失败，请重试',
   loadingText: '拼图加载中…',
   refreshOnFail: true,
-  ariaLabel: '滑块拼图验证',
   refreshLabel: '换一张验证码',
 })
 
@@ -542,7 +541,7 @@ defineExpose({
     ]"
     :style="[rootStyle, props.styles?.root]"
     role="group"
-    :aria-label="ariaLabel"
+    aria-label="滑块拼图验证"
     :aria-busy="loading || undefined"
   >
     <div
@@ -556,7 +555,7 @@ defineExpose({
         :class="props.classes?.canvas"
         :style="props.styles?.canvas"
         role="img"
-        :aria-label="ariaLabel"
+        aria-label="滑块拼图验证"
       />
 
       <canvas
@@ -629,7 +628,7 @@ defineExpose({
         :style="[handleStyle, props.styles?.handle]"
         :tabindex="disabled ? -1 : 0"
         :disabled="disabled"
-        :aria-label="ariaLabel"
+        aria-label="滑块拼图验证"
         aria-valuemin="0"
         :aria-valuemax="maxOffset"
         :aria-valuenow="handleOffset"

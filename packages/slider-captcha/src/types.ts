@@ -71,8 +71,6 @@ export interface SliderCaptchaProps {
   loadingText?: string
   /** Automatically generate a new challenge after a failed attempt. */
   refreshOnFail?: boolean
-  /** Accessible name for the captcha region and slider. */
-  ariaLabel?: string
   /** Accessible label of the refresh button. Defaults to `换一张验证码`. */
   refreshLabel?: string
   /** Semantic class names for the component parts. */

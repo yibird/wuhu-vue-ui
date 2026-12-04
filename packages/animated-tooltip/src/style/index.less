@@ -1,0 +1,277 @@
+@import './token.less';
+
+/*
+ * Two-class specificity prevents host document list rules (e.g. `.vp-doc ul`)
+ * from adding padding, margin, or list markers to the avatar stack.
+ */
+.w-animated-tooltip.w-animated-tooltip {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-family: var(--w-animated-tooltip-font-family, inherit);
+}
+
+.w-animated-tooltip .w-animated-tooltip__item {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin: 0;
+  padding: 0;
+
+  &:not(:first-child) {
+    margin-left: calc(var(--w-animated-tooltip-overlap, 16px) * -1);
+  }
+
+  &.is-active {
+    z-index: 30;
+  }
+}
+
+.w-animated-tooltip__trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--w-animated-tooltip-size, 56px);
+  height: var(--w-animated-tooltip-size, 56px);
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: var(--w-animated-tooltip-ring-width, 2px) solid
+    var(--w-animated-tooltip-ring-color, #ffffff);
+  border-radius: 9999px;
+  background: var(--w-animated-tooltip-avatar-bg, #e2e8f0);
+  box-shadow: var(--w-animated-tooltip-avatar-shadow);
+  cursor: pointer;
+  appearance: none;
+  user-select: none;
+
+  &:focus-visible {
+    outline: var(--w-animated-tooltip-focus-ring-width, 2px) solid
+      var(--w-animated-tooltip-focus-ring-color, #4f46e5);
+    outline-offset: 2px;
+  }
+
+  &.is-active {
+    box-shadow: var(--w-animated-tooltip-avatar-hover-shadow);
+  }
+
+  &.is-disabled {
+    cursor: not-allowed;
+
+    /*
+     * Keep the trigger shell & ring opaque so overlapped avatars behind it
+     * never bleed through; dim only the inner content instead.
+     */
+    > * {
+      opacity: var(--w-animated-tooltip-opacity-disabled, 0.5);
+      filter: grayscale(0.35);
+    }
+  }
+}
+
+.w-animated-tooltip__avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  object-fit: cover;
+  object-position: top;
+  pointer-events: none;
+}
+
+.w-animated-tooltip__fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--w-animated-tooltip-fallback-bg, #eef2ff);
+  color: var(--w-animated-tooltip-fallback-color, #4f46e5);
+  font-size: calc(var(--w-animated-tooltip-size, 56px) * 0.34);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/*
+ * Strip the outer `@wuhu-vue-ui/tooltip` surface chrome when hosting the
+ * spring-tilting card so the card itself owns the surface, shadow, glow lines,
+ * and real-time translateX/rotate transform without a static outer box.
+ */
+.w-tooltip__surface:has(> .w-tooltip__content > .w-animated-tooltip__card) {
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  filter: none;
+}
+
+.w-animated-tooltip__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: var(--w-animated-tooltip-card-padding, 8px 16px);
+  border: 1px solid var(--w-animated-tooltip-card-border, rgba(255, 255, 255, 0.1));
+  border-radius: var(--w-animated-tooltip-card-radius, 8px);
+  background: var(--w-animated-tooltip-card-bg, #09090b);
+  box-shadow: var(--w-animated-tooltip-card-shadow);
+  font-family: var(--w-animated-tooltip-font-family, inherit);
+  text-align: center;
+  white-space: nowrap;
+  transform-origin: center bottom;
+
+  &.is-animating {
+    will-change: transform;
+  }
+}
+
+.w-tooltip[data-placement^='bottom'] .w-animated-tooltip__card {
+  transform-origin: center top;
+}
+
+.w-tooltip[data-placement^='left'] .w-animated-tooltip__card {
+  transform-origin: right center;
+}
+
+.w-tooltip[data-placement^='right'] .w-animated-tooltip__card {
+  transform-origin: left center;
+}
+
+.w-animated-tooltip__name {
+  position: relative;
+  z-index: 2;
+  color: var(--w-animated-tooltip-name-color, #ffffff);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.w-animated-tooltip__designation {
+  position: relative;
+  z-index: 2;
+  margin-top: 1px;
+  color: var(--w-animated-tooltip-designation-color, rgba(248, 250, 252, 0.78));
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.w-animated-tooltip__glow {
+  position: absolute;
+  bottom: -1px;
+  z-index: 1;
+  height: 1px;
+  pointer-events: none;
+
+  &--emerald {
+    left: 22%;
+    width: 36%;
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--w-animated-tooltip-glow-emerald, #10b981),
+      transparent
+    );
+  }
+
+  &--sky {
+    left: 14%;
+    width: 72%;
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--w-animated-tooltip-glow-sky, #0ea5e9),
+      transparent
+    );
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .w-animated-tooltip__trigger {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 200ms ease;
+
+    &.is-active {
+      transform: scale(1.08);
+    }
+  }
+
+  /*
+   * Match Aceternity UI's Animated Tooltip enter/exit choreography:
+   * - Enter: smooth opacity fade-in paired with spring scale (0.6 -> 1) and rise (20px -> 0) on the card.
+   * - Exit: smooth fade-out paired with scale-down (1 -> 0.6) and drop (0 -> 20px) on the surface wrapper.
+   */
+  .w-tooltip:has(> .w-tooltip__surface > .w-tooltip__content > .w-animated-tooltip__card) {
+    --w-animated-tooltip-exit-x: 0px;
+    --w-animated-tooltip-exit-y: 20px;
+    transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    &[data-placement^='bottom'] {
+      --w-animated-tooltip-exit-x: 0px;
+      --w-animated-tooltip-exit-y: -20px;
+    }
+
+    &[data-placement^='left'] {
+      --w-animated-tooltip-exit-x: 16px;
+      --w-animated-tooltip-exit-y: 0px;
+    }
+
+    &[data-placement^='right'] {
+      --w-animated-tooltip-exit-x: -16px;
+      --w-animated-tooltip-exit-y: 0px;
+    }
+
+    &:not(.w-tooltip-leave-active):not(.w-tooltip-leave-to):not(.is-leaving) > .w-tooltip__surface {
+      transform: none;
+      transition: none;
+    }
+
+    &.w-tooltip-leave-active,
+    &.is-leaving {
+      transition: opacity 240ms cubic-bezier(0.4, 0, 0.2, 1);
+
+      > .w-tooltip__surface {
+        transform: translate3d(0, 0, 0) scale(1);
+        transition: transform 240ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+    }
+
+    &.w-tooltip-leave-to,
+    &.is-leaving {
+      opacity: 0;
+
+      > .w-tooltip__surface {
+        transform: translate3d(
+            var(--w-animated-tooltip-exit-x, 0px),
+            var(--w-animated-tooltip-exit-y, 20px),
+            0
+          )
+          scale(0.6);
+      }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .w-animated-tooltip__card {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  .w-animated-tooltip__glow {
+    display: none;
+  }
+}

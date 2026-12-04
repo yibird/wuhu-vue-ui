@@ -1,6 +1,7 @@
 import type { StyleValue, VNode } from 'vue'
 
 export type ContextMenuKey = string | number
+export type ContextMenuSize = 'large' | 'medium' | 'small'
 
 /** Class value accepted by the semantic `classes` APIs. */
 export type ContextMenuClassValue =
@@ -23,10 +24,8 @@ export interface ContextMenuClasses {
   suffix?: ContextMenuClassValue
   /** Submenu arrow indicator at the end of a parent item. */
   arrow?: ContextMenuClassValue
-  /** Group heading. */
-  groupLabel?: ContextMenuClassValue
-  /** Separator line. */
-  separator?: ContextMenuClassValue
+  /** Divider line. */
+  divider?: ContextMenuClassValue
 }
 
 export interface ContextMenuStyles {
@@ -37,8 +36,7 @@ export interface ContextMenuStyles {
   label?: StyleValue
   suffix?: StyleValue
   arrow?: StyleValue
-  groupLabel?: StyleValue
-  separator?: StyleValue
+  divider?: StyleValue
 }
 
 export interface ContextMenuActionItem {
@@ -61,21 +59,12 @@ export interface ContextMenuActionItem {
   children?: ContextMenuItem[]
 }
 
-export interface ContextMenuHeaderItem {
-  type: 'header'
-  key?: ContextMenuKey
-  label: string
-}
-
-export interface ContextMenuSeparatorItem {
-  type: 'separator'
+export interface ContextMenuDividerItem {
+  type: 'divider'
   key?: ContextMenuKey
 }
 
-export type ContextMenuItem =
-  | ContextMenuActionItem
-  | ContextMenuHeaderItem
-  | ContextMenuSeparatorItem
+export type ContextMenuItem = ContextMenuActionItem | ContextMenuDividerItem
 
 /**
  * Items can be provided directly or lazily resolved once per opening.
@@ -97,12 +86,12 @@ export interface ContextMenuProps {
   items?: ContextMenuItems
   /** Controlled visibility. Omit for imperative internal state. */
   open?: boolean
+  /** Menu size preset (`'large' | 'medium' | 'small'`). Defaults to `'medium'`. */
+  size?: ContextMenuSize
   /** Close after selecting an action. Defaults to true. */
   closeOnSelect?: boolean
   /** Restore focus on Escape, selection and Tab. Defaults to true. */
   restoreFocus?: boolean
-  /** Accessible name of the menu panel. Defaults to `上下文菜单`. */
-  ariaLabel?: string
   /** Semantic class names. */
   classes?: ContextMenuClasses
   /** Semantic inline styles. */

@@ -77,15 +77,11 @@ function handleReady(event: FileViewerReadyEvent) {
             style="width: 120px"
           />
         </label>
-        <Button
-          size="small"
-          :type="watermark ? 'primary' : 'default'"
-          @click="watermark = !watermark"
-        >
+        <Button :type="watermark ? 'primary' : 'default'" @click="watermark = !watermark">
           水印
         </Button>
         <Upload :show-upload-list="false" :before-upload="beforeUpload">
-          <Button size="small">打开本地文件</Button>
+          <Button>打开本地文件</Button>
         </Upload>
       </div>
     </div>

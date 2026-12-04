@@ -71,20 +71,10 @@ function onClick(item: ContextMenuActionItem, event: MouseEvent) {
 <template>
   <template v-for="(item, index) in items" :key="item.key ?? `${item.type}-${index}`">
     <div
-      v-if="item.type === 'header'"
-      class="w-context-menu__group-label"
-      :class="classes?.groupLabel"
-      :style="styles?.groupLabel"
-      role="presentation"
-    >
-      {{ item.label }}
-    </div>
-
-    <div
-      v-else-if="item.type === 'separator'"
-      class="w-context-menu__separator"
-      :class="classes?.separator"
-      :style="styles?.separator"
+      v-if="item.type === 'divider'"
+      class="w-context-menu__divider"
+      :class="classes?.divider"
+      :style="styles?.divider"
       role="separator"
       aria-orientation="horizontal"
     />

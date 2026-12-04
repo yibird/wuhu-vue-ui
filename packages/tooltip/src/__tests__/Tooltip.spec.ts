@@ -184,6 +184,28 @@ describe('Tooltip', () => {
 
     expect(tooltip?.classList.contains('has-arrow')).toBe(true)
     expect(tooltip?.querySelector('.w-tooltip__arrow')).not.toBeNull()
+    expect(tooltip?.querySelector('.w-tooltip__surface > .w-tooltip__content')?.textContent).toBe(
+      'prompt text',
+    )
+    expect(tooltip?.querySelector('.w-tooltip__surface > .w-tooltip__arrow')).not.toBeNull()
+
+    wrapper.unmount()
+  })
+
+  it('wraps the floating layer in a named transition for enter and leave animations', async () => {
+    const wrapper = mount(Tooltip, {
+      props: { content: '平滑提示', open: true },
+      slots: { default: '<button type="button">触发</button>' },
+    })
+
+    await nextTick()
+    const transition = wrapper.findComponent({ name: 'Transition' })
+    expect(transition.exists()).toBe(true)
+    expect(transition.props('name')).toBe('w-tooltip')
+
+    await wrapper.setProps({ open: false })
+    await nextTick()
+    expect(queryTooltip()).toBeNull()
 
     wrapper.unmount()
   })

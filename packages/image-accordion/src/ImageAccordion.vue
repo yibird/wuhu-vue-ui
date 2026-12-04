@@ -13,7 +13,6 @@ const props = withDefaults(defineProps<ImageAccordionProps>(), {
   open: 50,
   reach: 35,
   bounce: 10,
-  ariaLabel: '图片手风琴',
   classes: undefined,
   styles: undefined,
 })
@@ -139,7 +138,7 @@ defineExpose<ImageAccordionExpose>({
     :class="props.classes?.root"
     :style="[rootStyle, props.styles?.root]"
     role="group"
-    :aria-label="props.ariaLabel"
+    aria-label="图片手风琴"
     @pointerleave="collapse"
     @focusout="handleFocusOut"
   >

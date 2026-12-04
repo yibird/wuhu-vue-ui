@@ -11,7 +11,7 @@ const headerCollapsed = ref(false)
     <section class="custom-trigger-demo__block">
       <h3>自定义 Sider trigger</h3>
       <div class="custom-trigger-demo__stage">
-        <View :full="false" direction="horizontal" gap="12">
+        <View :full="false" direction="horizontal" :gap="12" style="height: 100%">
           <ViewSider
             v-model:collapsed="siderCollapsed"
             collapsible
@@ -49,7 +49,7 @@ const headerCollapsed = ref(false)
     <section class="custom-trigger-demo__block">
       <h3>自定义 Header trigger</h3>
       <div class="custom-trigger-demo__stage">
-        <View :full="false" :gap="10">
+        <View :full="false" :gap="10" style="height: 100%">
           <ViewHeader v-model:collapsed="headerCollapsed" collapsible>
             <template #trigger="{ collapsed, toggle }">
               <button
@@ -100,7 +100,8 @@ const headerCollapsed = ref(false)
 .custom-trigger-demo__sider {
   position: relative;
   z-index: 2;
-  border-right: 1px solid var(--w-color-border, #e2e8f0);
+  border: 1px solid var(--w-color-border, #e2e8f0);
+  border-radius: var(--w-radius-md, 8px);
   background: var(--w-color-surface, #fff);
 }
 
@@ -158,7 +159,8 @@ const headerCollapsed = ref(false)
 }
 
 .custom-trigger-demo__content {
-  margin: 12px;
+  box-sizing: border-box;
+  height: 100%;
   padding: 14px;
   border: 1px solid var(--w-color-border, #e2e8f0);
   border-radius: var(--w-radius-md, 8px);

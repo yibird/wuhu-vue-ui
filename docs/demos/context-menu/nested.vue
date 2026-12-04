@@ -11,7 +11,6 @@ const menu = ref<ContextMenuExpose>()
 const message = ref('在下方区域点击右键，悬浮或按 → 键展开多级子菜单')
 
 const items: ContextMenuItem[] = [
-  { type: 'header', label: '文档操作' },
   {
     key: 'back',
     label: '返回上一页',
@@ -22,7 +21,7 @@ const items: ContextMenuItem[] = [
     label: '重新加载',
     suffix: h('kbd', '⌘R'),
   },
-  { type: 'separator' },
+  { type: 'divider' },
   {
     key: 'more-tools',
     label: '更多工具',
@@ -33,12 +32,11 @@ const items: ContextMenuItem[] = [
         suffix: h('kbd', '⇧⌘S'),
       },
       { key: 'create-shortcut', label: '创建快捷方式' },
-      { type: 'separator' },
+      { type: 'divider' },
       {
         key: 'export',
         label: '导出格式',
         children: [
-          { type: 'header', label: '选择格式' },
           { key: 'export-pdf', label: 'PDF 文档' },
           { key: 'export-md', label: 'Markdown (.md)' },
           { key: 'export-png', label: '高清图片 (.png)' },
@@ -56,7 +54,7 @@ const items: ContextMenuItem[] = [
       { key: 'folder-archive', label: '历史归档', disabled: true },
     ],
   },
-  { type: 'separator' },
+  { type: 'divider' },
   {
     key: 'delete',
     label: '移至回收站',

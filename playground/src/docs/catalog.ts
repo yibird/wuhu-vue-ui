@@ -14,6 +14,9 @@ import TypingAnimationDemo from '../demos/typing-animation-demo.vue'
 import ImgComparisonDemo from '../demos/img-comparison-demo.vue'
 import LensDemo from '../demos/lens-demo.vue'
 import ImageAccordionDemo from '../demos/image-accordion-demo.vue'
+import CardStackDemo from '../demos/card-stack-demo.vue'
+import FocusCardsDemo from '../demos/focus-cards-demo.vue'
+import NotchDemo from '../demos/notch-demo.vue'
 import SliderCaptchaDemo from '../demos/slider-captcha-demo.vue'
 import CommandMenuDemo from '../demos/command-menu-demo.vue'
 import ContextMenuDemo from '../demos/context-menu-demo.vue'
@@ -37,6 +40,8 @@ import OrgTreeDemo from '../demos/org-tree-demo.vue'
 import JsonViewerDemo from '../demos/json-viewer-demo.vue'
 import TiptapEditorDemo from '../demos/tiptap-editor-demo.vue'
 import TextAnimateDemo from '../demos/text-animate-demo.vue'
+import RadialMenuDemo from '../demos/radial-menu-demo.vue'
+import AnimatedTooltipDemo from '../demos/animated-tooltip-demo.vue'
 import type { ComponentMeta } from './component-meta'
 import { componentCategories, componentMetas, metasByCategory } from './component-meta'
 
@@ -62,6 +67,9 @@ const demos: Record<string, Component> = {
   'img-comparison-slider': ImgComparisonDemo,
   lens: LensDemo,
   'image-accordion': ImageAccordionDemo,
+  'card-stack': CardStackDemo,
+  'focus-cards': FocusCardsDemo,
+  notch: NotchDemo,
   'slider-captcha': SliderCaptchaDemo,
   'command-menu': CommandMenuDemo,
   'context-menu': ContextMenuDemo,
@@ -85,6 +93,8 @@ const demos: Record<string, Component> = {
   'org-tree': OrgTreeDemo,
   'json-viewer': JsonViewerDemo,
   'text-animate': TextAnimateDemo,
+  'radial-menu': RadialMenuDemo,
+  'animated-tooltip': AnimatedTooltipDemo,
 }
 
 export const componentDocs: ComponentDoc[] = componentMetas.map((meta) => ({

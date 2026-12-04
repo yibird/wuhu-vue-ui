@@ -40,7 +40,6 @@
 | `failText`      | `string`                                 | `'验证失败，请重试'`     | 失败文案                                     |
 | `loadingText`   | `string`                                 | `'拼图加载中…'`          | 背景图加载中文案                             |
 | `refreshOnFail` | `boolean`                                | `true`                   | 失败后自动生成新的验证码                     |
-| `ariaLabel`     | `string`                                 | `'滑块拼图验证'`         | 无障碍名称                                   |
 | `classes`       | `SliderCaptchaClasses`                   | —                        | 语义化类名，按部件注入                       |
 | `styles`        | `SliderCaptchaStyles`                    | —                        | 语义化内联样式，按部件注入                   |
 

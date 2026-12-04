@@ -85,6 +85,31 @@ const isReady = computed(() => {
   return data?.x != null || data?.y != null
 })
 
+/**
+ * Floating UI resets `isPositioned` synchronously when `open` flips to false.
+ * Preserve `.is-ready` during the leave transition if the tooltip had already
+ * positioned, so the exit animation fades out from opacity 1 instead of
+ * snapping invisible on the first frame.
+ */
+const wasReady = ref(false)
+const layerReady = computed(() => isReady.value || (!visible.value && wasReady.value))
+
+watch(
+  [visible, isReady],
+  ([isVisible, ready]) => {
+    if (isVisible && ready) {
+      wasReady.value = true
+    } else if (isVisible && !ready) {
+      wasReady.value = false
+    }
+  },
+  { immediate: true },
+)
+
+function handleAfterLeave() {
+  wasReady.value = false
+}
+
 watch(arrowRef, (element) => {
   if (element && visible.value) update()
 })
@@ -171,11 +196,15 @@ function syncDescribedBy() {
 
 watch([visible, reference], syncDescribedBy, { flush: 'post', immediate: true })
 
-watch(visible, (value) => {
-  if (value) {
-    mirroredTheme.value = resolveTheme(reference.value)
-  }
-})
+watch(
+  [visible, reference],
+  ([value]) => {
+    if (value) {
+      mirroredTheme.value = resolveTheme(reference.value)
+    }
+  },
+  { immediate: true },
+)
 
 watch(visible, (value) => {
   if (typeof document === 'undefined') return
@@ -216,27 +245,36 @@ onBeforeUnmount(() => {
     :to="props.teleportTo === false ? 'body' : props.teleportTo || 'body'"
     :disabled="props.teleportTo === false"
   >
-    <div
-      v-if="visible"
-      :id="tooltipId"
-      ref="floatingRef"
-      class="w-tooltip"
-      :class="{ 'has-arrow': arrow, 'is-ready': isReady }"
-      role="tooltip"
-      :data-placement="placement"
-      :data-w-theme="mirroredTheme ?? undefined"
-      :style="floatingStyles"
+    <Transition
+      name="w-tooltip"
+      appear
+      @after-leave="handleAfterLeave"
+      @leave-cancelled="handleAfterLeave"
     >
-      <span class="w-tooltip__content">
-        <slot name="content" v-bind="slotProps">{{ content }}</slot>
-      </span>
-      <span
-        v-if="arrow"
-        ref="arrowRef"
-        class="w-tooltip__arrow"
-        aria-hidden="true"
-        :style="arrowStyles"
-      />
-    </div>
+      <div
+        v-if="visible"
+        :id="tooltipId"
+        ref="floatingRef"
+        class="w-tooltip"
+        :class="{ 'has-arrow': arrow, 'is-ready': layerReady }"
+        role="tooltip"
+        :data-placement="placement"
+        :data-w-theme="mirroredTheme ?? undefined"
+        :style="floatingStyles"
+      >
+        <div class="w-tooltip__surface">
+          <span class="w-tooltip__content">
+            <slot name="content" v-bind="slotProps">{{ content }}</slot>
+          </span>
+          <span
+            v-if="arrow"
+            ref="arrowRef"
+            class="w-tooltip__arrow"
+            aria-hidden="true"
+            :style="arrowStyles"
+          />
+        </div>
+      </div>
+    </Transition>
   </Teleport>
 </template>

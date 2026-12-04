@@ -25,7 +25,6 @@ const props = withDefaults(defineProps<TiptapEditorProps>(), {
   preview: false,
   minHeight: 160,
   maxHeight: 520,
-  ariaLabel: undefined,
   labels: undefined,
   imageUpload: undefined,
   imageAccept: 'image/*',
@@ -127,7 +126,7 @@ function handleSplitterKeydown(event: KeyboardEvent) {
   event.preventDefault()
   previewRatio.value = clampSplit(next)
 }
-const ariaLabel = computed(() => props.ariaLabel ?? labels.value.editor)
+const ariaLabel = computed(() => labels.value.editor)
 const fullscreen = ref(false)
 const toolbarPopoverOpen = ref(false)
 const stats = ref({ characters: 0, words: 0 })

@@ -39,8 +39,6 @@ export interface ImageAccordionProps {
   reach?: number
   /** Spring-like overshoot of the width transition, 0-100. */
   bounce?: number
-  /** Accessible name of the strip. Defaults to `图片手风琴`. */
-  ariaLabel?: string
   classes?: ImageAccordionClasses
   styles?: ImageAccordionStyles
 }

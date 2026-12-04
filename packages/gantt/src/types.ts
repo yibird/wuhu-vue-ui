@@ -25,8 +25,6 @@ export interface GanttTask {
   collapsed?: boolean
   milestone?: boolean
   disabled?: boolean
-  /** Accessible name for the task bar. Defaults to `name` plus progress. */
-  ariaLabel?: string
   assignee?: string
   /** Business-specific payload. Read it from slot props to render custom content. */
   meta?: Record<string, unknown>
@@ -88,7 +86,6 @@ export interface GanttProps {
   loading?: boolean
   /** Scroll the visible timeline to today after mounting. */
   scrollToToday?: boolean
-  ariaLabel?: string
   /** Accessible label of the expand button. Defaults to `展开`. */
   expandLabel?: string
   /** Accessible label of the collapse button. Defaults to `收起`. */

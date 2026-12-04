@@ -130,14 +130,7 @@ defineExpose({
 </script>
 
 <template>
-  <span
-    class="w-number-ticker"
-    role="img"
-    :aria-label="accessibleLabel"
-    :aria-live="ariaLive"
-    :aria-atomic="ariaAtomic"
-    :style="style"
-  >
+  <span class="w-number-ticker" role="img" :aria-label="accessibleLabel" :style="style">
     <span class="w-number-ticker__visual" aria-hidden="true">
       <span v-if="prefix" class="w-number-ticker__affix">{{ prefix }}</span>
       <!--

@@ -30,14 +30,26 @@ function scaleOf(style: string | undefined): number {
   return match ? Number(match[1]) : Number.NaN
 }
 
-async function pointerMove(element: Element, clientX: number, clientY = 0): Promise<void> {
+async function advanceFrames(ms: number): Promise<void> {
+  const step = 16
+  for (let elapsed = 0; elapsed < ms; elapsed += step) {
+    vi.advanceTimersByTime(step)
+    await nextTick()
+  }
+}
+
+async function pointerMove(
+  element: Element,
+  clientX: number,
+  clientY = 0,
+  settleMs = 520,
+): Promise<void> {
   element.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX, clientY }))
-  // The component throttles pointer math through requestAnimationFrame.
-  await new Promise((resolve) => setTimeout(resolve, 32))
-  await nextTick()
+  await advanceFrames(settleMs)
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   document.body.innerHTML = ''
 })
 
@@ -160,7 +172,9 @@ describe('Dock', () => {
     wrapper.unmount()
   })
 
-  it('magnifies items near the pointer with a smooth falloff', async () => {
+  it('magnifies items near the pointer with a smooth spring falloff', async () => {
+    vi.useFakeTimers()
+
     const wrapper = mount(Dock, {
       props: {
         items: [{ label: 'A' }, { label: 'B' }, { label: 'C' }],
@@ -169,7 +183,19 @@ describe('Dock', () => {
     mockRects(wrapper)
 
     // Item centers are 24, 80 and 136. The pointer is closest to the second item.
-    await pointerMove(wrapper.get('.w-dock').element, 90, 24)
+    wrapper
+      .get('.w-dock')
+      .element.dispatchEvent(
+        new MouseEvent('pointermove', { bubbles: true, clientX: 90, clientY: 24 }),
+      )
+
+    // Spring ramps smoothly instead of snapping to target on the first frame.
+    await advanceFrames(16)
+    const midFlight = scaleOf(wrapper.findAll('.w-dock__inner')[1]?.attributes('style'))
+    expect(midFlight).toBeGreaterThan(1)
+    expect(midFlight).toBeLessThan(1.4)
+
+    await advanceFrames(520)
 
     const tiles = wrapper.findAll('.w-dock__inner')
     const nearest = scaleOf(tiles[1]?.attributes('style'))
@@ -193,11 +219,12 @@ describe('Dock', () => {
   })
 
   it('re-measures after the items are mutated in place', async () => {
+    vi.useFakeTimers()
+
     const items = reactive<DockItem[]>([{ label: 'A' }, { label: 'B' }])
     const wrapper = mount(Dock, { props: { items } })
     mockRects(wrapper)
 
-    // Prime the cached centres with the original two items.
     await pointerMove(wrapper.get('.w-dock').element, 24, 24)
 
     items.push({ label: 'C' })
@@ -213,7 +240,9 @@ describe('Dock', () => {
     wrapper.unmount()
   })
 
-  it('resets magnification when the pointer leaves', async () => {
+  it('springs back smoothly when the pointer leaves', async () => {
+    vi.useFakeTimers()
+
     const wrapper = mount(Dock, {
       props: { items: [{ label: 'A' }, { label: 'B' }] },
     })
@@ -223,14 +252,23 @@ describe('Dock', () => {
     expect(scaleOf(wrapper.findAll('.w-dock__inner')[0]?.attributes('style'))).toBeCloseTo(1.6, 2)
 
     await wrapper.get('.w-dock').trigger('pointerleave')
+    await advanceFrames(32)
+    const returning = scaleOf(wrapper.findAll('.w-dock__inner')[0]?.attributes('style'))
+    expect(returning).toBeGreaterThan(1)
+    expect(returning).toBeLessThan(1.6)
+
+    await advanceFrames(640)
     expect(
       wrapper.findAll('.w-dock__inner').map((tile) => scaleOf(tile.attributes('style'))),
     ).toEqual([1, 1])
+    expect(wrapper.get('.w-dock').classes()).not.toContain('is-magnifying')
 
     wrapper.unmount()
   })
 
   it('does not magnify disabled items', async () => {
+    vi.useFakeTimers()
+
     const wrapper = mount(Dock, {
       props: {
         items: [{ label: 'A' }, { label: 'B', disabled: true }, { label: 'C' }],
@@ -248,6 +286,47 @@ describe('Dock', () => {
     expect(scales[2]).toBeGreaterThan(1)
 
     wrapper.unmount()
+  })
+
+  it('snaps magnification immediately when reduced motion is preferred', async () => {
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList,
+    )
+
+    try {
+      const wrapper = mount(Dock, {
+        props: { items: [{ label: 'A' }, { label: 'B' }] },
+      })
+      mockRects(wrapper)
+
+      wrapper
+        .get('.w-dock')
+        .element.dispatchEvent(
+          new MouseEvent('pointermove', { bubbles: true, clientX: 24, clientY: 24 }),
+        )
+      await nextTick()
+      expect(scaleOf(wrapper.findAll('.w-dock__inner')[0]?.attributes('style'))).toBeCloseTo(1.6, 2)
+
+      await wrapper.get('.w-dock').trigger('pointerleave')
+      await nextTick()
+      expect(
+        wrapper.findAll('.w-dock__inner').map((tile) => scaleOf(tile.attributes('style'))),
+      ).toEqual([1, 1])
+
+      wrapper.unmount()
+    } finally {
+      matchMediaSpy.mockRestore()
+    }
   })
 
   it('renders custom item slot content with index and active state', async () => {
