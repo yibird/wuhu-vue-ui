@@ -1,78 +1,70 @@
-import { clampToViewport, useDismissable, useKeyboardNavigation } from '@wuhu-vue-ui/core'
-import { computed, nextTick, ref, type CSSProperties, type Ref } from 'vue'
+import type {
+  ContextMenuClasses,
+  ContextMenuClassValue,
+  ContextMenuExpose,
+  ContextMenuItem,
+  ContextMenuSelectDetails,
+  ContextMenuStyles,
+} from '@wuhu-vue-ui/context-menu'
+import { computed, shallowRef, type Ref } from 'vue'
 import type { OrgTreeNodeEntry } from '../context'
-import type { OrgTreeMenuItem, OrgTreeNode, OrgTreeProps } from '../types'
+import type { OrgTreeClassValue, OrgTreeMenuItem, OrgTreeNode, OrgTreeProps } from '../types'
 import { isInteractiveTarget } from './useOrgTreeInteraction'
-import type { OrgTreeIndexApi } from './useOrgTreeViewport'
-
-export interface OrgTreeMenuState {
-  visible: boolean
-  x: number
-  y: number
-  node: OrgTreeNode | null
-}
 
 export interface OrgTreeMenuEmitter {
   (event: 'node-contextmenu', node: OrgTreeNode, domEvent: MouseEvent): void
   (event: 'menu-click', command: string, node: OrgTreeNode): void
 }
 
+interface LegacyOrgTreeMenuItem extends OrgTreeMenuItem {
+  key?: string
+}
+
+function resolveMenuKey(item: OrgTreeMenuItem, index: number): string {
+  const legacy = item as LegacyOrgTreeMenuItem
+  return item.command ?? legacy.key ?? String(index)
+}
+
+function mergeClassValue(base: string, extra?: OrgTreeClassValue): ContextMenuClassValue {
+  if (!extra) return base
+  if (typeof extra === 'string') return `${base} ${extra}`
+  if (Array.isArray(extra)) return [base, ...extra]
+  return [base, extra]
+}
+
 export function useOrgTreeContextMenu(
   props: OrgTreeProps,
-  unmounted: Ref<boolean>,
-  index: OrgTreeIndexApi,
+  menuRef: Ref<ContextMenuExpose | undefined>,
   entryFromElement: (element: Element | null) => OrgTreeNodeEntry | null,
-  focusEntry: (entry: OrgTreeNodeEntry | undefined) => void,
   emit: OrgTreeMenuEmitter,
 ) {
-  const menu = ref<OrgTreeMenuState>({ visible: false, x: 0, y: 0, node: null })
-  const menuRef = ref<HTMLElement | null>(null)
-  const menuTriggerKey = ref<string | null>(null)
+  const activeNode = shallowRef<OrgTreeNode | null>(null)
 
-  const menuItems = computed<OrgTreeMenuItem[]>(() =>
+  const rawMenuItems = computed<OrgTreeMenuItem[]>(() =>
     props.contextMenu === false ? [] : (props.contextMenu ?? []),
   )
 
-  const menuStyle = computed<CSSProperties>(() => ({
-    left: `${menu.value.x}px`,
-    top: `${menu.value.y}px`,
+  const contextMenuItems = computed<ContextMenuItem[]>(() =>
+    rawMenuItems.value.map((item, index) => ({
+      key: resolveMenuKey(item, index),
+      label: item.label,
+      disabled: item.disabled,
+    })),
+  )
+
+  const menuClasses = computed<ContextMenuClasses>(() => ({
+    root: mergeClassValue('w-org-tree__menu', props.classes?.menu),
+    item: mergeClassValue('w-org-tree__menu-item', props.classes?.menuItem),
   }))
 
-  function menuButtons(): HTMLButtonElement[] {
-    return Array.from(
-      menuRef.value?.querySelectorAll<HTMLButtonElement>('.w-org-tree__menu-item:not(:disabled)') ??
-        [],
-    )
-  }
+  const menuStyles = computed<ContextMenuStyles>(() => ({
+    root: props.styles?.menu,
+    item: props.styles?.menuItem,
+  }))
 
-  const menuNavigation = useKeyboardNavigation({
-    items: () => menuItems.value,
-    activeIndex: () => menuButtons().indexOf(document.activeElement as HTMLButtonElement),
-    onHighlight: (idx) => menuButtons()[idx]?.focus({ preventScroll: true }),
-  })
-
-  function closeMenu(restoreFocus = false) {
-    if (!menu.value.visible) return
-    const triggerKey = menuTriggerKey.value
-    menu.value = { ...menu.value, visible: false, node: null }
-    menuDismiss.stop()
-    menuTriggerKey.value = null
-    if (restoreFocus && triggerKey && !unmounted.value) {
-      nextTick(() => focusEntry(index.indexState.value.byKey.get(triggerKey)))
-    }
-  }
-
-  const menuDismiss = useDismissable({
-    ignore: menuRef,
-    onDismiss: (reason) => closeMenu(reason === 'escape'),
-  })
-
-  function handleMenuKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      closeMenu(true)
-      return
-    }
-    menuNavigation.handleKeydown(event)
+  function closeMenu() {
+    menuRef.value?.close()
+    activeNode.value = null
   }
 
   function handleContextMenu(event: MouseEvent) {
@@ -82,55 +74,40 @@ export function useOrgTreeContextMenu(
     if (isInteractiveTarget(target)) return
 
     const entry = entryFromElement(target)
-    if (!entry || entry.node.disabled || menuItems.value.length === 0) return
+    if (!entry || entry.node.disabled || rawMenuItems.value.length === 0) return
 
-    event.preventDefault()
-
-    const anchor =
-      event.clientX === 0 && event.clientY === 0
-        ? target?.closest<HTMLElement>('.w-org-tree__node-card')?.getBoundingClientRect()
-        : undefined
-
-    menuTriggerKey.value = entry.key
-    menu.value = {
-      visible: true,
-      x: anchor ? anchor.left : event.clientX,
-      y: anchor ? anchor.bottom : event.clientY,
-      node: entry.node,
+    const card = target?.closest<HTMLElement>('.w-org-tree__node-card') ?? null
+    activeNode.value = entry.node
+    const opened = menuRef.value?.open(event, card)
+    if (opened) {
+      emit('node-contextmenu', entry.node, event)
+    } else {
+      activeNode.value = null
     }
-    menuDismiss.start()
-
-    nextTick(() => {
-      const menuElement = menuRef.value
-      if (!menuElement) return
-      const next = clampToViewport(
-        menu.value.x,
-        menu.value.y,
-        menuElement.getBoundingClientRect(),
-        { margin: 8 },
-      )
-      menu.value = { ...menu.value, ...next }
-      menuNavigation.first()
-    })
-
-    emit('node-contextmenu', entry.node, event)
   }
 
-  function handleMenuItem(item: OrgTreeMenuItem) {
-    const node = menu.value.node
-    closeMenu(true)
-    if (!node || item.disabled) return
-    emit('menu-click', item.command, node)
+  function handleMenuSelect({ item }: ContextMenuSelectDetails) {
+    if (item.type === 'divider') return
+    const node = activeNode.value
+    if (!node) return
+    const matched = rawMenuItems.value.find(
+      (candidate, index) => resolveMenuKey(candidate, index) === String(item.key),
+    )
+    if (!matched || matched.disabled) return
+    emit('menu-click', matched.command, node)
+  }
+
+  function handleMenuClose() {
+    activeNode.value = null
   }
 
   return {
-    menu,
-    menuRef,
-    menuItems,
-    menuStyle,
+    contextMenuItems,
+    menuClasses,
+    menuStyles,
     closeMenu,
     handleContextMenu,
-    handleMenuKeydown,
-    handleMenuItem,
+    handleMenuSelect,
+    handleMenuClose,
   }
 }

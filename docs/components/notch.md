@@ -22,8 +22,26 @@
 | `fixed`              | `boolean`                      | `true`                   | 固定到视口边缘                                             |
 | `classes` / `styles` | —                              | —                        | `wrapper`、`shell`、`trigger`、`panel`、`option`           |
 
-`NotchItem`：`{ id, label, icon?, options, value?, defaultValue?, showValue?, onChange? }`
-`NotchOption`：`{ id, label, icon? }`，`icon` 支持文本或 Vue 组件。
+### NotchItem
+
+| 字段           | 类型                                              | 说明                                                 |
+| -------------- | ------------------------------------------------- | ---------------------------------------------------- |
+| `id`           | `string`                                          | 分组唯一标识（必填）                                 |
+| `label`        | `string`                                          | 触发按钮文案（必填）                                 |
+| `icon`         | `string \| Component`                             | 前置图标，支持文本 / Emoji 或 Vue 组件               |
+| `options`      | `NotchOption[]`                                   | 展开后展示的选项列表（必填）                         |
+| `value`        | `string`                                          | 受控选中项 `id`                                      |
+| `defaultValue` | `string`                                          | 非受控初始选中项 `id`，默认取第一项                  |
+| `showValue`    | `boolean`                                         | 覆盖 `showSelectedValue`，控制该分组是否显示选中文案 |
+| `onChange`     | `(optionId: string, option: NotchOption) => void` | 选中项变化时的分组级回调                             |
+
+### NotchOption
+
+| 字段    | 类型                  | 说明                                   |
+| ------- | --------------------- | -------------------------------------- |
+| `id`    | `string`              | 选项唯一标识（必填）                   |
+| `label` | `string`              | 选项文案（必填）                       |
+| `icon`  | `string \| Component` | 前置图标，支持文本 / Emoji 或 Vue 组件 |
 
 ### Emits
 

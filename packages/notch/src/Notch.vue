@@ -9,6 +9,7 @@ import {
   watch,
   type CSSProperties,
 } from 'vue'
+import { createSpringEvaluator, type SpringSample } from './spring'
 import type { NotchEmits, NotchExpose, NotchItem, NotchOption, NotchProps } from './types'
 
 const props = withDefaults(defineProps<NotchProps>(), {
@@ -29,7 +30,6 @@ const emit = defineEmits<NotchEmits>()
 
 const rootRef = ref<HTMLElement | null>(null)
 const shellRef = ref<HTMLElement | null>(null)
-const contentRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
 const openId = ref<string | null>(null)
 const selected = reactive<Record<string, string>>({})
@@ -37,15 +37,44 @@ const revealPlaying = ref(props.reveal)
 const triggerRefs = new Map<string, HTMLButtonElement>()
 
 /**
- * Layout projection similar to Framer Motion: the shell is fixed to the new
- * box and a spring drives translate/scale from the old box while the content
- * is counter-scaled to keep labels at their natural size. This is compositor
- * friendly and avoids the reflow/clipping flicker of animating width/height.
+ * Exact 1:1 port of Aceternity UI's `motion.div layout` projection:
+ * - Spring: `SHELL_SPRING = { stiffness: 380, damping: 34 }` (slightly underdamped,
+ *   ~550ms full settle with subtle overshoot).
+ * - Shell immediately adopts its destination layout box and projects from its
+ *   previous visual rect using GPU `translate3d(dx, dy, 0) scale(sx, sy)` around
+ *   `transform-origin: 50% 50%` (no child counter-scale), matching Motion's
+ *   elastic liquid morph on both open and close.
  */
-const SHELL_STIFFNESS = 800
-const SHELL_DAMPING = 58
+const SHELL_SPRING = { stiffness: 380, damping: 34 } as const
+const REST_DELTA_PX = 0.12
+const REST_VELOCITY_PX = 1
+const MAX_SPRING_SECONDS = 1.5
+
+interface SpringBoxState {
+  cx: number
+  cy: number
+  w: number
+  h: number
+  vcx: number
+  vcy: number
+  vw: number
+  vh: number
+}
+
+interface ActiveProjection {
+  startTime: number
+  targetCx: number
+  targetCy: number
+  targetW: number
+  targetH: number
+  evalCx: (t: number) => SpringSample
+  evalCy: (t: number) => SpringSample
+  evalW: (t: number) => SpringSample
+  evalH: (t: number) => SpringSample
+}
 
 let springFrame = 0
+let activeProjection: ActiveProjection | null = null
 
 function prefersReducedMotion(): boolean {
   return (
@@ -55,110 +84,225 @@ function prefersReducedMotion(): boolean {
   )
 }
 
+function readActiveProjection(): SpringBoxState | null {
+  if (!activeProjection) return null
+  const elapsed = Math.max(0, (performance.now() - activeProjection.startTime) / 1000)
+  const scx = activeProjection.evalCx(elapsed)
+  const scy = activeProjection.evalCy(elapsed)
+  const sw = activeProjection.evalW(elapsed)
+  const sh = activeProjection.evalH(elapsed)
+  return {
+    cx: activeProjection.targetCx + scx.value,
+    cy: activeProjection.targetCy + scy.value,
+    w: Math.max(1, activeProjection.targetW + sw.value),
+    h: Math.max(1, activeProjection.targetH + sh.value),
+    vcx: scx.velocity,
+    vcy: scy.velocity,
+    vw: sw.velocity,
+    vh: sh.velocity,
+  }
+}
+
 function clearShellMorph() {
   if (springFrame) {
     cancelAnimationFrame(springFrame)
     springFrame = 0
   }
+  activeProjection = null
 
   const shell = shellRef.value
-  const content = contentRef.value
   if (shell) {
-    shell.style.width = ''
-    shell.style.height = ''
     shell.style.transform = ''
     shell.style.transformOrigin = ''
-    shell.style.willChange = ''
-  }
-  if (content) {
-    content.style.transform = ''
-    content.style.transformOrigin = ''
-    content.style.willChange = ''
   }
 }
 
-function animateProjection(
+function applyProjectionTransform(
   shell: HTMLElement,
-  content: HTMLElement,
-  first: DOMRect,
-  last: DOMRect,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  targetCx: number,
+  targetCy: number,
+  targetW: number,
+  targetH: number,
 ) {
-  const translateX = first.left - last.left
-  const translateY = first.top - last.top
-  const scaleX = last.width > 0 ? first.width / last.width : 1
-  const scaleY = last.height > 0 ? first.height / last.height : 1
+  const dx = cx - targetCx
+  const dy = cy - targetCy
+  const sx = targetW > 0 ? Math.max(0.01, w / targetW) : 1
+  const sy = targetH > 0 ? Math.max(0.01, h / targetH) : 1
+  shell.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`
+}
+
+function animateLayoutProjection(shell: HTMLElement, from: SpringBoxState, last: DOMRect) {
+  const targetCx = last.left + last.width / 2
+  const targetCy = last.top + last.height / 2
+  const targetW = last.width
+  const targetH = last.height
+
+  if (targetW <= 0 || targetH <= 0) return
 
   const unchanged =
-    Math.abs(translateX) < 0.5 &&
-    Math.abs(translateY) < 0.5 &&
-    Math.abs(scaleX - 1) < 0.005 &&
-    Math.abs(scaleY - 1) < 0.005
+    Math.abs(from.cx - targetCx) < 0.5 &&
+    Math.abs(from.cy - targetCy) < 0.5 &&
+    Math.abs(from.w - targetW) < 0.5 &&
+    Math.abs(from.h - targetH) < 0.5 &&
+    Math.abs(from.vcx) < REST_VELOCITY_PX &&
+    Math.abs(from.vcy) < REST_VELOCITY_PX &&
+    Math.abs(from.vw) < REST_VELOCITY_PX &&
+    Math.abs(from.vh) < REST_VELOCITY_PX
   if (unchanged) return
 
-  // Freeze the shell at the destination box; the projection starts at the old
-  // box and springs back to identity.
-  shell.style.width = `${last.width}px`
-  shell.style.height = `${last.height}px`
-  shell.style.transformOrigin = '0 0'
-  content.style.transformOrigin = '0 0'
-  shell.style.willChange = 'transform'
-  content.style.willChange = 'transform'
+  const evalCx = createSpringEvaluator(from.cx - targetCx, from.vcx, SHELL_SPRING)
+  const evalCy = createSpringEvaluator(from.cy - targetCy, from.vcy, SHELL_SPRING)
+  const evalW = createSpringEvaluator(from.w - targetW, from.vw, SHELL_SPRING)
+  const evalH = createSpringEvaluator(from.h - targetH, from.vh, SHELL_SPRING)
+  const startTime = performance.now()
 
-  let position = 0
-  let velocity = 0
-  let previousTime = performance.now()
-
-  const apply = () => {
-    const remaining = 1 - position
-    const sx = 1 + (scaleX - 1) * remaining
-    const sy = 1 + (scaleY - 1) * remaining
-
-    shell.style.transform = `translate(${translateX * remaining}px, ${translateY * remaining}px) scale(${sx}, ${sy})`
-    // Counter-scale so the labels keep their natural size while the window moves.
-    content.style.transform = `scale(${1 / sx}, ${1 / sy})`
+  activeProjection = {
+    startTime,
+    targetCx,
+    targetCy,
+    targetW,
+    targetH,
+    evalCx,
+    evalCy,
+    evalW,
+    evalH,
   }
 
-  apply()
+  shell.style.transformOrigin = '50% 50% 0px'
+  applyProjectionTransform(
+    shell,
+    from.cx,
+    from.cy,
+    from.w,
+    from.h,
+    targetCx,
+    targetCy,
+    targetW,
+    targetH,
+  )
 
-  const frame = (time: number) => {
-    const delta = Math.min((time - previousTime) / 1000, 1 / 30)
-    previousTime = time
+  const step = (now: number) => {
+    const elapsed = Math.max(0, (now - startTime) / 1000)
+    const scx = evalCx(elapsed)
+    const scy = evalCy(elapsed)
+    const sw = evalW(elapsed)
+    const sh = evalH(elapsed)
 
-    const acceleration = -SHELL_STIFFNESS * (position - 1) - SHELL_DAMPING * velocity
-    velocity += acceleration * delta
-    position += velocity * delta
-    apply()
+    const atRest =
+      elapsed >= MAX_SPRING_SECONDS ||
+      (Math.abs(scx.value) < REST_DELTA_PX &&
+        Math.abs(scy.value) < REST_DELTA_PX &&
+        Math.abs(sw.value) < REST_DELTA_PX &&
+        Math.abs(sh.value) < REST_DELTA_PX &&
+        Math.abs(scx.velocity) < REST_VELOCITY_PX &&
+        Math.abs(scy.velocity) < REST_VELOCITY_PX &&
+        Math.abs(sw.velocity) < REST_VELOCITY_PX &&
+        Math.abs(sh.velocity) < REST_VELOCITY_PX)
 
-    if (Math.abs(position - 1) < 0.002 && Math.abs(velocity) < 0.02) {
+    if (atRest) {
       clearShellMorph()
       return
     }
 
-    springFrame = requestAnimationFrame(frame)
+    applyProjectionTransform(
+      shell,
+      targetCx + scx.value,
+      targetCy + scy.value,
+      Math.max(1, targetW + sw.value),
+      Math.max(1, targetH + sh.value),
+      targetCx,
+      targetCy,
+      targetW,
+      targetH,
+    )
+    springFrame = requestAnimationFrame(step)
   }
 
-  springFrame = requestAnimationFrame(frame)
+  springFrame = requestAnimationFrame(step)
 }
 
 function setOpenState(next: string | null, after?: () => void) {
   const shell = shellRef.value
-  const content = contentRef.value
-  const first = shell?.getBoundingClientRect() ?? null
+  revealPlaying.value = false
 
-  clearShellMorph()
-
-  if (!shell || !content || !first || prefersReducedMotion()) {
+  if (!shell || prefersReducedMotion()) {
+    clearShellMorph()
     openId.value = next
     void (after ? nextTick(after) : nextTick())
     return
   }
 
+  const inFlight = readActiveProjection()
+  const firstRect = shell.getBoundingClientRect()
+  const from: SpringBoxState = inFlight ?? {
+    cx: firstRect.left + firstRect.width / 2,
+    cy: firstRect.top + firstRect.height / 2,
+    w: firstRect.width,
+    h: firstRect.height,
+    vcx: 0,
+    vcy: 0,
+    vw: 0,
+    vh: 0,
+  }
+
+  // Clear any active projection before Vue flushes so `nextTick` measures the
+  // natural destination box cleanly while the leaving view is popped out of flow.
+  clearShellMorph()
   openId.value = next
+
   void nextTick(() => {
-    const last = shell.getBoundingClientRect()
+    const lastRect = shell.getBoundingClientRect()
     after?.()
-    animateProjection(shell, content, first, last)
+    if (from.w <= 0 && from.h <= 0 && lastRect.width <= 0 && lastRect.height <= 0) return
+    animateLayoutProjection(shell, from, lastRect)
   })
+}
+
+/**
+ * Mirrors Framer Motion's `AnimatePresence mode="popLayout"`: pops the leaving
+ * view out of flow at its measured size so the shell immediately adopts the
+ * entering view's box while the leaving view fades out over 150ms.
+ */
+function handleViewBeforeLeave(element: Element) {
+  if (!(element instanceof HTMLElement)) return
+  const width = element.offsetWidth
+  const height = element.offsetHeight
+
+  element.style.position = 'absolute'
+  element.style.top = '50%'
+  element.style.pointerEvents = 'none'
+  if (width > 0) element.style.width = `${width}px`
+  if (height > 0) element.style.height = `${height}px`
+
+  if (props.align === 'start') {
+    element.style.left = '0'
+    element.style.right = 'auto'
+    element.style.transform = 'translateY(-50%)'
+  } else if (props.align === 'end') {
+    element.style.right = '0'
+    element.style.left = 'auto'
+    element.style.transform = 'translateY(-50%)'
+  } else {
+    element.style.left = '50%'
+    element.style.right = 'auto'
+    element.style.transform = 'translate(-50%, -50%)'
+  }
+}
+
+function handleViewCleanup(element: Element) {
+  if (!(element instanceof HTMLElement)) return
+  element.style.position = ''
+  element.style.top = ''
+  element.style.left = ''
+  element.style.right = ''
+  element.style.transform = ''
+  element.style.pointerEvents = ''
+  element.style.width = ''
+  element.style.height = ''
 }
 
 const wrapperStyle = computed<CSSProperties>(() => ({
@@ -206,11 +350,13 @@ function focusTrigger(id: string) {
 }
 
 /**
- * The reveal keyframes set a transform with `fill-mode: both`; drop the class
- * once it ends so later layout springs are not overridden by the final frame.
+ * Drop the reveal class once the shell entrance finishes (and skip it under
+ * reduced motion, where `animationend` never fires).
  */
 function handleShellAnimationEnd(event: AnimationEvent) {
-  if (event.animationName.startsWith('w-notch-reveal')) revealPlaying.value = false
+  if (event.target === shellRef.value && event.animationName.startsWith('w-notch-reveal')) {
+    revealPlaying.value = false
+  }
 }
 
 function focusOpenPanel() {
@@ -224,6 +370,11 @@ function focusOpenPanel() {
 function open(itemId: string, focusPanel = true) {
   const item = props.items.find((candidate) => candidate.id === itemId)
   if (!item) return
+
+  if (openId.value === itemId) {
+    if (focusPanel) focusOpenPanel()
+    return
+  }
 
   setOpenState(itemId, focusPanel ? focusOpenPanel : undefined)
 }
@@ -293,6 +444,7 @@ function handleDocumentKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  if (prefersReducedMotion()) revealPlaying.value = false
   document.addEventListener('pointerdown', handleDocumentPointerDown)
   window.addEventListener('keydown', handleDocumentKeydown)
 })
@@ -331,7 +483,12 @@ defineExpose<NotchExpose>({
       :style="props.styles?.shell"
       @animationend="handleShellAnimationEnd"
     >
-      <div ref="contentRef" class="w-notch__content">
+      <Transition
+        name="w-notch-view"
+        @before-leave="handleViewBeforeLeave"
+        @after-leave="handleViewCleanup"
+        @leave-cancelled="handleViewCleanup"
+      >
         <div
           v-if="openItem"
           :key="`panel-${openItem.id}`"
@@ -344,26 +501,28 @@ defineExpose<NotchExpose>({
           @keydown="handlePanelKeydown"
         >
           <button
-            v-for="option in openItem.options"
+            v-for="(option, optionIndex) in openItem.options"
             :key="option.id"
             type="button"
             role="option"
             class="w-notch__option"
             :class="[props.classes?.option, { 'is-selected': isSelected(openItem, option) }]"
-            :style="props.styles?.option"
+            :style="[{ '--w-notch-option-index': optionIndex }, props.styles?.option]"
             :aria-selected="isSelected(openItem, option)"
             @click="selectOption(openItem, option)"
           >
-            <span v-if="option.icon" class="w-notch__icon" aria-hidden="true">
-              <component :is="option.icon" v-if="typeof option.icon !== 'string'" />
-              <template v-else>{{ option.icon }}</template>
+            <span class="w-notch__option-main">
+              <span v-if="option.icon" class="w-notch__icon" aria-hidden="true">
+                <component :is="option.icon" v-if="typeof option.icon !== 'string'" />
+                <template v-else>{{ option.icon }}</template>
+              </span>
+              <span class="w-notch__option-label">{{ option.label }}</span>
             </span>
-            <span class="w-notch__option-label">{{ option.label }}</span>
             <span v-if="isSelected(openItem, option)" class="w-notch__dot" aria-hidden="true" />
           </button>
         </div>
 
-        <div v-else class="w-notch__triggers">
+        <div v-else key="triggers" class="w-notch__triggers">
           <template v-for="(item, index) in props.items" :key="item.id">
             <span
               v-if="props.showDividers && index > 0"
@@ -393,7 +552,7 @@ defineExpose<NotchExpose>({
             </button>
           </template>
         </div>
-      </div>
+      </Transition>
     </div>
   </div>
 </template>

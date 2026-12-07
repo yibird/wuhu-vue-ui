@@ -61,7 +61,10 @@ const { value: selectedValue, setValue: setSelectedValue } =
   })
 const focusedKey = ref<string | null>(null)
 const scrollRef = ref<HTMLElement>()
+const groupsRef = ref<HTMLElement>()
 const viewportWidth = ref(0)
+const indicatorRect = ref<{ top: number; height: number } | null>(null)
+const indicatorAnimated = ref(false)
 
 let resizeObserver: ResizeObserver | undefined
 
@@ -87,10 +90,6 @@ const emptySlotProps = computed<IconPickerEmptySlotProps>(() => ({
   group: currentGroup.value,
   query: query.value,
 }))
-const emptyHint = computed(() => {
-  if (query.value) return '换个关键词试试'
-  return currentGroup.value ? '当前分组还没有图标' : '当前图标库还没有内容'
-})
 
 const indexedGroups = computed(() =>
   groups.value.map((group) => ({
@@ -200,6 +199,30 @@ function selectGroup(key: string | null) {
   activeGroupKey.value = key
 }
 
+const indicatorStyle = computed<CSSProperties | null>(() => {
+  const rect = indicatorRect.value
+  if (!rect) return null
+  return {
+    transform: `translateY(${rect.top}px)`,
+    height: `${rect.height}px`,
+  }
+})
+
+function updateGroupIndicator(animate = true) {
+  const container = groupsRef.value
+  if (!container) return
+  const active = container.querySelector<HTMLElement>('.w-icon-picker__group.is-active')
+  if (!active || active.offsetHeight <= 0) {
+    indicatorRect.value = null
+    return
+  }
+  indicatorAnimated.value = animate && indicatorRect.value !== null
+  indicatorRect.value = {
+    top: active.offsetTop,
+    height: active.offsetHeight,
+  }
+}
+
 const tabbableKey = computed(() => {
   const items = filteredItems.value
   if (items.length === 0) return null
@@ -301,7 +324,18 @@ watch(
   },
 )
 
+watch(
+  [activeGroupKey, groups],
+  async () => {
+    await nextTick()
+    updateGroupIndicator(true)
+  },
+  { flush: 'post' },
+)
+
 onMounted(() => {
+  updateGroupIndicator(false)
+
   const element = scrollRef.value
   if (!element) return
 
@@ -377,7 +411,18 @@ onBeforeUnmount(() => {
           <span class="w-icon-picker__count">{{ totalCount }}</span>
         </div>
 
-        <div class="w-icon-picker__groups">
+        <div
+          ref="groupsRef"
+          class="w-icon-picker__groups"
+          :class="{ 'has-indicator': Boolean(indicatorStyle) }"
+        >
+          <span
+            v-if="indicatorStyle"
+            class="w-icon-picker__group-indicator"
+            :class="{ 'is-animated': indicatorAnimated }"
+            :style="indicatorStyle"
+            aria-hidden="true"
+          />
           <button
             type="button"
             class="w-icon-picker__group"
@@ -391,7 +436,7 @@ onBeforeUnmount(() => {
               <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" stroke="currentColor" />
               <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" stroke="currentColor" />
             </svg>
-            <span>{{ allLabel }}</span>
+            <span class="w-icon-picker__group-name">{{ allLabel }}</span>
             <span class="w-icon-picker__count">{{ totalCount }}</span>
           </button>
 
@@ -407,7 +452,7 @@ onBeforeUnmount(() => {
             @click="selectGroup(group.key)"
           >
             <span class="w-icon-picker__group-dot" aria-hidden="true" />
-            <span>{{ group.label }}</span>
+            <span class="w-icon-picker__group-name">{{ group.label }}</span>
             <span class="w-icon-picker__count">{{ group.items.length }}</span>
           </button>
         </div>
@@ -459,11 +504,13 @@ onBeforeUnmount(() => {
                 >
                   <svg viewBox="0 0 16 16" fill="none">
                     <path
+                      class="w-icon-picker__check-path"
                       d="m4 8.5 2.5 2.5L12 5.5"
                       stroke="currentColor"
                       stroke-width="2"
                       stroke-linecap="round"
                       stroke-linejoin="round"
+                      pathLength="1"
                     />
                   </svg>
                 </span>
@@ -473,7 +520,7 @@ onBeforeUnmount(() => {
 
           <div v-else class="w-icon-picker__empty">
             <slot name="empty" v-bind="emptySlotProps">
-              <Empty size="sm" :title="emptyText" :description="emptyHint" />
+              <Empty size="sm" :title="emptyText" />
             </slot>
           </div>
         </div>

@@ -82,43 +82,47 @@ const tasks: GanttTask[] = [
 
 ### Props
 
-| 属性                    | 类型                         | 默认值       | 说明                             |
-| ----------------------- | ---------------------------- | ------------ | -------------------------------- |
-| `tasks`                 | `GanttTask[]`                | —（必填）    | 层级任务数据                     |
-| `view`                  | `'day' \| 'week' \| 'month'` | `'day'`      | 时间粒度                         |
-| `startDate` / `endDate` | `DateLike`                   | —            | 显式显示范围，未传时根据任务推导 |
-| `height`                | `string \| number`           | `'600px'`    | 根高度                           |
-| `sidebarWidth`          | `number`                     | `280`        | 左侧任务列宽度                   |
-| `rowHeight`             | `number`                     | `44`         | 行高                             |
-| `taskHeight`            | `number`                     | `24`         | 任务条高度                       |
-| `dayWidth`              | `number`                     | 按视图回退   | 每日像素宽度                     |
-| `rangePadding`          | `number`                     | `3`          | 自动范围前后留白天数             |
-| `maxRangeDays`          | `number`                     | `730`        | 渲染范围安全上限，`0` 关闭       |
-| `readonly`              | `boolean`                    | `false`      | 只读                             |
-| `draggable`             | `boolean`                    | `true`       | 允许拖动任务条                   |
-| `resizable`             | `boolean`                    | `true`       | 允许拖动两端调整工期             |
-| `selectable`            | `boolean`                    | `true`       | 允许选中                         |
-| `showProgress`          | `boolean`                    | `true`       | 显示进度                         |
-| `showToday`             | `boolean`                    | `true`       | 显示今日线与高亮                 |
-| `showWeekends`          | `boolean`                    | `true`       | 高亮周末                         |
-| `showDependencies`      | `boolean`                    | `true`       | 绘制依赖箭头                     |
-| `defaultExpandAll`      | `boolean`                    | `true`       | 分组默认展开                     |
-| `weekStartsOn`          | `number`                     | `1`          | 一周起始日，`0` = 周日           |
-| `locale`                | `string`                     | `'zh-CN'`    | `Intl` 日期区域                  |
-| `selected`              | `GanttTaskId \| null`        | —            | 受控选中任务                     |
-| `loading`               | `boolean`                    | `false`      | 显示加载遮罩                     |
-| `scrollToToday`         | `boolean`                    | `false`      | 挂载后滚动到今日                 |
-| `taskHeaderText`        | `string`                     | `'任务'`     | 任务列表标题                     |
-| `todayText`             | `string`                     | `'今天'`     | 今日线提示                       |
-| `emptyText`             | `string`                     | `'暂无任务'` | 空状态文本                       |
-| `progressText`          | `string`                     | `'进度'`     | 进度标签                         |
-| `contextMenuItems`      | `GanttContextMenuItems`      | —            | 右键菜单项，支持静态数组或函数   |
+| 属性                    | 类型                         | 默认值       | 说明                                           |
+| ----------------------- | ---------------------------- | ------------ | ---------------------------------------------- |
+| `tasks`                 | `GanttTask[]`                | —（必填）    | 层级任务数据                                   |
+| `view`                  | `'day' \| 'week' \| 'month'` | `'day'`      | 时间粒度                                       |
+| `startDate` / `endDate` | `DateLike`                   | —            | 显式显示范围，未传时根据任务推导               |
+| `height`                | `string \| number`           | `'600px'`    | 根高度                                         |
+| `sidebarWidth`          | `number`                     | `280`        | 左侧任务列宽度（支持 `v-model:sidebar-width`） |
+| `sidebarResizable`      | `boolean`                    | `true`       | 允许拖拽任务列与时间轴之间的分割线调整宽度     |
+| `minSidebarWidth`       | `number`                     | `140`        | 拖拽调整时任务列最小宽度（px）                 |
+| `maxSidebarWidth`       | `number`                     | `600`        | 拖拽调整时任务列最大宽度（px）                 |
+| `rowHeight`             | `number`                     | `44`         | 行高                                           |
+| `taskHeight`            | `number`                     | `24`         | 任务条高度                                     |
+| `dayWidth`              | `number`                     | 按视图回退   | 每日像素宽度                                   |
+| `rangePadding`          | `number`                     | `3`          | 自动范围前后留白天数                           |
+| `maxRangeDays`          | `number`                     | `730`        | 渲染范围安全上限，`0` 关闭                     |
+| `readonly`              | `boolean`                    | `false`      | 只读                                           |
+| `draggable`             | `boolean`                    | `true`       | 允许拖动任务条                                 |
+| `resizable`             | `boolean`                    | `true`       | 允许拖动两端调整工期                           |
+| `selectable`            | `boolean`                    | `true`       | 允许选中                                       |
+| `showProgress`          | `boolean`                    | `true`       | 显示进度                                       |
+| `showToday`             | `boolean`                    | `true`       | 显示今日线与高亮                               |
+| `showWeekends`          | `boolean`                    | `true`       | 高亮周末                                       |
+| `showDependencies`      | `boolean`                    | `true`       | 绘制依赖箭头                                   |
+| `defaultExpandAll`      | `boolean`                    | `true`       | 分组默认展开                                   |
+| `weekStartsOn`          | `number`                     | `1`          | 一周起始日，`0` = 周日                         |
+| `locale`                | `string`                     | `'zh-CN'`    | `Intl` 日期区域                                |
+| `selected`              | `GanttTaskId \| null`        | —            | 受控选中任务                                   |
+| `loading`               | `boolean`                    | `false`      | 显示加载遮罩                                   |
+| `scrollToToday`         | `boolean`                    | `false`      | 挂载后滚动到今日                               |
+| `taskHeaderText`        | `string`                     | `'任务'`     | 任务列表标题                                   |
+| `todayText`             | `string`                     | `'今天'`     | 今日线提示                                     |
+| `emptyText`             | `string`                     | `'暂无任务'` | 空状态文本                                     |
+| `progressText`          | `string`                     | `'进度'`     | 进度标签                                       |
+| `contextMenuItems`      | `GanttContextMenuItems`      | —            | 右键菜单项，支持静态数组或函数                 |
 
 ### Emits
 
 | 事件                  | 参数                                   | 说明                   |
 | --------------------- | -------------------------------------- | ---------------------- |
 | `update:selected`     | `id: GanttTaskId \| null`              | 选中项变化             |
+| `update:sidebarWidth` | `width: number`                        | 拖拽调整任务列宽度变化 |
 | `task-click`          | `task: GanttTask, event: MouseEvent`   | 点击任务               |
 | `task-dblclick`       | `task: GanttTask, event: MouseEvent`   | 双击任务条             |
 | `task-contextmenu`    | `task: GanttTask, event: MouseEvent`   | 右键任务行 / 任务条    |
@@ -180,8 +184,9 @@ const tasks: GanttTask[] = [
 
 | 类名                                                                        | 说明                                                                           |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `.w-gantt`                                                                  | 根容器，配合 `.is-loading` / `.is-dragging`                                    |
-| `.w-gantt__toolbar` / `__scroll` / `__canvas`                               | 工具栏、滚动容器、画布                                                         |
+| `.w-gantt`                                                                  | 根容器，配合 `.is-loading` / `.is-dragging` / `.is-resizing-sidebar`           |
+| `.w-gantt__toolbar` / `__viewport` / `__scroll` / `__canvas`                | 工具栏、视口包装器、滚动容器、画布                                             |
+| `.w-gantt__resizer`                                                         | 任务列右侧可拖拽分割线（`role="separator"`，拖拽中带 `.is-resizing`）          |
 | `.w-gantt__header` / `__corner` / `__header-row--primary` / `--secondary`   | 两级表头                                                                       |
 | `.w-gantt__rows` / `__row`                                                  | 行容器；行配合 `.is-group` / `.is-selected`                                    |
 | `.w-gantt__sidebar`                                                         | 固定任务列                                                                     |

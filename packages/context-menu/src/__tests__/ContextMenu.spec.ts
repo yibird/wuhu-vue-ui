@@ -543,4 +543,30 @@ describe('ContextMenu', () => {
     expect(getMenu()).toBeNull()
     expect(document.querySelectorAll('.w-context-menu--submenu')).toHaveLength(0)
   })
+
+  it('supports teleportTo: false, custom teleport targets, and default slot content', async () => {
+    const inlineWrapper = mount(ContextMenu, {
+      props: { items, teleportTo: false },
+      attachTo: document.body,
+    })
+    wrappers.push(inlineWrapper)
+    await openMenu(inlineWrapper)
+    expect(inlineWrapper.find('.w-context-menu').exists()).toBe(true)
+
+    const host = document.createElement('div')
+    document.body.append(host)
+    extraElements.push(host)
+    const slottedWrapper = mount(ContextMenu, {
+      props: { items: [], teleportTo: host },
+      slots: {
+        default: () => h('div', { class: 'custom-slot-panel' }, 'Custom Panel'),
+      },
+      attachTo: document.body,
+    })
+    wrappers.push(slottedWrapper)
+    await openMenu(slottedWrapper)
+    expect(host.querySelector('.w-context-menu .custom-slot-panel')?.textContent).toBe(
+      'Custom Panel',
+    )
+  })
 })

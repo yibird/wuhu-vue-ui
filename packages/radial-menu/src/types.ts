@@ -20,8 +20,6 @@ export interface RadialMenuItem {
   swatch?: string
   /** Displays a selected checkmark inside swatch or sub-ring items. */
   checked?: boolean
-  /** Custom keyboard shortcut badge (defaults to `'1'`–`'9'` on primary items). */
-  shortcut?: string
   /** Disables interaction on this sector. */
   disabled?: boolean
   /** Secondary outer-ring items expanded around this sector when active. */
@@ -57,8 +55,6 @@ export interface RadialMenuProps {
   startAngle?: number
   /** Key of a primary item to activate initially (useful in `inline` mode). */
   defaultActiveKey?: RadialMenuKey
-  /** Show numeric shortcut corner badges (`1`–`9`) and enable number-key triggers. */
-  showShortcuts?: boolean
   /** Close the menu automatically after selecting a leaf item. Defaults to `true`. */
   closeOnSelect?: boolean
   /** Default title shown in the center hub when no sector is active. */

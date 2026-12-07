@@ -92,6 +92,8 @@ export interface ContextMenuProps {
   closeOnSelect?: boolean
   /** Restore focus on Escape, selection and Tab. Defaults to true. */
   restoreFocus?: boolean
+  /** Teleport target for the menu panels. Pass `false` to render in place. Defaults to `'body'`. */
+  teleportTo?: string | HTMLElement | false
   /** Semantic class names. */
   classes?: ContextMenuClasses
   /** Semantic inline styles. */
@@ -103,7 +105,7 @@ export interface ContextMenuExpose {
    * Open at the pointer coordinates of a mouse event. Native menu is
    * preserved (no `preventDefault`) when the menu cannot open.
    */
-  open: (event: MouseEvent) => boolean
+  open: (event: MouseEvent, trigger?: HTMLElement | null) => boolean
   close: () => void
   /** Focus the menu panel for keyboard navigation. */
   focus: () => void

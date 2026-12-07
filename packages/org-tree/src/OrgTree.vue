@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContextMenu, type ContextMenuExpose } from '@wuhu-vue-ui/context-menu'
 import { toCssUnit } from '@wuhu-vue-ui/core'
 import { Empty } from '@wuhu-vue-ui/empty'
 import {
@@ -11,7 +12,6 @@ import {
   type CSSProperties,
 } from 'vue'
 import OrgTreeNodeComponent from './OrgTreeNode.vue'
-import OrgTreeContextMenu from './components/OrgTreeContextMenu.vue'
 import { useOrgTreeContextMenu } from './composables/useOrgTreeContextMenu'
 import { useOrgTreeIndex } from './composables/useOrgTreeIndex'
 import { useOrgTreeInteraction } from './composables/useOrgTreeInteraction'
@@ -101,7 +101,7 @@ const viewport = useOrgTreeViewport(props, viewportRef, canvasRef, index, (event
   emit('zoom', event),
 )
 
-let closeMenuBridge: (restoreFocus?: boolean) => void = () => {}
+let closeMenuBridge: () => void = () => {}
 
 const interaction = useOrgTreeInteraction(
   props,
@@ -109,18 +109,12 @@ const interaction = useOrgTreeInteraction(
   unmounted,
   index,
   viewport,
-  (restoreFocus) => closeMenuBridge(restoreFocus),
+  () => closeMenuBridge(),
   emit,
 )
 
-const contextMenu = useOrgTreeContextMenu(
-  props,
-  unmounted,
-  index,
-  interaction.entryFromElement,
-  interaction.focusEntry,
-  emit,
-)
+const contextMenuRef = ref<ContextMenuExpose>()
+const contextMenu = useOrgTreeContextMenu(props, contextMenuRef, interaction.entryFromElement, emit)
 
 closeMenuBridge = contextMenu.closeMenu
 
@@ -239,16 +233,15 @@ defineExpose({
       </div>
     </div>
 
-    <OrgTreeContextMenu
-      :visible="contextMenu.menu.value.visible"
-      :items="contextMenu.menuItems.value"
-      :menu-style="contextMenu.menuStyle.value"
+    <ContextMenu
+      ref="contextMenuRef"
+      :items="contextMenu.contextMenuItems.value"
       :teleport-to="props.teleportTo ?? 'body'"
-      :classes="classes"
-      :styles="styles"
-      :set-menu-ref="(el) => (contextMenu.menuRef.value = el)"
-      @select="contextMenu.handleMenuItem"
-      @keydown="contextMenu.handleMenuKeydown"
+      :classes="contextMenu.menuClasses.value"
+      :styles="contextMenu.menuStyles.value"
+      data-org-no-drag
+      @select="contextMenu.handleMenuSelect"
+      @close="contextMenu.handleMenuClose"
     />
   </div>
 </template>

@@ -61,11 +61,6 @@ function findNextEnabledIndex(items: RadialMenuItem[], current: number, delta: n
   return -1
 }
 
-function resolveShortcut(item: RadialMenuItem, index: number): string {
-  if (item.shortcut !== undefined) return item.shortcut
-  return index < 9 ? String(index + 1) : ''
-}
-
 function hasNestedChildren(items: RadialMenuItem[]): boolean {
   for (const item of items) {
     if (Array.isArray(item.children) && item.children.length > 0) return true
@@ -118,7 +113,6 @@ export function useRadialMenu(
       | 'gap'
       | 'cornerRadius'
       | 'startAngle'
-      | 'showShortcuts'
       | 'closeOnSelect'
       | 'defaultTitle'
       | 'defaultDescription'
@@ -486,25 +480,6 @@ export function useRadialMenu(
 
     const key = event.key
 
-    if (props.showShortcuts && key.length === 1) {
-      const lowered = key.toLowerCase()
-      const matchedIndex = currentItems.value.findIndex(
-        (item, index) => !item.disabled && resolveShortcut(item, index).toLowerCase() === lowered,
-      )
-      if (matchedIndex >= 0) {
-        event.preventDefault()
-        const matched = currentItems.value[matchedIndex]!
-        if (matched.children && matched.children.length > 0) {
-          const firstChild =
-            activeIndex.value === matchedIndex ? findNextEnabledIndex(matched.children, -1, 1) : -1
-          setActive(matchedIndex, firstChild)
-        } else {
-          selectPrimary(matchedIndex)
-        }
-        return
-      }
-    }
-
     if (key === 'ArrowRight' || key === 'ArrowDown') {
       event.preventDefault()
       if (activeSubIndex.value >= 0 && subItems.value.length > 0) {
@@ -675,7 +650,6 @@ export function useRadialMenu(
     indicatorPath,
     hubTitle,
     hubDescription,
-    resolveShortcut,
     open,
     openAtEvent,
     close,

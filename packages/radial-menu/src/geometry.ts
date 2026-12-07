@@ -12,7 +12,6 @@ export interface SectorGeometry {
   outerRadius: number
   path: string
   contentCenter: PolarPoint
-  badgePoint: PolarPoint
 }
 
 export interface SubRingLayout {
@@ -184,8 +183,6 @@ export function buildPrimaryRingLayout(
     const startAngle = firstStart + index * step
     const endAngle = startAngle + step
     const midAngle = startAngle + step / 2
-    const badgeRadius = outerRadius - 15
-    const badgeAngle = endAngle - Math.min(step * 0.22, 0.22)
 
     sectors.push({
       index,
@@ -205,7 +202,6 @@ export function buildPrimaryRingLayout(
         cornerRadius,
       ),
       contentCenter: computeSectorCenter(cx, cy, innerRadius, outerRadius, midAngle),
-      badgePoint: polar(cx, cy, badgeRadius, badgeAngle),
     })
   }
 
@@ -259,7 +255,6 @@ export function buildSubRingLayout(
       outerRadius,
       path: buildRoundedSectorPath(cx, cy, innerRadius, outerRadius, a1, a2, gap, subCorner),
       contentCenter: computeSectorCenter(cx, cy, innerRadius, outerRadius, mid),
-      badgePoint: computeSectorCenter(cx, cy, innerRadius, outerRadius, mid),
     })
   }
 

@@ -148,6 +148,7 @@ packages/<name>/
 - **TypeScript**：`strict` + `verbatimModuleSyntax`；类型导入必须 `import type`；禁止 `any`（用 `unknown` + 收窄）；包内导入必须是相对路径，不要用别名。
 - **导出**：所有公共组件、composables、类型从包根目录 `index.ts` 导出；类型用 `export type`。
 - **依赖**：组件包仅将 `vue` 声明为 `peerDependencies`；额外运行时依赖放 `dependencies` 并在 `vite.library` 中 external（如需要）。
+- **组件复用**：当组件需要右键菜单、空状态、文字提示等已有基础能力时，优先复用仓库内的对应组件包（如 `@wuhu-vue-ui/context-menu`、`@wuhu-vue-ui/empty`、`@wuhu-vue-ui/tooltip`），不重复自研实现。
 - **构建产物**：ESM + `.d.ts` + source maps + `style.css`；浏览器入口自动注入样式，`node` 条件提供无 CSS 的 `index.node.js`。不要手动编辑 `dist/`。
 - **可访问性**：语义化元素、图标按钮 `aria-label`、状态 `aria-live`、键盘操作、`:focus-visible`。
 - **安全**：不使用 `v-html`；高亮等富文本场景通过模板转义实现。

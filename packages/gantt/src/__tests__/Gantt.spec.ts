@@ -409,6 +409,45 @@ describe('Gantt', () => {
     wrapper.unmount()
   })
 
+  it('supports custom context-menu slot rendered inside ContextMenu', async () => {
+    const wrapper = mount(Gantt, {
+      props: {
+        tasks,
+        startDate: '2026-10-01',
+        endDate: '2026-10-31',
+      },
+      slots: {
+        'context-menu': ({ task, select, close }) =>
+          h('div', { class: 'custom-gantt-menu' }, [
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'custom-gantt-action',
+                onClick: () => select({ key: 'custom', label: `处理 ${task.name}` }),
+              },
+              `处理 ${task.name}`,
+            ),
+            h('button', { type: 'button', class: 'custom-gantt-close', onClick: close }, '关闭'),
+          ]),
+      },
+      attachTo: document.body,
+    })
+
+    await openContextMenu(wrapper)
+    expect(contextMenu()?.classList.contains('w-context-menu')).toBe(true)
+    const actionBtn = document.body.querySelector<HTMLButtonElement>('.custom-gantt-action')
+    expect(actionBtn?.textContent).toBe('处理 Task A')
+
+    actionBtn!.click()
+    await nextTick()
+    const event = wrapper.emitted('context-menu-select')?.[0]?.[0] as GanttContextMenuSelectEvent
+    expect(event.item.key).toBe('custom')
+    expect(event.task.id).toBe('a')
+    await vi.waitFor(() => expect(contextMenu()).toBeNull())
+    wrapper.unmount()
+  })
+
   it('switches view density and uses the supplied range', async () => {
     const wrapper = mountGantt()
     const timeline = wrapper.get('.w-gantt__header-timeline').element as HTMLElement
@@ -695,6 +734,111 @@ describe('Gantt', () => {
     expect(cells).toBeGreaterThan(0)
     expect(cells).toBeLessThan(366)
     expect(wrapper.findAll('.w-gantt__header-cell--secondary').length).toBeLessThan(366)
+    wrapper.unmount()
+  })
+
+  it('resizes sidebar width by dragging the divider and updates synced elements', async () => {
+    const wrapper = mountGantt({ sidebarWidth: 280 })
+    const resizer = wrapper.find('.w-gantt__resizer')
+    expect(resizer.exists()).toBe(true)
+    expect(resizer.attributes('role')).toBe('separator')
+    expect(resizer.attributes('aria-valuenow')).toBe('280')
+
+    firePointer(resizer.element, 'pointerdown', { clientX: 280, pointerId: 1 })
+    await nextTick()
+    expect(wrapper.classes()).toContain('is-resizing-sidebar')
+    expect(resizer.classes()).toContain('is-resizing')
+
+    firePointer(window, 'pointermove', { clientX: 360, pointerId: 1 })
+    await nextTick()
+
+    expect(wrapper.find('.w-gantt__corner').attributes('style')).toContain('width: 360px')
+    expect(wrapper.find('.w-gantt__sidebar').attributes('style')).toContain('width: 360px')
+    expect(wrapper.find('.w-gantt__grid').attributes('style')).toContain('left: 360px')
+    expect(resizer.attributes('style')).toContain('left: 360px')
+    expect(resizer.attributes('aria-valuenow')).toBe('360')
+
+    firePointer(window, 'pointerup', { clientX: 360, pointerId: 1 })
+    await nextTick()
+
+    expect(wrapper.classes()).not.toContain('is-resizing-sidebar')
+    expect(resizer.classes()).not.toContain('is-resizing')
+    const emitted = wrapper.emitted('update:sidebarWidth')
+    expect(emitted?.[emitted.length - 1]).toEqual([360])
+    wrapper.unmount()
+  })
+
+  it('clamps sidebar resize within minSidebarWidth and maxSidebarWidth', async () => {
+    const wrapper = mountGantt({
+      sidebarWidth: 240,
+      minSidebarWidth: 160,
+      maxSidebarWidth: 320,
+    })
+    const resizer = wrapper.find('.w-gantt__resizer')
+
+    firePointer(resizer.element, 'pointerdown', { clientX: 240, pointerId: 1 })
+    firePointer(window, 'pointermove', { clientX: 40, pointerId: 1 })
+    await nextTick()
+    expect(resizer.attributes('aria-valuenow')).toBe('160')
+
+    firePointer(window, 'pointermove', { clientX: 900, pointerId: 1 })
+    await nextTick()
+    expect(resizer.attributes('aria-valuenow')).toBe('320')
+
+    firePointer(window, 'pointerup', { clientX: 900, pointerId: 1 })
+    await nextTick()
+    wrapper.unmount()
+  })
+
+  it('cancels sidebar resize and restores origin width on Escape', async () => {
+    const wrapper = mountGantt({ sidebarWidth: 260 })
+    const resizer = wrapper.find('.w-gantt__resizer')
+
+    firePointer(resizer.element, 'pointerdown', { clientX: 260, pointerId: 1 })
+    firePointer(window, 'pointermove', { clientX: 380, pointerId: 1 })
+    await nextTick()
+    expect(resizer.attributes('aria-valuenow')).toBe('380')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+
+    expect(wrapper.classes()).not.toContain('is-resizing-sidebar')
+    expect(resizer.attributes('aria-valuenow')).toBe('260')
+    expect(wrapper.find('.w-gantt__corner').attributes('style')).toContain('width: 260px')
+    wrapper.unmount()
+  })
+
+  it('supports keyboard resizing and double-click reset on the sidebar divider', async () => {
+    const wrapper = mountGantt({
+      sidebarWidth: 280,
+      minSidebarWidth: 150,
+      maxSidebarWidth: 420,
+    })
+    const resizer = wrapper.find('.w-gantt__resizer')
+
+    await resizer.trigger('keydown', { key: 'ArrowRight' })
+    expect(resizer.attributes('aria-valuenow')).toBe('296')
+
+    await resizer.trigger('keydown', { key: 'ArrowRight', shiftKey: true })
+    expect(resizer.attributes('aria-valuenow')).toBe('336')
+
+    await resizer.trigger('keydown', { key: 'ArrowLeft' })
+    expect(resizer.attributes('aria-valuenow')).toBe('320')
+
+    await resizer.trigger('keydown', { key: 'Home' })
+    expect(resizer.attributes('aria-valuenow')).toBe('150')
+
+    await resizer.trigger('keydown', { key: 'End' })
+    expect(resizer.attributes('aria-valuenow')).toBe('420')
+
+    await resizer.trigger('dblclick')
+    expect(resizer.attributes('aria-valuenow')).toBe('280')
+    wrapper.unmount()
+  })
+
+  it('hides the sidebar divider when sidebarResizable is false', () => {
+    const wrapper = mountGantt({ sidebarResizable: false })
+    expect(wrapper.find('.w-gantt__resizer').exists()).toBe(false)
     wrapper.unmount()
   })
 })

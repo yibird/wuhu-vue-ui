@@ -7,6 +7,7 @@ import {
   shallowRef,
   useAttrs,
   useId,
+  useSlots,
   watch,
   type ComponentPublicInstance,
   type CSSProperties,
@@ -36,6 +37,7 @@ const props = withDefaults(defineProps<ContextMenuProps>(), {
   size: 'medium',
   closeOnSelect: true,
   restoreFocus: true,
+  teleportTo: 'body',
 })
 
 const emit = defineEmits<{
@@ -45,7 +47,12 @@ const emit = defineEmits<{
   close: []
 }>()
 
+defineSlots<{
+  default?: () => unknown
+}>()
+
 const attrs = useAttrs()
+const slots = useSlots()
 
 const openState = useControllableState<boolean>({
   value: () => props.open,
@@ -72,7 +79,10 @@ const menuItems = computed<ContextMenuItem[]>(() => {
 })
 
 const actionItems = computed(() => getActionItems(menuItems.value))
-const shouldRender = computed(() => isOpen.value && actionItems.value.length > 0)
+const hasCustomContent = computed(() => Boolean(slots.default))
+const shouldRender = computed(
+  () => isOpen.value && (hasCustomContent.value || actionItems.value.length > 0),
+)
 
 const menuStyle = computed<CSSProperties>(() => ({
   '--w-context-menu-x': `${position.value.x}px`,
@@ -145,22 +155,23 @@ function beginOpen(point: MenuPosition, items: ContextMenuItem[], trigger?: HTML
   if (wasOpen) scheduleOpen(true)
 }
 
-function openMenu(event: MouseEvent) {
+function openMenu(event: MouseEvent, trigger?: HTMLElement | null) {
   const items = resolveItems()
-  if (!hasActionableItems(items)) return false
+  if (!hasCustomContent.value && !hasActionableItems(items)) return false
   event.preventDefault()
 
-  const trigger =
-    event.currentTarget instanceof HTMLElement ? event.currentTarget : getActiveElement()
+  const resolvedTrigger =
+    trigger ??
+    (event.currentTarget instanceof HTMLElement ? event.currentTarget : getActiveElement())
 
   // Shift+F10 and the context-menu key report (0, 0). Anchor to the trigger
   // instead of the viewport corner.
   const point =
     event.clientX === 0 && event.clientY === 0
-      ? anchorPointFromElement(trigger)
+      ? anchorPointFromElement(resolvedTrigger)
       : { x: event.clientX, y: event.clientY }
 
-  beginOpen(point, items, trigger)
+  beginOpen(point, items, resolvedTrigger)
   return true
 }
 
@@ -289,7 +300,10 @@ defineExpose<ContextMenuExpose>({
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport
+    :to="props.teleportTo === false ? 'body' : props.teleportTo || 'body'"
+    :disabled="props.teleportTo === false"
+  >
     <Transition name="w-context-menu">
       <div
         v-if="shouldRender"
@@ -311,18 +325,20 @@ defineExpose<ContextMenuExpose>({
         @pointerdown.stop
         @click.stop
       >
-        <ContextMenuItemsList
-          :items="menuItems"
-          :level="0"
-          :active-index="tree.rootActiveIndex.value"
-          :open-submenu-key="tree.openSubmenuKeyAt(0)"
-          :get-item-id="tree.itemId"
-          :register-item-ref="registerItemRef"
-          :classes="props.classes"
-          :styles="props.styles"
-          @item-enter="tree.handleItemPointerEnter"
-          @item-select="tree.activateItem"
-        />
+        <slot>
+          <ContextMenuItemsList
+            :items="menuItems"
+            :level="0"
+            :active-index="tree.rootActiveIndex.value"
+            :open-submenu-key="tree.openSubmenuKeyAt(0)"
+            :get-item-id="tree.itemId"
+            :register-item-ref="registerItemRef"
+            :classes="props.classes"
+            :styles="props.styles"
+            @item-enter="tree.handleItemPointerEnter"
+            @item-select="tree.activateItem"
+          />
+        </slot>
       </div>
     </Transition>
 

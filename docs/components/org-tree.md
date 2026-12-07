@@ -197,10 +197,8 @@ const expandKeys = ref<Array<string | number>>(['root'])
 | `--w-org-tree-text-muted`  | `#71717a`                | `#9898a6`                   | 次要图标与提示色 |
 | `--w-org-tree-accent`      | `#4f46e5`                | `#818cf8`                   | 选中、焦点与落点 |
 | `--w-org-tree-line-color`  | `rgba(15, 23, 42, 0.16)` | `rgba(255, 255, 255, 0.18)` | 连线颜色         |
-| `--w-org-tree-radius`      | `10px`                   | `10px`                      | 节点与菜单圆角   |
+| `--w-org-tree-radius`      | `10px`                   | `10px`                      | 节点卡片圆角     |
 | `--w-org-tree-shadow`      | 多层淡阴影               | 暗色阴影                    | 节点卡片阴影     |
-| `--w-org-tree-menu-bg`     | `rgba(255,255,255,0.92)` | `rgba(24,24,29,0.92)`       | 右键菜单背景     |
-| `--w-org-tree-menu-shadow` | 多层浮层阴影             | 多层暗色浮层阴影            | 右键菜单阴影     |
 | `--w-org-tree-line-width`  | `1px`                    | `1px`                       | 连线宽度         |
 | `--w-org-tree-line-style`  | `solid`                  | `solid`                     | 连线样式         |
 | `--w-org-tree-line-length` | `44px`                   | `44px`                      | 连线长度         |

@@ -213,7 +213,7 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
       </section>
 
       <section class="radial-demo__stage">
-        <header class="radial-demo__stage-title">右键唤起（支持数字键 1–6 / 方向键 / Esc）</header>
+        <header class="radial-demo__stage-title">右键唤起（支持方向键 / Enter / Esc）</header>
         <RadialMenu
           :items="items"
           :size="wheelSize"
@@ -228,9 +228,7 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
               <span class="radial-demo__node-dot" :style="{ background: selectedColor }" />
               <span>在此区域任意位置点击鼠标右键</span>
             </div>
-            <p class="radial-demo__hint">
-              支持径向射线命中、视口边缘自动防溢出，以及键盘 1–6 快捷键。
-            </p>
+            <p class="radial-demo__hint">支持径向射线命中、视口边缘自动防溢出与键盘方向键导航。</p>
           </div>
         </RadialMenu>
       </section>

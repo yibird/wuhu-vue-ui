@@ -57,6 +57,12 @@ export interface GanttProps {
   height?: string | number
   /** Width of the task list. */
   sidebarWidth?: number
+  /** Allow dragging the divider between the task list and timeline to resize the sidebar. */
+  sidebarResizable?: boolean
+  /** Minimum sidebar width in pixels when resizing. */
+  minSidebarWidth?: number
+  /** Maximum sidebar width in pixels when resizing. */
+  maxSidebarWidth?: number
   rowHeight?: number
   taskHeight?: number
   /** Override the pixels per calendar day for the selected view. */

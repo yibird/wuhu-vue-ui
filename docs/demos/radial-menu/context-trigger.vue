@@ -100,7 +100,7 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
     :items="items"
     trigger="contextmenu"
     default-title="画布操作"
-    default-description="1–5 快捷触发"
+    default-description="移动指针选择"
     @select="handleSelect"
   >
     <div class="doc-radial-context">

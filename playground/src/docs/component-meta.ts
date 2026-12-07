@@ -404,10 +404,10 @@ export const componentMetas: ComponentMeta[] = [
     slug: 'radial-menu',
     name: 'Radial Menu',
     title: '径向菜单',
-    summary: '扇形轮盘式快捷菜单，支持双层嵌套扇环、色板选择、数字快捷键与右键唤起。',
+    summary: '扇形轮盘式快捷菜单，支持双层嵌套扇环、色板选择、多级下钻与右键唤起。',
     packageName: '@wuhu-vue-ui/radial-menu',
     category: 'interaction',
-    tags: ['轮盘菜单', '嵌套扇环', '右键触发', '快捷键'],
+    tags: ['轮盘菜单', '嵌套扇环', '多级下钻', '右键触发'],
   },
   {
     slug: 'org-tree',

@@ -212,8 +212,9 @@ describe('OrgTree', () => {
     // Teleporting outside the component keeps transformed ancestors from
     // becoming the fixed-position containing block.
     expect(wrapper.element.contains(menu)).toBe(false)
-    expect(menu!.style.left).toBe('48px')
-    expect(menu!.style.top).toBe('52px')
+    expect(menu!.classList.contains('w-context-menu')).toBe(true)
+    expect(menu!.style.getPropertyValue('--w-context-menu-x')).toBe('48px')
+    expect(menu!.style.getPropertyValue('--w-context-menu-y')).toBe('52px')
     expect(document.querySelectorAll('.w-org-tree__menu-item')).toHaveLength(3)
 
     document.querySelector<HTMLButtonElement>('.w-org-tree__menu-item')!.click()

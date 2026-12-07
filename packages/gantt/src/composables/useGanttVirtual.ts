@@ -195,6 +195,7 @@ export function useGanttVirtual(options: UseGanttVirtualOptions) {
 
   watch(options.rowHeight, () => rowVirtualizer.value.measure())
   watch(options.dayWidth, () => columnVirtualizer.value.measure())
+  watch(options.sidebarWidth, () => columnVirtualizer.value.measure())
 
   return {
     rowVirtualizer,

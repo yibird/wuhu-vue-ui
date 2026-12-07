@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('RadialMenu', () => {
-  it('renders inline with primary sectors, shortcut badges, and default hub copy', () => {
+  it('renders inline with primary sectors and default hub copy', () => {
     const wrapper = mount(RadialMenu, {
       props: {
         items: sampleItems,
@@ -41,14 +41,7 @@ describe('RadialMenu', () => {
 
     expect(wrapper.find('.w-radial-menu.is-inline').exists()).toBe(true)
     expect(wrapper.findAll('.w-radial-menu__sector')).toHaveLength(6)
-    expect(wrapper.findAll('.w-radial-menu__badge').map((n) => n.text().trim())).toEqual([
-      '1',
-      '2',
-      '3',
-      '4',
-      '5',
-      '6',
-    ])
+    expect(wrapper.find('.w-radial-menu__badge').exists()).toBe(false)
     expect(wrapper.find('.w-radial-menu__hub-title').text()).toBe('快捷操作')
     expect(wrapper.find('.w-radial-menu__hub-desc').text()).toBe('悬停选择')
 
@@ -135,7 +128,7 @@ describe('RadialMenu', () => {
     wrapper.unmount()
   })
 
-  it('supports imperative open() / close(), number shortcuts, arrow navigation, and Escape dismiss', async () => {
+  it('supports imperative open() / close(), arrow navigation, and Escape dismiss', async () => {
     const wrapper = mount(RadialMenu, {
       props: {
         items: sampleItems,
@@ -148,8 +141,10 @@ describe('RadialMenu', () => {
     await nextTick()
     expect(wrapper.find('.w-radial-menu').exists()).toBe(true)
 
-    // Press shortcut '4' -> activates '颜色' (has children, stays open)
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }))
+    // Move with ArrowRight 4 times to reach '颜色' (has children, stays open)
+    for (let step = 0; step < 4; step += 1) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    }
     await nextTick()
     expect(wrapper.find('.w-radial-menu__hub-title').text()).toBe('颜色')
     expect(wrapper.findAll('.w-radial-menu__sub-sector')).toHaveLength(4)

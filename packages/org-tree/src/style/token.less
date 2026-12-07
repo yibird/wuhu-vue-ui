@@ -1,6 +1,5 @@
 /*
  * Self-contained public CSS tokens for OrgTree.
- * Applied to both `.w-org-tree` and teleported `.w-org-tree__menu`.
  */
 .w-org-tree-dark-tokens() {
   --w-org-tree-bg: #111114;
@@ -16,14 +15,9 @@
     0 4px 14px rgba(0, 0, 0, 0.52), 0 14px 32px -10px rgba(0, 0, 0, 0.76);
   --w-org-tree-toggle-shadow-hover:
     0 2px 8px rgba(0, 0, 0, 0.52), 0 8px 18px -4px rgba(0, 0, 0, 0.7);
-  --w-org-tree-menu-bg: rgba(24, 24, 29, 0.92);
-  --w-org-tree-menu-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.45),
-    0 18px 40px -14px rgba(0, 0, 0, 0.72);
 }
 
-.w-org-tree,
-.w-org-tree__menu {
+.w-org-tree {
   --w-org-tree-bg: #ffffff;
   --w-org-tree-card-bg: #ffffff;
   --w-org-tree-border: rgba(15, 23, 42, 0.09);
@@ -39,9 +33,6 @@
     0 4px 12px -2px rgba(15, 23, 42, 0.1), 0 12px 28px -10px rgba(15, 23, 42, 0.2);
   --w-org-tree-toggle-shadow-hover:
     0 2px 6px rgba(15, 23, 42, 0.12), 0 6px 14px -4px rgba(15, 23, 42, 0.22);
-  --w-org-tree-menu-bg: rgba(255, 255, 255, 0.92);
-  --w-org-tree-menu-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.06), 0 16px 36px -14px rgba(15, 23, 42, 0.22);
 }
 
 .w-org-tree.is-dark,
@@ -49,16 +40,12 @@
 .w-org-tree[data-w-theme='dark'],
 [data-w-theme='dark'] .w-org-tree:not(.is-light),
 [data-theme='dark'] .w-org-tree:not(.is-light),
-.dark .w-org-tree:not(.is-light),
-[data-w-theme='dark'] .w-org-tree__menu:not(.is-light),
-[data-theme='dark'] .w-org-tree__menu:not(.is-light),
-.dark .w-org-tree__menu:not(.is-light) {
+.dark .w-org-tree:not(.is-light) {
   .w-org-tree-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']):not([data-theme='light']) .w-org-tree:not(.is-light),
-  :root:not([data-w-theme='light']):not([data-theme='light']) .w-org-tree__menu:not(.is-light) {
+  :root:not([data-w-theme='light']):not([data-theme='light']) .w-org-tree:not(.is-light) {
     .w-org-tree-dark-tokens();
   }
 }

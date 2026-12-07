@@ -28,7 +28,6 @@ const props = withDefaults(defineProps<RadialMenuProps>(), {
   cornerRadius: 10,
   startAngle: -90,
   defaultActiveKey: undefined,
-  showShortcuts: true,
   closeOnSelect: true,
   defaultTitle: '快捷操作',
   defaultDescription: '选择一项',
@@ -79,7 +78,6 @@ const {
   indicatorPath,
   hubTitle,
   hubDescription,
-  resolveShortcut,
   open,
   openAtEvent,
   close,
@@ -344,16 +342,6 @@ defineExpose<RadialMenuExpose>({
                 :d="sector.path"
                 :style="activeIndex === idx ? { fill: `url(#${activeGradientId})` } : undefined"
               />
-              <text
-                v-if="showShortcuts && resolveShortcut(currentItems[idx]!, idx)"
-                class="w-radial-menu__badge"
-                :x="sector.badgePoint.x"
-                :y="sector.badgePoint.y"
-                text-anchor="middle"
-                dominant-baseline="central"
-              >
-                {{ resolveShortcut(currentItems[idx]!, idx) }}
-              </text>
             </g>
           </g>
 

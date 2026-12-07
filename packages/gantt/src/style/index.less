@@ -25,6 +25,11 @@
     cursor: grabbing;
   }
 
+  &.is-resizing-sidebar {
+    cursor: col-resize;
+    user-select: none;
+  }
+
   &__toolbar {
     display: flex;
     align-items: center;
@@ -34,6 +39,50 @@
     padding: 8px 12px;
     border-bottom: 1px solid var(--w-gantt-border);
     background: var(--w-gantt-bg);
+  }
+
+  &__viewport {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  &__resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 8;
+    width: 9px;
+    transform: translateX(-50%);
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      background: var(--w-gantt-accent);
+      opacity: 0;
+      transition: opacity 120ms ease;
+      pointer-events: none;
+    }
+
+    &:hover::after,
+    &:focus-visible::after,
+    &.is-resizing::after {
+      opacity: 1;
+    }
+
+    &:focus-visible::after {
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--w-gantt-accent) 28%, transparent);
+    }
   }
 
   &__scroll {
@@ -747,90 +796,6 @@
   }
 }
 
-/*
- * Context menu is teleported to <body>, so its rules live at top level and
- * carry their own tokens from token.less.
- */
-.w-gantt__context-menu {
-  position: fixed;
-  z-index: 1000;
-  min-width: 184px;
-  max-width: 280px;
-  padding: 5px;
-  border: 1px solid var(--w-gantt-border);
-  border-radius: 10px;
-  background: var(--w-gantt-surface-elevated);
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.08),
-    0 16px 36px -12px rgba(0, 0, 0, 0.24);
-  color: var(--w-gantt-text);
-  font-family: inherit;
-  font-size: 13px;
-  outline: none;
-  transform-origin: top left;
-}
-
-.w-gantt__context-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  min-height: 32px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 110ms cubic-bezier(0.2, 0, 0, 1);
-
-  &:hover:not(:disabled),
-  &.is-active:not(:disabled) {
-    background: color-mix(in srgb, var(--w-gantt-text) 7%, transparent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--w-gantt-accent);
-    outline-offset: -2px;
-  }
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-
-  &.is-danger {
-    color: var(--w-gantt-danger);
-
-    &:hover:not(:disabled),
-    &.is-active:not(:disabled) {
-      background: color-mix(in srgb, var(--w-gantt-danger) 10%, transparent);
-    }
-  }
-}
-
-.w-gantt__context-menu-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.w-gantt__context-menu-shortcut {
-  flex: none;
-  color: var(--w-gantt-text-muted);
-  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  font-size: 11px;
-}
-
-.w-gantt__context-menu-divider {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--w-gantt-border);
-}
-
 /* Legacy WebKit scrollbar fallback gated so standard scrollbar-color is never suppressed. */
 @supports not (scrollbar-color: auto) {
   .w-gantt__scroll {
@@ -869,20 +834,6 @@
   }
 }
 
-.w-gantt-context-menu-enter-active,
-.w-gantt-context-menu-leave-active {
-  transform-origin: top left;
-  transition:
-    opacity 120ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.w-gantt-context-menu-enter-from,
-.w-gantt-context-menu-leave-to {
-  opacity: 0;
-  transform: scale(0.96) translateY(-4px);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .w-gantt__spinner {
     animation: none;
@@ -890,8 +841,7 @@
 
   .w-gantt__bar,
   .w-gantt__bar-progress,
-  .w-gantt-context-menu-enter-active,
-  .w-gantt-context-menu-leave-active,
+  .w-gantt__resizer::after,
   .w-gantt-popover-enter-active,
   .w-gantt-popover-leave-active {
     transition: none;

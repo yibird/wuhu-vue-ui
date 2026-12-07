@@ -1,8 +1,7 @@
 /*
  * Self-contained public CSS tokens for Gantt.
  * Zero dependency on any global theme file; applied to `.w-gantt` and
- * teleported overlays (`.w-gantt__context-menu`, `.w-gantt__popover`) so they
- * stay self-styled.
+ * teleported `.w-gantt__popover` so it stays self-styled.
  */
 .w-gantt-light-tokens() {
   color-scheme: light;
@@ -34,7 +33,6 @@
 }
 
 .w-gantt,
-.w-gantt__context-menu,
 .w-gantt__popover {
   .w-gantt-light-tokens();
 }
@@ -45,9 +43,6 @@
 [data-w-theme='dark'] .w-gantt:not(.is-light),
 [data-theme='dark'] .w-gantt:not(.is-light),
 .dark .w-gantt:not(.is-light),
-[data-w-theme='dark'] .w-gantt__context-menu,
-[data-theme='dark'] .w-gantt__context-menu,
-.dark .w-gantt__context-menu,
 [data-w-theme='dark'] .w-gantt__popover,
 [data-theme='dark'] .w-gantt__popover,
 .dark .w-gantt__popover {
@@ -56,7 +51,6 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-w-theme='light']):not([data-theme='light']) .w-gantt:not(.is-light),
-  :root:not([data-w-theme='light']):not([data-theme='light']) .w-gantt__context-menu,
   :root:not([data-w-theme='light']):not([data-theme='light']) .w-gantt__popover {
     .w-gantt-dark-tokens();
   }

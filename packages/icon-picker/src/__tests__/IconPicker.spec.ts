@@ -152,6 +152,7 @@ describe('IconPicker', () => {
     expect(wrapper.findAll('.w-icon-picker__group')).toHaveLength(2)
     expect(wrapper.text()).toContain('空分组')
     expect(wrapper.get('.w-icon-picker__empty').text()).toContain('没有匹配的图标')
+    expect(wrapper.find('.w-empty__description').exists()).toBe(false)
 
     wrapper.unmount()
   })

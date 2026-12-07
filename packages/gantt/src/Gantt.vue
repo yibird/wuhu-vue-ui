@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ContextMenu, type ContextMenuExpose } from '@wuhu-vue-ui/context-menu'
 import { useControllableState, useRaf } from '@wuhu-vue-ui/core'
 import { Empty } from '@wuhu-vue-ui/empty'
 import {
@@ -12,7 +13,6 @@ import {
   type ComponentPublicInstance,
   type CSSProperties,
 } from 'vue'
-import GanttContextMenu from './components/GanttContextMenu.vue'
 import GanttDependencies from './components/GanttDependencies.vue'
 import GanttHeader from './components/GanttHeader.vue'
 import GanttSidebarCell from './components/GanttSidebarCell.vue'
@@ -22,6 +22,7 @@ import { useGanttContextMenu } from './composables/useGanttContextMenu'
 import { useGanttDrag } from './composables/useGanttDrag'
 import { useGanttPopover } from './composables/useGanttPopover'
 import { useGanttRows } from './composables/useGanttRows'
+import { useGanttSidebarResize } from './composables/useGanttSidebarResize'
 import { useGanttTimeline } from './composables/useGanttTimeline'
 import { useGanttVirtual } from './composables/useGanttVirtual'
 import type {
@@ -61,6 +62,9 @@ const props = withDefaults(defineProps<GanttProps>(), {
   view: 'day',
   height: '600px',
   sidebarWidth: 280,
+  sidebarResizable: true,
+  minSidebarWidth: 140,
+  maxSidebarWidth: 600,
   rowHeight: 44,
   taskHeight: 24,
   rangePadding: 3,
@@ -88,6 +92,7 @@ const props = withDefaults(defineProps<GanttProps>(), {
 
 const emit = defineEmits<{
   'update:selected': [id: GanttTaskId | null]
+  'update:sidebarWidth': [width: number]
   'task-click': [task: GanttTask, event: MouseEvent]
   'task-dblclick': [task: GanttTask, event: MouseEvent]
   'task-contextmenu': [task: GanttTask, event: MouseEvent]
@@ -198,11 +203,37 @@ function hidePopover() {
   popover.close()
 }
 
+const contextMenuRef = ref<ContextMenuExpose>()
+const contextMenu = useGanttContextMenu({
+  menuRef: contextMenuRef,
+  items: () => props.contextMenuItems,
+  hasCustomSlot: () => Boolean(slots['context-menu']),
+  onContextMenu: (task, event) => emit('task-contextmenu', task, event),
+  onSelect: (event) => emit('context-menu-select', event),
+  onSelectRow: selectRow,
+  onHideTooltip: hidePopover,
+})
+
+const sidebarResize = useGanttSidebarResize({
+  scrollRef,
+  sidebarWidth: () => props.sidebarWidth,
+  minSidebarWidth: () => props.minSidebarWidth,
+  maxSidebarWidth: () => props.maxSidebarWidth,
+  resizable: () => props.sidebarResizable,
+  onBeforeResize: () => {
+    hidePopover()
+    contextMenu.close()
+  },
+  onUpdateWidth: (width) => emit('update:sidebarWidth', width),
+})
+
+const currentSidebarWidth = sidebarResize.width
+
 const drag = useGanttDrag({
   scrollRef,
   range,
   dayWidth,
-  sidebarWidth: () => props.sidebarWidth,
+  sidebarWidth: () => currentSidebarWidth.value,
   readonly: () => props.readonly,
   draggable: () => props.draggable,
   resizable: () => props.resizable,
@@ -213,19 +244,6 @@ const drag = useGanttDrag({
   onTaskDragEnd: (event) => emit('task-drag-end', event),
   onTaskUpdate: (event) => emit('task-update', event),
 })
-
-const contextMenu = useGanttContextMenu({
-  items: () => props.contextMenuItems,
-  hasCustomSlot: () => Boolean(slots['context-menu']),
-  onContextMenu: (task, event) => emit('task-contextmenu', task, event),
-  onSelect: (event) => emit('context-menu-select', event),
-  onSelectRow: selectRow,
-  onHideTooltip: hidePopover,
-})
-
-function registerContextMenuRef(el: Element | ComponentPublicInstance | null) {
-  contextMenu.menuRef.value = el instanceof HTMLElement ? el : undefined
-}
 
 const bodyHeight = computed(() => rows.value.length * props.rowHeight)
 
@@ -242,7 +260,7 @@ const rootStyle = computed(
 )
 
 const canvasStyle = computed(() => ({
-  width: `${props.sidebarWidth + timelineWidth.value}px`,
+  width: `${currentSidebarWidth.value + timelineWidth.value}px`,
 }))
 
 const {
@@ -262,7 +280,7 @@ const {
   secondarySegments,
   rowHeight: () => props.rowHeight,
   taskHeight: () => props.taskHeight,
-  sidebarWidth: () => props.sidebarWidth,
+  sidebarWidth: () => currentSidebarWidth.value,
   height: () => props.height,
 })
 
@@ -493,7 +511,7 @@ function handleScroll() {
   if (!scroll) return
 
   hidePopover()
-  if (contextMenu.state.value) contextMenu.close()
+  if (contextMenu.activeRow.value) contextMenu.close()
 
   pendingScrollEvent = {
     scrollTop: scroll.scrollTop,
@@ -518,7 +536,7 @@ function scrollToDate(
   if (!scroll || !date) return
 
   const x = dayDiff(date, range.value.start) * dayWidth.value + dayWidth.value / 2
-  const available = Math.max(1, scroll.clientWidth - props.sidebarWidth)
+  const available = Math.max(1, scroll.clientWidth - currentSidebarWidth.value)
   const align = options.align ?? 'center'
 
   let left = x - available / 2
@@ -546,7 +564,7 @@ async function scrollToTask(id: GanttTaskId) {
   if (!row) return
 
   const x = dayDiff(row.start, range.value.start) * dayWidth.value + dayWidth.value / 2
-  const available = Math.max(1, scroll.clientWidth - props.sidebarWidth)
+  const available = Math.max(1, scroll.clientWidth - currentSidebarWidth.value)
   const top = Math.max(
     0,
     HEADER_HEIGHT + row.index * props.rowHeight + props.rowHeight / 2 - scroll.clientHeight / 2,
@@ -584,7 +602,11 @@ defineExpose({
 <template>
   <div
     class="w-gantt"
-    :class="{ 'is-loading': loading, 'is-dragging': Boolean(drag.dragState.value) }"
+    :class="{
+      'is-loading': loading,
+      'is-dragging': Boolean(drag.dragState.value),
+      'is-resizing-sidebar': sidebarResize.resizing.value,
+    }"
     :style="rootStyle"
     :aria-busy="loading"
   >
@@ -599,185 +621,211 @@ defineExpose({
       />
     </div>
 
-    <div ref="scrollRef" class="w-gantt__scroll" @scroll.passive="handleScroll">
-      <div
-        class="w-gantt__canvas"
-        :style="canvasStyle"
-        role="treegrid"
-        aria-label="甘特图"
-        :aria-rowcount="rows.length + 1"
-        :aria-colcount="2"
-      >
-        <GanttHeader
-          :view="view"
-          :sidebar-width="sidebarWidth"
-          :timeline-width="timelineWidth"
-          :day-width="dayWidth"
-          :task-count="rows.length"
-          :task-header-text="taskHeaderText"
-          :show-weekends="showWeekends"
-          :primary-segments="visiblePrimarySegments"
-          :secondary-segments="visibleSecondarySegments"
+    <div class="w-gantt__viewport">
+      <div ref="scrollRef" class="w-gantt__scroll" @scroll.passive="handleScroll">
+        <div
+          class="w-gantt__canvas"
+          :style="canvasStyle"
+          role="treegrid"
+          aria-label="甘特图"
+          :aria-rowcount="rows.length + 1"
+          :aria-colcount="2"
         >
-          <template v-if="$slots.corner" #corner="cornerProps">
-            <slot name="corner" v-bind="cornerProps" />
-          </template>
-          <template v-if="$slots['header-primary']" #header-primary="segmentProps">
-            <slot name="header-primary" v-bind="segmentProps" />
-          </template>
-          <template v-if="$slots['header-secondary']" #header-secondary="segmentProps">
-            <slot name="header-secondary" v-bind="segmentProps" />
-          </template>
-        </GanttHeader>
-
-        <div class="w-gantt__body" :style="{ height: `${bodyHeight}px` }" role="rowgroup">
-          <div
-            class="w-gantt__grid"
-            :style="{ left: `${sidebarWidth}px`, width: `${timelineWidth}px` }"
-            aria-hidden="true"
+          <GanttHeader
+            :view="view"
+            :sidebar-width="currentSidebarWidth"
+            :timeline-width="timelineWidth"
+            :day-width="dayWidth"
+            :task-count="rows.length"
+            :task-header-text="taskHeaderText"
+            :show-weekends="showWeekends"
+            :primary-segments="visiblePrimarySegments"
+            :secondary-segments="visibleSecondarySegments"
           >
-            <div
-              v-for="cell in visibleDayCells"
-              :key="cell.index"
-              class="w-gantt__grid-day"
-              :class="dayClasses(cell.day)"
-              :style="{
-                width: `${dayWidth}px`,
-                left: `${cell.index * dayWidth}px`,
-              }"
-            />
-          </div>
+            <template v-if="$slots.corner" #corner="cornerProps">
+              <slot name="corner" v-bind="cornerProps" />
+            </template>
+            <template v-if="$slots['header-primary']" #header-primary="segmentProps">
+              <slot name="header-primary" v-bind="segmentProps" />
+            </template>
+            <template v-if="$slots['header-secondary']" #header-secondary="segmentProps">
+              <slot name="header-secondary" v-bind="segmentProps" />
+            </template>
+          </GanttHeader>
 
-          <div class="w-gantt__rows">
+          <div class="w-gantt__body" :style="{ height: `${bodyHeight}px` }" role="rowgroup">
             <div
-              v-for="{ item, view } in virtualRowViews"
-              :key="view.row.key"
-              class="w-gantt__row"
-              :class="{
-                'is-selected': selectedKey === view.row.key,
-                'is-group': view.row.hasChildren,
-              }"
-              :style="{
-                height: `${rowHeight}px`,
-                top: `${item.start - HEADER_HEIGHT}px`,
-              }"
-              role="row"
-              :aria-rowindex="view.row.index + 2"
-              :aria-level="view.row.depth + 1"
-              :aria-expanded="view.row.hasChildren ? view.row.expanded : undefined"
-              :aria-selected="selectedKey === view.row.key"
+              class="w-gantt__grid"
+              :style="{ left: `${currentSidebarWidth}px`, width: `${timelineWidth}px` }"
+              aria-hidden="true"
             >
-              <GanttSidebarCell
-                :row="view.row"
-                :sidebar-width="sidebarWidth"
-                :expand-label="expandLabel"
-                :collapse-label="collapseLabel"
-                @click="onSidebarClick"
-                @contextmenu="contextMenu.open"
-                @toggle="toggleTask"
-              >
-                <template v-if="$slots.sidebar" #sidebar="sidebarProps">
-                  <slot name="sidebar" v-bind="sidebarProps" />
-                </template>
-              </GanttSidebarCell>
+              <div
+                v-for="cell in visibleDayCells"
+                :key="cell.index"
+                class="w-gantt__grid-day"
+                :class="dayClasses(cell.day)"
+                :style="{
+                  width: `${dayWidth}px`,
+                  left: `${cell.index * dayWidth}px`,
+                }"
+              />
+            </div>
 
-              <div class="w-gantt__timeline" :style="{ width: `${timelineWidth}px` }">
-                <GanttTaskBar
-                  :view="view"
-                  :bar-style="barStyle(view)"
-                  :start="drag.effectiveDates(view.row).start"
-                  :end="drag.effectiveDates(view.row).end"
-                  :selected="selectedKey === view.row.key"
-                  :dragging="drag.dragState.value?.row.key === view.row.key"
-                  :can-move="drag.canMove(view.row)"
-                  :can-resize="drag.canResize(view.row)"
-                  :show-progress="showProgress"
-                  :is-tab-stop="tabStopKey === view.row.key"
-                  :bar-label="barAriaLabel(view)"
-                  :key-shortcuts="keyboardShortcuts(view.row)"
-                  @focus="setActiveBar"
-                  @pointerdown="drag.beginTaskDrag"
-                  @click="onTaskClick"
-                  @dblclick="onTaskDblClick"
+            <div class="w-gantt__rows">
+              <div
+                v-for="{ item, view } in virtualRowViews"
+                :key="view.row.key"
+                class="w-gantt__row"
+                :class="{
+                  'is-selected': selectedKey === view.row.key,
+                  'is-group': view.row.hasChildren,
+                }"
+                :style="{
+                  height: `${rowHeight}px`,
+                  top: `${item.start - HEADER_HEIGHT}px`,
+                }"
+                role="row"
+                :aria-rowindex="view.row.index + 2"
+                :aria-level="view.row.depth + 1"
+                :aria-expanded="view.row.hasChildren ? view.row.expanded : undefined"
+                :aria-selected="selectedKey === view.row.key"
+              >
+                <GanttSidebarCell
+                  :row="view.row"
+                  :sidebar-width="currentSidebarWidth"
+                  :expand-label="expandLabel"
+                  :collapse-label="collapseLabel"
+                  @click="onSidebarClick"
                   @contextmenu="contextMenu.open"
-                  @keydown="onBarKeydown"
+                  @toggle="toggleTask"
                 >
-                  <template v-if="$slots.task" #task="taskProps">
-                    <slot name="task" v-bind="taskProps" />
+                  <template v-if="$slots.sidebar" #sidebar="sidebarProps">
+                    <slot name="sidebar" v-bind="sidebarProps" />
                   </template>
-                  <template v-if="$slots.milestone" #milestone="milestoneProps">
-                    <slot name="milestone" v-bind="milestoneProps" />
-                  </template>
-                </GanttTaskBar>
+                </GanttSidebarCell>
+
+                <div class="w-gantt__timeline" :style="{ width: `${timelineWidth}px` }">
+                  <GanttTaskBar
+                    :view="view"
+                    :bar-style="barStyle(view)"
+                    :start="drag.effectiveDates(view.row).start"
+                    :end="drag.effectiveDates(view.row).end"
+                    :selected="selectedKey === view.row.key"
+                    :dragging="drag.dragState.value?.row.key === view.row.key"
+                    :can-move="drag.canMove(view.row)"
+                    :can-resize="drag.canResize(view.row)"
+                    :show-progress="showProgress"
+                    :is-tab-stop="tabStopKey === view.row.key"
+                    :bar-label="barAriaLabel(view)"
+                    :key-shortcuts="keyboardShortcuts(view.row)"
+                    @focus="setActiveBar"
+                    @pointerdown="drag.beginTaskDrag"
+                    @click="onTaskClick"
+                    @dblclick="onTaskDblClick"
+                    @contextmenu="contextMenu.open"
+                    @keydown="onBarKeydown"
+                  >
+                    <template v-if="$slots.task" #task="taskProps">
+                      <slot name="task" v-bind="taskProps" />
+                    </template>
+                    <template v-if="$slots.milestone" #milestone="milestoneProps">
+                      <slot name="milestone" v-bind="milestoneProps" />
+                    </template>
+                  </GanttTaskBar>
+                </div>
               </div>
             </div>
-          </div>
 
-          <GanttDependencies
-            v-if="showDependencies && dependencyLines.length > 0"
-            :lines="dependencyLines"
-            :marker-id="markerId"
-            :width="timelineWidth"
-            :height="bodyHeight"
-            :left="sidebarWidth"
-          />
+            <GanttDependencies
+              v-if="showDependencies && dependencyLines.length > 0"
+              :lines="dependencyLines"
+              :marker-id="markerId"
+              :width="timelineWidth"
+              :height="bodyHeight"
+              :left="currentSidebarWidth"
+            />
 
-          <div
-            v-if="todayVisible"
-            class="w-gantt__today-line"
-            :style="{
-              left: `${sidebarWidth + todayX}px`,
-              height: `${bodyHeight}px`,
-            }"
-            :title="todayText"
-            aria-hidden="true"
-          >
-            <span class="w-gantt__today-dot" />
-          </div>
+            <div
+              v-if="todayVisible"
+              class="w-gantt__today-line"
+              :style="{
+                left: `${currentSidebarWidth + todayX}px`,
+                height: `${bodyHeight}px`,
+              }"
+              :title="todayText"
+              aria-hidden="true"
+            >
+              <span class="w-gantt__today-dot" />
+            </div>
 
-          <GanttTaskPopover
-            :state="popover.state.value"
-            :row="popover.activeRow.value"
-            :parent-task="popoverParentTask"
-            :dependency-tasks="popoverDependencies"
-            :format-date="formatPopoverDate"
-            :show-progress="showProgress"
-            :progress-text="progressText"
-            :register-popover-ref="registerPopoverRef"
-            @close="popover.close()"
-          >
-            <template v-if="$slots.popover" #popover="popoverProps">
-              <slot name="popover" v-bind="popoverProps" />
-            </template>
-            <template v-if="$slots.tooltip" #tooltip="tooltipProps">
-              <slot name="tooltip" v-bind="tooltipProps" />
-            </template>
-            <template v-if="$slots['popover-footer']" #popover-footer="footerProps">
-              <slot name="popover-footer" v-bind="footerProps" />
-            </template>
-          </GanttTaskPopover>
+            <GanttTaskPopover
+              :state="popover.state.value"
+              :row="popover.activeRow.value"
+              :parent-task="popoverParentTask"
+              :dependency-tasks="popoverDependencies"
+              :format-date="formatPopoverDate"
+              :show-progress="showProgress"
+              :progress-text="progressText"
+              :register-popover-ref="registerPopoverRef"
+              @close="popover.close()"
+            >
+              <template v-if="$slots.popover" #popover="popoverProps">
+                <slot name="popover" v-bind="popoverProps" />
+              </template>
+              <template v-if="$slots.tooltip" #tooltip="tooltipProps">
+                <slot name="tooltip" v-bind="tooltipProps" />
+              </template>
+              <template v-if="$slots['popover-footer']" #popover-footer="footerProps">
+                <slot name="popover-footer" v-bind="footerProps" />
+              </template>
+            </GanttTaskPopover>
 
-          <div v-if="rows.length === 0 && !loading" class="w-gantt__empty">
-            <slot name="empty" :view="view" :start-date="range.start" :end-date="range.end">
-              <Empty size="sm" :title="emptyText" />
-            </slot>
+            <div v-if="rows.length === 0 && !loading" class="w-gantt__empty">
+              <slot name="empty" :view="view" :start-date="range.start" :end-date="range.end">
+                <Empty size="sm" :title="emptyText" />
+              </slot>
+            </div>
           </div>
         </div>
       </div>
+
+      <div
+        v-if="sidebarResizable"
+        class="w-gantt__resizer"
+        :class="{ 'is-resizing': sidebarResize.resizing.value }"
+        :style="{ left: `${currentSidebarWidth}px` }"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-label="调整任务列宽度"
+        :aria-valuenow="currentSidebarWidth"
+        :aria-valuemin="sidebarResize.minWidth.value"
+        :aria-valuemax="sidebarResize.maxWidth.value"
+        @pointerdown="sidebarResize.beginResize"
+        @dblclick="sidebarResize.resetWidth"
+        @keydown="sidebarResize.handleKeydown"
+      />
     </div>
 
-    <GanttContextMenu
-      :state="contextMenu.state.value"
-      :items="contextMenu.items.value"
-      :register-menu-ref="registerContextMenuRef"
-      @select="contextMenu.select"
-      @close="contextMenu.close"
-      @keydown="contextMenu.handleKeydown"
+    <ContextMenu
+      ref="contextMenuRef"
+      :items="contextMenu.resolveContextMenuItems"
+      :classes="contextMenu.menuClasses"
+      :aria-label="contextMenu.activeRow.value?.task.name ?? '上下文菜单'"
+      @select="contextMenu.handleMenuSelect"
+      @close="contextMenu.handleMenuClose"
     >
-      <template v-if="$slots['context-menu']" #context-menu="menuProps">
-        <slot name="context-menu" v-bind="menuProps" />
+      <template v-if="$slots['context-menu']" #default>
+        <slot
+          v-if="contextMenu.activeRow.value"
+          name="context-menu"
+          :task="contextMenu.activeRow.value.task"
+          :row="contextMenu.activeRow.value"
+          :close="contextMenu.close"
+          :select="contextMenu.select"
+        />
       </template>
-    </GanttContextMenu>
+    </ContextMenu>
 
     <div v-if="loading" class="w-gantt__loading" aria-live="polite">
       <slot name="loading" :loading="loading">

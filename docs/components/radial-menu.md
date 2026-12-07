@@ -1,6 +1,6 @@
 # Radial Menu 径向菜单
 
-扇形轮盘式快捷菜单（Radial Menu / Pie Menu），由中心圆盘、主功能扇环与可展开的外层二级子扇环构成，支持右键唤起、内联展示、色板子环、极坐标射线命中、视口边缘防溢出与键盘数字快捷键。
+扇形轮盘式快捷菜单（Radial Menu / Pie Menu），由中心圆盘、主功能扇环与可展开的外层二级子扇环构成，支持右键唤起、内联展示、色板子环、多级下钻、极坐标射线命中与视口边缘防溢出。
 
 ## 基础用法（双层扇环与色板）
 
@@ -8,9 +8,9 @@
 
 <demo vue="../demos/radial-menu/basic.vue" />
 
-## 右键唤起与快捷键
+## 右键唤起与键盘导航
 
-默认 `trigger="contextmenu"`，包裹任意画布或节点即可在鼠标右键坐标弹出轮盘；打开后支持按 `1`–`9` 数字键、方向键、`Enter` / `Space` 与 `Escape` 操作，同时自动做视口边界夹取。
+默认 `trigger="contextmenu"`，包裹任意画布或节点即可在鼠标右键坐标弹出轮盘；打开后支持方向键、`Enter` / `Space`、`Backspace` 与 `Escape` 操作，同时自动做视口边界夹取。
 
 <demo vue="../demos/radial-menu/context-trigger.vue" />
 
@@ -45,7 +45,6 @@
 | `cornerRadius`       | `number`                               | `10`            | 扇区四角圆角半径（px）                                |
 | `startAngle`         | `number`                               | `-90`           | 第 1 个扇区的中心角度（度，`-90` 为正上方 12 点方向） |
 | `defaultActiveKey`   | `string \| number`                     | —               | 初始高亮的主扇区 `key`（常用于 `inline` 展示）        |
-| `showShortcuts`      | `boolean`                              | `true`          | 是否显示角标数字快捷键（`1`–`9`）并启用按键触发       |
 | `closeOnSelect`      | `boolean`                              | `true`          | 浮层模式下选中叶子项后是否自动关闭                    |
 | `defaultTitle`       | `string`                               | `'快捷操作'`    | 无高亮扇区时中心圆盘的主标题                          |
 | `defaultDescription` | `string`                               | `'选择一项'`    | 无高亮扇区时中心圆盘的副标题                          |
@@ -83,19 +82,18 @@
 
 ### RadialMenuItem
 
-| 字段          | 类型                           | 说明                                         |
-| ------------- | ------------------------------ | -------------------------------------------- |
-| `key`         | `string \| number`             | 唯一标识                                     |
-| `label`       | `string`                       | 扇区与中心圆盘展示文案                       |
-| `description` | `string`                       | 悬停时在中心圆盘上方展示的辅助说明           |
-| `icon`        | `VNode \| Component \| string` | 扇区图标（支持虚拟节点、组件或文本/Emoji）   |
-| `iconColor`   | `string`                       | 非激活态下的图标配色                         |
-| `swatch`      | `string`                       | 色块填充色（适合二级色板扇环）               |
-| `checked`     | `boolean`                      | 是否在子扇区显示勾选图标                     |
-| `shortcut`    | `string`                       | 自定义快捷键角标（主扇环默认按顺序 `1`–`9`） |
-| `disabled`    | `boolean`                      | 禁用交互与键盘导航                           |
-| `children`    | `RadialMenuItem[]`             | 外层二级子扇环菜单项                         |
-| `data`        | `unknown`                      | 透传给 `select` 事件的业务附加数据           |
+| 字段          | 类型                           | 说明                                       |
+| ------------- | ------------------------------ | ------------------------------------------ |
+| `key`         | `string \| number`             | 唯一标识                                   |
+| `label`       | `string`                       | 扇区与中心圆盘展示文案                     |
+| `description` | `string`                       | 悬停时在中心圆盘上方展示的辅助说明         |
+| `icon`        | `VNode \| Component \| string` | 扇区图标（支持虚拟节点、组件或文本/Emoji） |
+| `iconColor`   | `string`                       | 非激活态下的图标配色                       |
+| `swatch`      | `string`                       | 色块填充色（适合二级色板扇环）             |
+| `checked`     | `boolean`                      | 是否在子扇区显示勾选图标                   |
+| `disabled`    | `boolean`                      | 禁用交互与键盘导航                         |
+| `children`    | `RadialMenuItem[]`             | 外层二级子扇环菜单项                       |
+| `data`        | `unknown`                      | 透传给 `select` 事件的业务附加数据         |
 
 ### CSS 变量
 

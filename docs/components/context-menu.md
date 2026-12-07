@@ -59,6 +59,7 @@
 | `size`          | `'large' \| 'medium' \| 'small'`                 | `'medium'` | 菜单尺寸预设（主菜单与子菜单同步生效）     |
 | `closeOnSelect` | `boolean`                                        | `true`     | 选择叶子动作项后是否关闭                   |
 | `restoreFocus`  | `boolean`                                        | `true`     | `Escape` / 选择 / `Tab` 关闭时是否恢复焦点 |
+| `teleportTo`    | `string \| HTMLElement \| false`                 | `'body'`   | Teleport 挂载目标；传 `false` 原地渲染     |
 | `classes`       | `ContextMenuClasses`                             | —          | 语义化类名                                 |
 | `styles`        | `ContextMenuStyles`                              | —          | 语义化内联样式                             |
 

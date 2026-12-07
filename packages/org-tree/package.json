@@ -49,6 +49,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
+    "@wuhu-vue-ui/context-menu": "workspace:*",
     "@wuhu-vue-ui/core": "workspace:*",
     "@wuhu-vue-ui/empty": "workspace:*"
   },

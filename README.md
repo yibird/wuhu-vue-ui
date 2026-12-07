@@ -46,7 +46,7 @@
 | `@wuhu-vue-ui/sliding-highlight`     | `SlidingHighlight`      | 跟随悬浮 / 焦点的滑块高亮容器，支持任意直接子项与自定义样式                          |
 | `@wuhu-vue-ui/command-menu`          | `CommandMenu`           | 模态命令与搜索面板：v-model:open、分组过滤、SlidingHighlight、虚拟化长列表与焦点管理 |
 | `@wuhu-vue-ui/context-menu`          | `ContextMenu`           | 命令式右键菜单：多级嵌套子菜单、分组、快捷键、键盘导航与视口内自动定位               |
-| `@wuhu-vue-ui/radial-menu`           | `RadialMenu`            | 扇形轮盘式径向菜单：双层嵌套扇环、色板选择、数字快捷键、射线命中与右键唤起           |
+| `@wuhu-vue-ui/radial-menu`           | `RadialMenu`            | 扇形轮盘式径向菜单：双层嵌套扇环、多级下钻、色板选择、射线命中与右键唤起             |
 | `@wuhu-vue-ui/tiptap-editor`         | `TiptapEditor`          | 基于 Tiptap 的富文本编辑器，内置图片 / 视频 / 附件、表格、格式刷、AI 指令与实时预览  |
 | `@wuhu-vue-ui/code-editor`           | `CodeEditor`            | 基于 Monaco 的代码编辑器，支持 v-model:value、语言 / 主题切换与只读模式              |
 | `@wuhu-vue-ui/json-viewer`           | `JsonViewer`            | 基于 CodeEditor 的只读 JSON 查看器，自动格式化对象与 JSON 字符串                     |

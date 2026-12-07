@@ -120,7 +120,7 @@
   }
 
   &__sidebar {
-    width: 190px;
+    width: 200px;
     flex: none;
     padding: 8px;
     overflow-y: auto;
@@ -141,24 +141,49 @@
   }
 
   &__sidebar-label {
-    padding: 12px 10px 4px;
+    position: relative;
+    z-index: 1;
+    padding: 12px 10px 6px;
     color: var(--w-icon-picker-color-text-secondary);
     font-size: var(--w-icon-picker-font-size-2xs);
     font-weight: var(--w-icon-picker-font-weight-semibold);
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
   }
 
   &__groups {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 2px;
+
+    &.has-indicator .w-icon-picker__group.is-active {
+      background: transparent;
+    }
+  }
+
+  &__group-indicator {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 0;
+    border-radius: var(--w-icon-picker-radius-md);
+    background: var(--w-icon-picker-color-selected);
+    pointer-events: none;
+
+    &.is-animated {
+      transition:
+        transform 260ms var(--w-icon-picker-easing-emphasized),
+        height 260ms var(--w-icon-picker-easing-emphasized);
+    }
   }
 
   &__group {
     position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
     padding: 7px 10px;
     border: 0;
@@ -171,17 +196,32 @@
     cursor: pointer;
     transition:
       background-color var(--w-icon-picker-duration-enter) var(--w-icon-picker-easing-standard),
-      color var(--w-icon-picker-duration-enter) var(--w-icon-picker-easing-standard);
+      color var(--w-icon-picker-duration-enter) var(--w-icon-picker-easing-standard),
+      transform var(--w-icon-picker-duration-press) var(--w-icon-picker-easing-standard);
 
     > svg {
       width: 15px;
       height: 15px;
       flex: none;
+      transition: transform var(--w-icon-picker-duration-normal)
+        var(--w-icon-picker-easing-emphasized);
     }
 
-    &:hover {
+    &:hover:not(.is-active) {
       background: var(--w-icon-picker-hover-bg);
       color: var(--w-icon-picker-color-text);
+
+      .w-icon-picker__group-dot {
+        transform: scale(1.25);
+      }
+
+      .w-icon-picker__group-name {
+        transform: translateX(2px);
+      }
+    }
+
+    &:active {
+      transform: scale(0.985);
     }
 
     &.is-active {
@@ -190,8 +230,12 @@
       font-weight: var(--w-icon-picker-font-weight-medium);
 
       .w-icon-picker__group-dot {
-        box-shadow: 0 0 0 3px var(--w-icon-picker-color-primary-soft);
-        transform: scale(1.4);
+        box-shadow: 0 0 0 3.5px var(--w-icon-picker-color-primary-soft);
+        transform: scale(1.35);
+      }
+
+      .w-icon-picker__group-name {
+        transform: translateX(2px);
       }
     }
 
@@ -201,9 +245,15 @@
     }
   }
 
+  &__group-name {
+    transition: transform var(--w-icon-picker-duration-normal)
+      var(--w-icon-picker-easing-emphasized);
+  }
+
   &__group-dot {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
+    margin-left: 4px;
     flex: none;
     border-radius: var(--w-icon-picker-radius-full);
     background: var(--w-icon-picker-color-primary);
@@ -366,18 +416,23 @@
 
   &__check {
     position: absolute;
-    top: 4px;
-    right: 4px;
+    top: 5px;
+    right: 5px;
     display: inline-flex;
     color: var(--w-icon-picker-color-primary);
-    transform-origin: center;
-    animation: w-icon-picker-check-pop var(--w-icon-picker-duration-normal)
-      var(--w-icon-picker-easing-emphasized) both;
+    pointer-events: none;
 
     svg {
-      width: 13px;
-      height: 13px;
+      width: 14px;
+      height: 14px;
+      overflow: visible;
     }
+  }
+
+  &__check-path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    animation: w-icon-picker-check-draw 340ms var(--w-icon-picker-easing-emphasized) both;
   }
 
   &__empty {
@@ -398,31 +453,34 @@
   }
 }
 
-@keyframes w-icon-picker-check-pop {
+@keyframes w-icon-picker-check-draw {
   0% {
     opacity: 0;
-    transform: scale(0.35);
+    stroke-dashoffset: 1;
   }
 
-  65% {
+  15% {
     opacity: 1;
-    transform: scale(1.15);
   }
 
   100% {
     opacity: 1;
-    transform: scale(1);
+    stroke-dashoffset: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .w-icon-picker__group,
-  .w-icon-picker__group-dot {
+  .w-icon-picker__group > svg,
+  .w-icon-picker__group-name,
+  .w-icon-picker__group-dot,
+  .w-icon-picker__group-indicator {
     transition: none;
   }
 
-  .w-icon-picker__check {
+  .w-icon-picker__check-path {
     animation: none;
+    stroke-dashoffset: 0;
   }
 }
 
