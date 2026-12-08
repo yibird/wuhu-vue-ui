@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useData } from 'vitepress'
+import { useDocsTheme } from '../use-docs-theme'
 import { RadioGroup, Select } from 'antdv-next'
 import { FileViewer } from '@wuhu-vue-ui/file-viewer'
 
-const { isDark } = useData()
+const { isDark } = useDocsTheme()
 const viewerTheme = computed(() => (isDark.value ? 'dark' : 'light'))
 
 const images = [

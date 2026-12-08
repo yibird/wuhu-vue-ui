@@ -1,50 +1,52 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useData } from 'vitepress'
+import { ref } from 'vue'
 import { Button } from 'antdv-next'
 import { JsonViewer } from '@wuhu-vue-ui/json-viewer'
-import '../../../playground/src/demos/monaco-env'
+import type { JsonViewerExpose } from '@wuhu-vue-ui/json-viewer'
 
-const { isDark } = useData()
-const theme = computed(() => (isDark.value ? 'vs-dark' : 'vs'))
+const viewerRef = ref<JsonViewerExpose | null>(null)
 
-const value = ref(
-  JSON.stringify({
-    service: 'gateway',
-    status: 'healthy',
-    metrics: {
-      requests: 12860,
-      errors: 12,
-      latencyMs: 23.8,
-    },
-    instances: ['10.0.0.12', '10.0.0.18'],
-  }),
-)
+function buildDataset(seed = 1) {
+  return {
+    dataset: 'metrics-snapshot',
+    generatedAt: new Date().toISOString(),
+    total: 1000,
+    records: Array.from({ length: 1000 }, (_, index) => ({
+      id: `req_${String(index + 1).padStart(4, '0')}`,
+      region: ['cn-east', 'cn-north', 'us-west', 'eu-central'][(index + seed) % 4],
+      status: (index + seed) % 19 === 0 ? 500 : 200,
+      durationMs: Math.round((8 + ((index * 7 + seed) % 35) * 1.4) * 10) / 10,
+      cached: (index + seed) % 3 === 0,
+    })),
+  }
+}
+
+let version = 1
+const value = ref(buildDataset(version))
 
 function refresh() {
-  value.value = JSON.stringify({
-    service: 'gateway',
-    status: 'healthy',
-    metrics: {
-      requests: Math.round(10000 + Math.random() * 5000),
-      errors: Math.round(Math.random() * 20),
-      latencyMs: Math.round((12 + Math.random() * 20) * 10) / 10,
-    },
-    instances: ['10.0.0.12', '10.0.0.18'],
-    updatedAt: new Date().toISOString(),
-  })
+  version += 1
+  value.value = buildDataset(version)
 }
 </script>
 
 <template>
-  <JsonViewer
-    :value="value"
-    :theme="theme"
-    :indent="4"
-    height="360px"
-    :options="{ wordWrap: 'on', lineNumbers: 'off' }"
-  />
-  <div class="demo-actions">
-    <Button @click="refresh">刷新数据</Button>
+  <div class="jv-large-demo">
+    <div class="demo-actions">
+      <Button size="small" @click="viewerRef?.expandAll()">展开全部（7,000+ 行）</Button>
+      <Button size="small" @click="viewerRef?.collapseAll(2)">折叠记录项</Button>
+      <Button size="small" @click="viewerRef?.search('500')">定位 500 错误</Button>
+      <Button size="small" @click="refresh">刷新数据集</Button>
+    </div>
+
+    <JsonViewer ref="viewerRef" :value="value" :expand-depth="2" height="360px" />
   </div>
 </template>
+
+<style lang="less">
+.jv-large-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+</style>

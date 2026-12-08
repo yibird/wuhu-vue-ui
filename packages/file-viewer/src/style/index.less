@@ -926,9 +926,12 @@
       font-style: italic;
     }
 
-    &--string,
-    &--regex {
+    &--string {
       color: var(--w-file-viewer-token-string);
+    }
+
+    &--regex {
+      color: var(--w-file-viewer-token-regex);
     }
 
     &--number {
@@ -2186,4 +2189,18 @@
 .w-file-viewer-notice-leave-to {
   opacity: 0;
   transform: translate(-50%, 6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-file-viewer__spinner {
+    animation: none;
+  }
+
+  .w-file-viewer-notice-enter-active,
+  .w-file-viewer-notice-leave-active,
+  .w-file-viewer__icon-button,
+  .w-file-viewer__button,
+  .w-file-viewer__epub-toc-item {
+    transition: none;
+  }
 }

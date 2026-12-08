@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePrefersReducedMotion } from '@wuhu-vue-ui/core'
 import { Tooltip } from '@wuhu-vue-ui/tooltip'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowReactive, toRaw, watch } from 'vue'
 import type { TooltipPlacement } from '@wuhu-vue-ui/tooltip'
 import type { ComponentPublicInstance } from 'vue'
 import type { DockItem, DockProps, DockSlots } from './types'
@@ -21,7 +21,7 @@ const emit = defineEmits<{
 
 defineSlots<DockSlots>()
 
-const itemRefs = ref<(HTMLElement | null)[]>([])
+const itemRefs = shallowReactive<(HTMLElement | null)[]>([])
 const hoverIndex = ref(-1)
 const focusIndex = ref(-1)
 const hovering = ref(false)
@@ -75,7 +75,7 @@ function computeTargetScales(): number[] {
 
   return items.value.map((item, index) => {
     if (item.separator || item.disabled) return 1
-    const element = itemRefs.value[index]
+    const element = itemRefs[index]
     if (!element) return 1
 
     const rect = element.getBoundingClientRect()
@@ -126,11 +126,11 @@ function imageSource(item: DockItem): string | undefined {
 }
 
 function componentIcon(item: DockItem): DockItem['icon'] {
-  return typeof item.icon === 'string' ? undefined : item.icon
+  return typeof item.icon === 'string' || !item.icon ? undefined : toRaw(item.icon)
 }
 
 function setItemRef(el: Element | ComponentPublicInstance | null, index: number) {
-  itemRefs.value[index] = el instanceof HTMLElement ? el : null
+  itemRefs[index] = el instanceof HTMLElement ? el : null
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -194,7 +194,11 @@ watch(
     () => props.magnification,
   ],
   () => {
-    spring.resize(items.value.length)
+    const len = items.value.length
+    itemRefs.length = len
+    if (hoverIndex.value >= len) hoverIndex.value = -1
+    if (focusIndex.value >= len) focusIndex.value = -1
+    spring.resize(len)
   },
   { immediate: true },
 )

@@ -5,7 +5,8 @@ coverage/
 *.local
 *.log
 .vite/
-**/.vitepress/cache/
+**/.rspress/
+docs/doc_build/
 .idea/
 .vscode/*
 !.vscode/extensions.json

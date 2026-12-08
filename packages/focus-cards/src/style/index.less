@@ -13,13 +13,13 @@
     padding: 0;
     overflow: hidden;
     border: 0;
-    border-radius: var(--w-focus-cards-radius, 12px);
-    background: var(--w-focus-cards-surface, #e2e8f0);
+    border-radius: var(--w-focus-cards-radius);
+    background: var(--w-focus-cards-surface);
     cursor: pointer;
     isolation: isolate;
 
     &:focus-visible {
-      outline: 2px solid var(--w-focus-cards-focus-color, #4f46e5);
+      outline: 2px solid var(--w-focus-cards-focus-color);
       outline-offset: 2px;
     }
   }
@@ -30,14 +30,14 @@
     height: 100%;
     object-fit: cover;
     transition:
-      filter var(--w-focus-cards-duration, 300ms) var(--w-focus-cards-easing),
-      transform var(--w-focus-cards-duration, 300ms) var(--w-focus-cards-easing);
+      filter var(--w-focus-cards-duration) var(--w-focus-cards-easing),
+      transform var(--w-focus-cards-duration) var(--w-focus-cards-easing);
     will-change: filter, transform;
   }
 
   &__card.is-dimmed &__image {
-    filter: blur(var(--w-focus-cards-blur, 3px));
-    transform: scale(var(--w-focus-cards-dim-scale, 0.98));
+    filter: blur(var(--w-focus-cards-blur));
+    transform: scale(var(--w-focus-cards-dim-scale));
   }
 
   &__overlay {
@@ -76,5 +76,6 @@
 @media (prefers-reduced-motion: reduce) {
   .w-focus-cards__image {
     transition: none;
+    will-change: auto;
   }
 }

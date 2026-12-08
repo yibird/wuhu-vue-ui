@@ -94,8 +94,8 @@
     color: var(--w-icon-picker-color-text-tertiary);
     cursor: pointer;
     transition:
-      background-color var(--w-icon-picker-duration-fast) ease,
-      color var(--w-icon-picker-duration-fast) ease;
+      background-color var(--w-icon-picker-duration-fast) var(--w-icon-picker-easing-standard),
+      color var(--w-icon-picker-duration-fast) var(--w-icon-picker-easing-standard);
 
     svg {
       width: 13px;
@@ -470,6 +470,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .w-icon-picker__search,
+  .w-icon-picker__search-clear,
+  .w-icon-picker__item,
   .w-icon-picker__group,
   .w-icon-picker__group > svg,
   .w-icon-picker__group-name,

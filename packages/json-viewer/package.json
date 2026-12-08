@@ -1,11 +1,12 @@
 {
   "name": "@wuhu-vue-ui/json-viewer",
   "version": "0.0.1",
-  "description": "Read-only, auto-formatted JSON viewer built on CodeEditor and Monaco.",
+  "description": "High-performance standalone JSON tree viewer for Vue 3 with search, virtual scrolling, path breadcrumbs, and light/dark themes.",
   "keywords": [
     "component",
     "json",
     "json-viewer",
+    "tree",
     "ui",
     "vue",
     "vue3"
@@ -49,15 +50,11 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "@wuhu-vue-ui/code-editor": "workspace:*"
+    "@wuhu-vue-ui/core": "workspace:*",
+    "@wuhu-vue-ui/empty": "workspace:*",
+    "@wuhu-vue-ui/tooltip": "workspace:*"
   },
   "peerDependencies": {
-    "monaco-editor": ">=0.40.0",
     "vue": "^3.5.0"
-  },
-  "peerDependenciesMeta": {
-    "monaco-editor": {
-      "optional": true
-    }
   }
 }

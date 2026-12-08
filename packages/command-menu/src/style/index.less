@@ -334,24 +334,6 @@
   }
 }
 
-/* Match panel color-scheme in dark mode so native scrollbars/carets adapt. */
-.w-command-menu.is-dark .w-command-menu__panel,
-.w-command-menu[data-theme='dark'] .w-command-menu__panel,
-.w-command-menu[data-w-theme='dark'] .w-command-menu__panel,
-[data-w-theme='dark'] .w-command-menu:not(.is-light) .w-command-menu__panel,
-[data-theme='dark'] .w-command-menu:not(.is-light) .w-command-menu__panel,
-.dark .w-command-menu:not(.is-light) .w-command-menu__panel {
-  color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']):not([data-theme='light'])
-    .w-command-menu:not(.is-light)
-    .w-command-menu__panel {
-    color-scheme: dark;
-  }
-}
-
 /* Legacy WebKit scrollbar fallback gated so standard scrollbar-color is never suppressed. */
 @supports not (scrollbar-color: auto) {
   .w-command-menu__list {
@@ -411,7 +393,9 @@
   .w-command-menu-leave-active,
   .w-command-menu-enter-active .w-command-menu__panel,
   .w-command-menu-leave-active .w-command-menu__panel,
+  .w-command-menu__search-icon,
   .w-command-menu__item,
+  .w-command-menu__item-icon,
   .w-command-menu__clear {
     transition: none;
   }

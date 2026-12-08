@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import {
   computed,
-  getCurrentInstance,
   nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
   shallowRef,
   useAttrs,
+  useId,
   watch,
   type ComponentPublicInstance,
   type CSSProperties,
@@ -66,20 +66,20 @@ const emit = defineEmits<{
 const slots = defineSlots<CommandMenuSlots>()
 const attrs = useAttrs()
 
-const instance = getCurrentInstance()
-const uid = `w-command-menu-${instance?.uid ?? 0}`
+const uid = `w-command-menu-${useId()}`
 
 const panelRef = ref<HTMLElement | null>(null)
 const searchRef = ref<InstanceType<typeof CommandMenuSearch> | null>(null)
 const slidingHighlightRef = ref<(ComponentPublicInstance & SlidingHighlightInstance) | null>(null)
 const triggerEl = shallowRef<HTMLElement | null>(null)
-const pendingReason = ref<CommandMenuCloseReason | null>(null)
 const query = ref('')
 const composing = ref(false)
 
+let pendingReason: CommandMenuCloseReason | null = null
 let runId = 0
 let scrollLocked = false
 let unmounted = false
+let listeningKeydown = false
 
 const openState = useControllableState<boolean>({
   value: () => props.open,
@@ -146,15 +146,25 @@ const virtualRowSource = computed<VirtualRowSource[]>(() => {
   return rows
 })
 
+const virtualRowIndexByKey = computed(() => {
+  const map = new Map<CommandMenuKey, number>()
+  const rows = virtualRowSource.value
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!
+    if (row.type === 'item') map.set(row.item.key, index)
+  }
+  return map
+})
+
 /**
  * Keep a usable viewport when the browser (or jsdom) has not measured the
  * scroll container, mirroring the fallback used by IconPicker.
  */
 function observeElementRect(
-  instance: Virtualizer<HTMLElement, Element>,
+  virtualizer: Virtualizer<HTMLElement, Element>,
   callback: (rect: Rect) => void,
 ): (() => void) | undefined {
-  const element = instance.scrollElement
+  const element = virtualizer.scrollElement
   if (!element) return
 
   const measure = () => {
@@ -188,12 +198,16 @@ const virtualizerOptions = computed(() => ({
 
 const listVirtualizer = useVirtualizer(virtualizerOptions)
 
-const virtualRows = computed(() =>
-  listVirtualizer.value.getVirtualItems().map((row) => {
-    const source = virtualRowSource.value[row.index]!
-    return { ...source, index: row.index, start: row.start }
-  }),
-)
+const virtualRows = computed(() => {
+  const sources = virtualRowSource.value
+  const result: Array<VirtualRowSource & { index: number; start: number }> = []
+  for (const row of listVirtualizer.value.getVirtualItems()) {
+    const source = sources[row.index]
+    if (!source) continue
+    result.push({ ...source, index: row.index, start: row.start })
+  }
+  return result
+})
 
 const virtualTotalSize = computed(() => listVirtualizer.value.getTotalSize())
 
@@ -244,16 +258,13 @@ const {
   onSelect: selectItem,
 })
 
-watch(highlightKey, async (key) => {
+watch(highlightKey, (key) => {
   if (!props.virtual || key === null) return
 
-  const rowIndex = virtualRowSource.value.findIndex(
-    (row) => row.type === 'item' && row.item.key === key,
-  )
-  if (rowIndex < 0) return
+  const rowIndex = virtualRowIndexByKey.value.get(key)
+  if (rowIndex === undefined) return
 
   listVirtualizer.value.scrollToIndex(rowIndex, { align: 'auto' })
-  await nextTick()
 })
 
 watch(query, () => {
@@ -271,6 +282,7 @@ function getActiveElement(): HTMLElement | null {
 
 function restoreTrigger() {
   const target = triggerEl.value
+  triggerEl.value = null
   if (target?.isConnected) target.focus({ preventScroll: true })
 }
 
@@ -307,6 +319,7 @@ function handleListMouseUp() {
 function enterOpen() {
   if (typeof window === 'undefined') return
 
+  pendingReason = null
   triggerEl.value = getActiveElement()
   if (!scrollLocked) {
     lockScroll()
@@ -331,7 +344,10 @@ function leaveOpen(reason: CommandMenuCloseReason) {
   resetNavigation()
   emit('close', reason)
 
-  if (reason === 'backdrop') return
+  if (reason === 'backdrop') {
+    triggerEl.value = null
+    return
+  }
 
   void nextTick(() => {
     if (unmounted || isOpen.value) return
@@ -339,13 +355,25 @@ function leaveOpen(reason: CommandMenuCloseReason) {
   })
 }
 
+function syncKeydownListener(active: boolean) {
+  if (typeof window === 'undefined') return
+  if (active && !listeningKeydown) {
+    listeningKeydown = true
+    window.addEventListener('keydown', handleWindowKeydown)
+  } else if (!active && listeningKeydown) {
+    listeningKeydown = false
+    window.removeEventListener('keydown', handleWindowKeydown)
+  }
+}
+
 watch(isOpen, (value) => {
+  syncKeydownListener(value)
   if (value) {
     enterOpen()
     return
   }
-  const reason = pendingReason.value ?? 'api'
-  pendingReason.value = null
+  const reason = pendingReason ?? 'api'
+  pendingReason = null
   leaveOpen(reason)
 })
 
@@ -360,8 +388,12 @@ function open() {
 
 function close(reason: CommandMenuCloseReason = 'api') {
   if (!isOpen.value) return
-  pendingReason.value = reason
+  pendingReason = reason
   openState.setValue(false)
+  // Reset if a controlled parent kept the modal open so later closes default to `'api'`.
+  void nextTick(() => {
+    if (isOpen.value && pendingReason === reason) pendingReason = null
+  })
 }
 
 useDismissable({
@@ -387,14 +419,17 @@ function handleWindowKeydown(event: KeyboardEvent) {
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', handleWindowKeydown)
-  if (isOpen.value) enterOpen()
+  if (isOpen.value) {
+    syncKeydownListener(true)
+    enterOpen()
+  }
 })
 
 onBeforeUnmount(() => {
   unmounted = true
   runId += 1
-  window.removeEventListener('keydown', handleWindowKeydown)
+  triggerEl.value = null
+  syncKeydownListener(false)
   if (scrollLocked) {
     unlockScroll()
     scrollLocked = false

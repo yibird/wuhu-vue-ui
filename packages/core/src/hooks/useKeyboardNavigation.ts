@@ -34,7 +34,10 @@ export function useKeyboardNavigation<T>(
   options: UseKeyboardNavigationOptions<T>,
 ): UseKeyboardNavigationReturn {
   const items = () => toValue(options.items)
-  const columns = () => Math.max(1, toValue(options.columns) ?? 1)
+  const columns = () => {
+    const raw = toValue(options.columns)
+    return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(1, Math.floor(raw)) : 1
+  }
 
   function currentIndex(): number | null {
     const index = toValue(options.activeIndex)

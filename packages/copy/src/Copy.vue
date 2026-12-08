@@ -56,6 +56,7 @@ const slotProps = computed<CopySlotProps>(() => ({
 }))
 
 function handleTriggerKeydown(event: KeyboardEvent): void {
+  if (event.target !== event.currentTarget) return
   if (event.key !== 'Enter' && event.key !== ' ') return
   event.preventDefault()
   void execute()
@@ -63,8 +64,8 @@ function handleTriggerKeydown(event: KeyboardEvent): void {
 
 defineExpose({
   copied: readonly(copied),
-  loading: readonly(loading),
-  error: readonly(error),
+  loading,
+  error,
   isSupported,
   copy: execute,
   reset,

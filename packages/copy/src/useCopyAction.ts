@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import { useClipboard } from './useClipboard'
 
 export interface UseCopyActionOptions {
@@ -54,7 +54,7 @@ export function useCopyAction(options: UseCopyActionOptions) {
   }
 
   async function execute(): Promise<boolean> {
-    if (options.isBlocked() || loading.value) return false
+    if (disposed || options.isBlocked() || loading.value) return false
 
     options.onCopy?.(isSupported.value)
 
@@ -82,11 +82,13 @@ export function useCopyAction(options: UseCopyActionOptions) {
     return writeClipboard(resolvedText)
   }
 
-  onScopeDispose(() => {
-    disposed = true
-    requestId += 1
-    resolving.value = false
-  })
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      disposed = true
+      requestId += 1
+      resolving.value = false
+    })
+  }
 
   return {
     copied,

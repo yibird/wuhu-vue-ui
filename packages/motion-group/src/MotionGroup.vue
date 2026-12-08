@@ -92,7 +92,23 @@ const springLayout = useSpringLayout({
   isDisabled: () => props.disabled,
 })
 
+const preUpdateRects = new WeakMap<HTMLElement, DOMRect>()
+let containingBlockCache = new WeakMap<HTMLElement, HTMLElement>()
+
+function captureChildRects() {
+  if (!props.absoluteLeave || props.disabled) return
+  const root = groupRef.value?.$el
+  if (!(root instanceof HTMLElement)) return
+  for (const child of Array.from(root.children)) {
+    if (child instanceof HTMLElement) {
+      preUpdateRects.set(child, child.getBoundingClientRect())
+    }
+  }
+}
+
 onBeforeUpdate(() => {
+  containingBlockCache = new WeakMap<HTMLElement, HTMLElement>()
+  captureChildRects()
   springLayout.capture()
 })
 
@@ -100,12 +116,9 @@ onUpdated(() => {
   springLayout.animate()
 })
 
-watch(
-  () => props.disabled,
-  (disabled) => {
-    if (disabled) springLayout.cancelAll()
-  },
-)
+watch(isSpringActive, (active) => {
+  if (!active) springLayout.cancelAll()
+})
 
 onBeforeUnmount(() => {
   springLayout.cancelAll()
@@ -125,11 +138,9 @@ const savedLeaveStyles = new WeakMap<HTMLElement, SavedInlineStyle>()
 /**
  * Finds the element that establishes the containing block for an absolutely
  * positioned child: a non-static position, or a transform/filter/perspective
- * or paint containment. Results are cached per parent so removing many items
- * at once does not repeat the ancestor style scan for every sibling.
+ * or paint containment. Results are cached per update batch so removing many
+ * items at once does not repeat the ancestor style scan for every sibling.
  */
-const containingBlockCache = new WeakMap<HTMLElement, HTMLElement>()
-
 function getContainingBlock(element: HTMLElement): HTMLElement {
   const doc = element.ownerDocument
   const start = element.parentElement
@@ -146,6 +157,10 @@ function getContainingBlock(element: HTMLElement): HTMLElement {
       style.transform !== 'none' ||
       style.filter !== 'none' ||
       style.perspective !== 'none' ||
+      (style.translate && style.translate !== 'none') ||
+      (style.scale && style.scale !== 'none') ||
+      (style.rotate && style.rotate !== 'none') ||
+      (style.backdropFilter && style.backdropFilter !== 'none') ||
       (style.contain !== '' && style.contain !== 'none')
     ) {
       containingBlockCache.set(start, parent)
@@ -169,15 +184,16 @@ function toPixels(value: string): number {
  * so items removed while moving fade out from where the user sees them.
  */
 function handleBeforeLeave(element: Element) {
-  if (!props.absoluteLeave || props.disabled || !(element instanceof HTMLElement)) {
+  if (props.disabled || !(element instanceof HTMLElement)) {
     return
   }
 
   const offset = springLayout.markLeaving(element)
-  if (savedLeaveStyles.has(element)) return
+  if (!props.absoluteLeave || savedLeaveStyles.has(element)) return
 
   const container = getContainingBlock(element)
-  const rect = element.getBoundingClientRect()
+  const rect = preUpdateRects.get(element) ?? element.getBoundingClientRect()
+  preUpdateRects.delete(element)
   const containerRect = container.getBoundingClientRect()
   const containerStyle = getComputedStyle(container)
   const elementStyle = getComputedStyle(element)
@@ -210,9 +226,30 @@ function handleBeforeLeave(element: Element) {
   element.style.boxSizing = 'border-box'
 }
 
+function restoreLeaveStyle(element: HTMLElement) {
+  const saved = savedLeaveStyles.get(element)
+  if (!saved) return
+
+  savedLeaveStyles.delete(element)
+  element.style.position = saved.position
+  element.style.left = saved.left
+  element.style.top = saved.top
+  element.style.width = saved.width
+  element.style.height = saved.height
+  element.style.boxSizing = saved.boxSizing
+}
+
 function handleAfterLeave(element: Element) {
   if (element instanceof HTMLElement) {
     springLayout.unmarkLeaving(element)
+    savedLeaveStyles.delete(element)
+  }
+}
+
+function handleLeaveCancelled(element: Element) {
+  if (element instanceof HTMLElement) {
+    springLayout.unmarkLeaving(element)
+    restoreLeaveStyle(element)
   }
 }
 
@@ -224,17 +261,7 @@ function handleBeforeEnter(element: Element) {
   if (!(element instanceof HTMLElement)) return
 
   springLayout.unmarkLeaving(element)
-
-  const saved = savedLeaveStyles.get(element)
-  if (!saved) return
-
-  savedLeaveStyles.delete(element)
-  element.style.position = saved.position
-  element.style.left = saved.left
-  element.style.top = saved.top
-  element.style.width = saved.width
-  element.style.height = saved.height
-  element.style.boxSizing = saved.boxSizing
+  restoreLeaveStyle(element)
 }
 
 /**
@@ -257,7 +284,7 @@ function renderGroup() {
       onBeforeEnter: handleBeforeEnter,
       onBeforeLeave: handleBeforeLeave,
       onAfterLeave: handleAfterLeave,
-      onLeaveCancelled: handleAfterLeave,
+      onLeaveCancelled: handleLeaveCancelled,
     },
     () => children,
   )

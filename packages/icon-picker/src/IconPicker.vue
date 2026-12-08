@@ -238,13 +238,15 @@ const tabbableKey = computed(() => {
  * tick is not enough when the target row was outside the viewport. Poll a few
  * frames for the node before giving up.
  */
-async function waitForItemNode(key: string): Promise<HTMLElement | null> {
+async function waitForItemNode(key: string, token: number): Promise<HTMLElement | null> {
   for (let attempt = 0; attempt < 6; attempt += 1) {
+    if (token !== focusToken) return null
     const nodes = scrollRef.value?.querySelectorAll<HTMLElement>('.w-icon-picker__item')
     const node = nodes ? Array.from(nodes).find((element) => element.dataset.key === key) : null
     if (node) return node
 
     await nextTick()
+    if (token !== focusToken) return null
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
   }
 
@@ -255,14 +257,15 @@ let focusToken = 0
 
 async function focusItemAt(index: number): Promise<void> {
   const items = filteredItems.value
-  const target = items[Math.min(Math.max(index, 0), items.length - 1)]
+  const clampedIndex = Math.min(Math.max(index, 0), items.length - 1)
+  const target = items[clampedIndex]
   if (!target) return
 
   const token = ++focusToken
   focusedKey.value = target.key
-  rowVirtualizer.value.scrollToIndex(Math.floor(Math.min(index, items.length - 1) / columns.value))
+  rowVirtualizer.value.scrollToIndex(Math.floor(clampedIndex / columns.value))
 
-  const node = await waitForItemNode(target.key)
+  const node = await waitForItemNode(target.key, token)
   // A newer navigation may have started while the virtualizer rendered the
   // target row; only focus if this call is still the latest one.
   if (token !== focusToken || focusedKey.value !== target.key) return
@@ -324,6 +327,12 @@ watch(
   },
 )
 
+watch(groups, (nextGroups) => {
+  if (activeGroupKey.value !== null && !nextGroups.some((g) => g.key === activeGroupKey.value)) {
+    activeGroupKey.value = null
+  }
+})
+
 watch(
   [activeGroupKey, groups],
   async () => {
@@ -352,6 +361,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  focusToken += 1
   resizeObserver?.disconnect()
   resizeObserver = undefined
 })
@@ -366,7 +376,7 @@ onBeforeUnmount(() => {
     aria-label="图标选择器"
   >
     <div v-if="showSearch" class="w-icon-picker__toolbar">
-      <div v-if="showSearch" class="w-icon-picker__search">
+      <div class="w-icon-picker__search">
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <circle cx="8.75" cy="8.75" r="5.25" stroke="currentColor" stroke-width="1.6" />
           <path

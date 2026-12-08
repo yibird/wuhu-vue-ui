@@ -45,7 +45,10 @@ function getWholeWordMatchers(keywords: string[], caseSensitive: boolean): Whole
     matcher: new RegExp(escapeRegExp(keyword), flags),
   }))
 
-  if (wholeWordMatcherCache.size >= MATCHER_CACHE_LIMIT) wholeWordMatcherCache.clear()
+  if (wholeWordMatcherCache.size >= MATCHER_CACHE_LIMIT) {
+    const oldestKey = wholeWordMatcherCache.keys().next().value
+    if (oldestKey !== undefined) wholeWordMatcherCache.delete(oldestKey)
+  }
   wholeWordMatcherCache.set(key, matchers)
   return matchers
 }
@@ -64,7 +67,10 @@ function getPlainMatcher(keywords: string[], caseSensitive: boolean): PlainMatch
   const matcher = new RegExp(`(?:${alternation})`, `g${caseSensitive ? '' : 'i'}u`)
   const entry = { matcher, lookup }
 
-  if (plainMatcherCache.size >= MATCHER_CACHE_LIMIT) plainMatcherCache.clear()
+  if (plainMatcherCache.size >= MATCHER_CACHE_LIMIT) {
+    const oldestKey = plainMatcherCache.keys().next().value
+    if (oldestKey !== undefined) plainMatcherCache.delete(oldestKey)
+  }
   plainMatcherCache.set(key, entry)
   return entry
 }
@@ -107,15 +113,20 @@ function codePointAt(value: string, index: number): string | undefined {
  * Normalizes the keyword input: strings only, non-blank, de-duplicated and
  * sorted longest-first so overlapping matches favour the longest keyword.
  */
-export function normalizeKeywords(keywords: string | string[] | undefined): string[] {
+export function normalizeKeywords(
+  keywords: string | string[] | undefined,
+  caseSensitive = true,
+): string[] {
   const values = Array.isArray(keywords) ? keywords : keywords === undefined ? [] : [keywords]
-  const unique = new Set<string>()
+  const unique = new Map<string, string>()
 
   for (const value of values) {
-    if (typeof value === 'string' && value.trim().length > 0) unique.add(value)
+    if (typeof value !== 'string' || value.trim().length === 0) continue
+    const key = caseSensitive ? value : value.toLowerCase()
+    if (!unique.has(key)) unique.set(key, value)
   }
 
-  return [...unique].sort((a, b) => b.length - a.length)
+  return [...unique.values()].sort((a, b) => b.length - a.length)
 }
 
 function findNextWholeWordMatch(
@@ -201,13 +212,12 @@ function buildWholeWordSegments(
  */
 export function buildSegments(options: BuildSegmentsOptions = {}): HighlightSegment[] {
   const sourceText = options.text ?? ''
-  const keywords = normalizeKeywords(options.keywords)
+  const caseSensitive = options.caseSensitive ?? false
+  const keywords = normalizeKeywords(options.keywords, caseSensitive)
 
   if (!sourceText || keywords.length === 0) {
     return sourceText ? [{ text: sourceText, matched: false }] : []
   }
-
-  const caseSensitive = options.caseSensitive ?? false
 
   if (options.wholeWord) {
     return buildWholeWordSegments(sourceText, getWholeWordMatchers(keywords, caseSensitive))
@@ -226,10 +236,16 @@ export function buildSegments(options: BuildSegmentsOptions = {}): HighlightSegm
       result.push({ text: sourceText.slice(cursor, match.index), matched: false })
     }
 
+    let keyword = lookup.get(caseSensitive ? matchedText : matchedText.toLowerCase())
+    if (keyword === undefined && !caseSensitive) {
+      const folded = matchedText.toUpperCase()
+      keyword = keywords.find((item) => item.toUpperCase() === folded) ?? matchedText
+    }
+
     result.push({
       text: matchedText,
       matched: true,
-      keyword: lookup.get(caseSensitive ? matchedText : matchedText.toLowerCase()),
+      keyword,
     })
 
     cursor = match.index + matchedText.length

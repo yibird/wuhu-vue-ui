@@ -49,7 +49,7 @@ const titleId = useId()
 const resolvedType = computed<ExceptionType>(() =>
   Object.prototype.hasOwnProperty.call(presets, props.type) ? props.type : 'notFound',
 )
-const preset = computed(() => presets[resolvedType.value] ?? presets.notFound)
+const preset = computed(() => presets[resolvedType.value])
 const globalPreset = computed(() => getExceptionPreset(resolvedType.value))
 const title = computed(() => props.title ?? globalPreset.value?.title ?? preset.value.title)
 const description = computed(

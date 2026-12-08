@@ -35,6 +35,26 @@ const DEFAULT_OFFSET = 8
 const states = new WeakMap<HTMLElement, DirectiveState>()
 let activeElement: HTMLElement | null = null
 let uid = 0
+let listeningEscape = false
+
+function handleDocumentKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !activeElement) return
+  const activeState = states.get(activeElement)
+  if (!activeState?.floating) return
+  activeState.suppressed = true
+  hideNow(activeElement, activeState)
+}
+
+function syncEscapeListener() {
+  if (typeof document === 'undefined') return
+  if (activeElement && !listeningEscape) {
+    listeningEscape = true
+    document.addEventListener('keydown', handleDocumentKeydown, true)
+  } else if (!activeElement && listeningEscape) {
+    listeningEscape = false
+    document.removeEventListener('keydown', handleDocumentKeydown, true)
+  }
+}
 
 function normalize(value: TooltipDirectiveValue): NormalizedOptions | null {
   if (!value) return null
@@ -120,8 +140,10 @@ function removeFloating(floating: HTMLDivElement, immediate: boolean) {
   }
 
   floating.classList.add('is-leaving')
-  const duration = Number.parseFloat(window.getComputedStyle(floating).transitionDuration)
-  if (!Number.isFinite(duration) || duration <= 0) {
+  const rawDuration = window.getComputedStyle(floating).transitionDuration
+  const parsedDuration = Number.parseFloat(rawDuration)
+  const durationMs = rawDuration.trim().endsWith('ms') ? parsedDuration : parsedDuration * 1000
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
     floating.remove()
     return
   }
@@ -137,7 +159,7 @@ function removeFloating(floating: HTMLDivElement, immediate: boolean) {
   const handleEnd = (event: TransitionEvent) => {
     if (event.target === floating) cleanup()
   }
-  const fallbackTimer = setTimeout(cleanup, Math.ceil(duration * 1000) + 50)
+  const fallbackTimer = setTimeout(cleanup, Math.ceil(durationMs) + 50)
   floating.addEventListener('transitionend', handleEnd)
 }
 
@@ -166,7 +188,10 @@ function hideNow(el: HTMLElement, state: DirectiveState, immediate = false) {
     removeFloating(floating, immediate)
   }
 
-  if (activeElement === el) activeElement = null
+  if (activeElement === el) {
+    activeElement = null
+    syncEscapeListener()
+  }
 }
 
 function display(el: HTMLElement, state: DirectiveState) {
@@ -209,6 +234,7 @@ function display(el: HTMLElement, state: DirectiveState) {
   state.contentEl.textContent = options.content
   syncArrowElement(state, options.arrow)
   activeElement = el
+  syncEscapeListener()
   addDescribedBy(el, state.id)
 
   state.stopAutoUpdate?.()
@@ -239,6 +265,10 @@ function scheduleHide(el: HTMLElement, state: DirectiveState) {
 function scheduleShow(el: HTMLElement, state: DirectiveState) {
   if (state.suppressed || !state.options) return
 
+  if (state.showTimer !== undefined) {
+    clearTimeout(state.showTimer)
+    state.showTimer = undefined
+  }
   if (state.hideTimer !== undefined) {
     clearTimeout(state.hideTimer)
     state.hideTimer = undefined
@@ -297,7 +327,9 @@ function createState(el: HTMLElement, value: TooltipDirectiveValue): DirectiveSt
     ],
     [
       'focusout',
-      () => {
+      (event) => {
+        const nextTarget = (event as FocusEvent).relatedTarget
+        if (nextTarget instanceof Node && el.contains(nextTarget)) return
         state.suppressed = false
         scheduleHide(el, state)
       },
@@ -354,6 +386,7 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
       el.removeEventListener(type, listener)
     }
     state.listeners = []
+    state.options = null
 
     hideNow(el, state, true)
 

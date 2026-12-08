@@ -422,10 +422,11 @@ export const componentMetas: ComponentMeta[] = [
     slug: 'json-viewer',
     name: 'JSON Viewer',
     title: 'JSON 查看器',
-    summary: '基于 CodeEditor 的只读 JSON 查看器，自动格式化对象、数组与 JSON 字符串。',
+    summary:
+      '零 Monaco 依赖的高性能树形 JSON 查看器，支持搜索定位、虚拟滚动、路径面包屑与亮暗主题。',
     packageName: '@wuhu-vue-ui/json-viewer',
     category: 'data',
-    tags: ['只读', '自动格式化', 'Monaco'],
+    tags: ['树形折叠', '虚拟滚动', '搜索定位', '亮暗主题'],
   },
 ]
 

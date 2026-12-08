@@ -1,4 +1,4 @@
-/* Self-contained tokens: this package no longer reads theme variables from the app. */
+// Component-scoped tokens. Override on `.w-highlight` to customize appearance.
 .w-highlight {
   --w-highlight-radius: 4px;
   --w-highlight-padding: 0.4em 0.55em;
@@ -7,14 +7,17 @@
   --w-highlight-text: #4338ca;
 }
 
-[data-w-theme='dark'] .w-highlight {
+.w-highlight-dark-tokens() {
   --w-highlight-bg: color-mix(in srgb, #818cf8 24%, #0f172a);
   --w-highlight-text: #c7d2fe;
 }
 
+[data-w-theme='dark'] .w-highlight {
+  .w-highlight-dark-tokens();
+}
+
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-highlight {
-    --w-highlight-bg: color-mix(in srgb, #818cf8 24%, #0f172a);
-    --w-highlight-text: #c7d2fe;
+  :root:not([data-w-theme='light']) .w-highlight {
+    .w-highlight-dark-tokens();
   }
 }

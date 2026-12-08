@@ -72,6 +72,7 @@ const interactions = computed(() => {
 })
 
 let initialized = false
+let initializing = false
 let initToken = 0
 let srcToken = 0
 
@@ -217,6 +218,7 @@ async function initialize(): Promise<void> {
   const token = ++initToken
   const initialSrc = props.src
   initialized = true
+  initializing = true
 
   try {
     const CropperImpl = await loadCropper()
@@ -253,19 +255,23 @@ async function initialize(): Promise<void> {
       if (token !== initToken || props.src !== nextSrc) return
     }
 
+    initializing = false
     ready.value = true
     emit('ready', { cropper: instance, image })
     emitCrop()
   } catch (cause) {
     if (token !== initToken) return
-    initialized = false
+    destroy()
     emit('error', toError(cause))
+  } finally {
+    if (token === initToken) initializing = false
   }
 }
 
 function destroy() {
   initToken += 1
   srcToken += 1
+  initializing = false
   // CropperSelection registers a document-level keydown listener while enabled.
   if (selectionRef.value) selectionRef.value.keyboard = false
   unbindEvents()
@@ -442,6 +448,7 @@ watch(
       destroy()
       return
     }
+    if (initializing) return
     if (!instance || !image) {
       if (!initialized) void initialize()
       return
@@ -460,6 +467,14 @@ watch(
     } catch (cause) {
       if (token === srcToken) emit('error', toError(cause))
     }
+  },
+)
+
+watch(
+  () => props.crossOrigin,
+  (crossOrigin) => {
+    const image = imageRef.value
+    if (image) image.crossorigin = crossOrigin
   },
 )
 

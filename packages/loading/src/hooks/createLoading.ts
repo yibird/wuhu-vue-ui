@@ -123,8 +123,8 @@ export function createLoading(options: LoadingOptions = {}): LoadingInstance {
       if (destroyed) return
 
       const { onClose: nextOnClose, slots: nextSlots, open: nextOpen, ...nextProps } = next
-      if (nextOnClose) closeCallback = nextOnClose
-      if (nextSlots) currentSlots.value = nextSlots
+      if ('onClose' in next) closeCallback = nextOnClose
+      if ('slots' in next) currentSlots.value = nextSlots
       Object.assign(state, nextProps)
 
       if (nextOpen === false) close()

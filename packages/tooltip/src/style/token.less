@@ -1,12 +1,24 @@
 // Component-scoped tokens. The layer is teleported to <body>, so the dark
 // variants also match when the theme is mirrored onto the layer itself.
+.w-tooltip-dark-tokens() {
+  --w-tooltip-bg: #334155;
+  --w-tooltip-border: rgba(148, 163, 184, 0.24);
+  --w-tooltip-shadow: drop-shadow(0 8px 20px rgba(2, 6, 23, 0.55))
+    drop-shadow(0 2px 6px rgba(2, 6, 23, 0.35));
+}
+
 .w-tooltip {
+  /* Colors */
   --w-tooltip-bg: #1e293b;
   --w-tooltip-color: #f8fafc;
   --w-tooltip-border: rgba(255, 255, 255, 0.08);
+
+  /* Typography */
   --w-tooltip-font-size: 12px;
   --w-tooltip-font-weight: 500;
   --w-tooltip-line-height: 1.5;
+
+  /* Shape & Layout */
   --w-tooltip-padding: 6px 10px;
   --w-tooltip-radius: 7px;
   --w-tooltip-arrow-size: 8px;
@@ -14,6 +26,8 @@
   --w-tooltip-z-index: 1000;
   --w-tooltip-shadow: drop-shadow(0 6px 16px rgba(15, 23, 42, 0.2))
     drop-shadow(0 2px 4px rgba(15, 23, 42, 0.12));
+
+  /* Motion */
   --w-tooltip-duration: 160ms;
   --w-tooltip-leave-duration: 110ms;
   --w-tooltip-easing: cubic-bezier(0.16, 1, 0.3, 1);
@@ -25,19 +39,11 @@
 
 [data-w-theme='dark'] .w-tooltip,
 .w-tooltip[data-w-theme='dark'] {
-  --w-tooltip-bg: #334155;
-  --w-tooltip-color: #f8fafc;
-  --w-tooltip-border: rgba(148, 163, 184, 0.24);
-  --w-tooltip-shadow: drop-shadow(0 8px 20px rgba(2, 6, 23, 0.55))
-    drop-shadow(0 2px 6px rgba(2, 6, 23, 0.35));
+  .w-tooltip-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-w-theme]) .w-tooltip {
-    --w-tooltip-bg: #334155;
-    --w-tooltip-color: #f8fafc;
-    --w-tooltip-border: rgba(148, 163, 184, 0.24);
-    --w-tooltip-shadow: drop-shadow(0 8px 20px rgba(2, 6, 23, 0.55))
-      drop-shadow(0 2px 6px rgba(2, 6, 23, 0.35));
+    .w-tooltip-dark-tokens();
   }
 }

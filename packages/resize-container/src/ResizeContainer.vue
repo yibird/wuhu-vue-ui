@@ -82,18 +82,25 @@ const hyphenate = (value: string) => {
   return hyphenated.replace(/^(webkit|moz|ms|o)-/, '-$1-')
 }
 
+let styleScratch: CSSStyleDeclaration | null = null
+let lastStyleString: string | null = null
+let lastParsedStyleString: Record<string, string> = {}
+
 function parseStyleString(value: string): Record<string, string> {
-  const style = document.createElement('div').style
-  style.cssText = value
+  if (value === lastStyleString) return { ...lastParsedStyleString }
+  if (!styleScratch) styleScratch = document.createElement('div').style
+  styleScratch.cssText = value
   const result: Record<string, string> = {}
 
-  for (let index = 0; index < style.length; index += 1) {
-    const key = style.item(index)
-    const item = style.getPropertyValue(key)
-    result[key] = style.getPropertyPriority(key) ? `${item} !important` : item
+  for (let index = 0; index < styleScratch.length; index += 1) {
+    const key = styleScratch.item(index)
+    const item = styleScratch.getPropertyValue(key)
+    result[key] = styleScratch.getPropertyPriority(key) ? `${item} !important` : item
   }
 
-  return result
+  lastStyleString = value
+  lastParsedStyleString = result
+  return { ...result }
 }
 
 const UNITLESS_PROPERTIES = new Set([
@@ -141,7 +148,10 @@ function readDeclaredStyleValues(value: unknown): Record<string, string> {
     const result: Record<string, string> = {}
     for (const key in value) {
       const item = (value as Record<string, unknown>)[key]
-      if (item != null) result[key] = styleValueToCss(key, item)
+      if (item != null) {
+        const property = key.startsWith('--') ? key : hyphenate(key)
+        result[property] = styleValueToCss(property, item)
+      }
     }
     return result
   }

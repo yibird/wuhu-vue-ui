@@ -1,26 +1,19 @@
+import { PackageManagerTabs } from '@rspress/core/theme'
+
 # 快速开始
 
 Wuhu Vue UI 采用 pnpm monorepo 组织，一个组件一个独立包。所有组件基于 Vue 3、TypeScript、Less 与设计令牌构建。
 
 ## 安装
 
-::: code-group
-```bash [pnpm]
-pnpm add @wuhu-vue-ui/scrollbar
-```
-
-```bash [npm]
-npm install @wuhu-vue-ui/scrollbar
-```
-
-```bash [yarn]
-yarn add @wuhu-vue-ui/scrollbar
-```
-
-```bash [bun]
-bun add @wuhu-vue-ui/scrollbar
-```
-:::
+<PackageManagerTabs
+  command={{
+    pnpm: 'pnpm add @wuhu-vue-ui/scrollbar',
+    npm: 'npm install @wuhu-vue-ui/scrollbar',
+    yarn: 'yarn add @wuhu-vue-ui/scrollbar',
+    bun: 'bun add @wuhu-vue-ui/scrollbar',
+  }}
+/>
 
 ## 设计令牌
 
@@ -28,7 +21,7 @@ bun add @wuhu-vue-ui/scrollbar
 
 如需统一品牌色或主题，按组件前缀覆盖即可：
 
-```css [theme.css]
+```css title="theme.css"
 /* 以 Copy 为例；其他组件使用各自的 --w-<component>-* 前缀 */
 .w-copy {
   --w-copy-color-primary: #16a34a;
@@ -44,7 +37,7 @@ bun add @wuhu-vue-ui/scrollbar
 
 ## 使用组件
 
-```vue [App.vue]
+```vue title="App.vue"
 <script setup lang="ts">
 import { Scrollbar } from '@wuhu-vue-ui/scrollbar'
 </script>

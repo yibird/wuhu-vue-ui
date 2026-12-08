@@ -143,7 +143,7 @@ async function selectEntry(entry: ArchiveEntry): Promise<void> {
     if (format.kind === 'image') {
       const mime = detectMimeType(entry.name) ?? 'application/octet-stream'
       const url = URL.createObjectURL(await archive.value.blob(entry.name, mime))
-      if (token !== previewToken.value) {
+      if (disposed || token !== previewToken.value) {
         URL.revokeObjectURL(url)
         return
       }
@@ -155,7 +155,7 @@ async function selectEntry(entry: ArchiveEntry): Promise<void> {
     if (TEXT_KINDS.has(format.kind)) {
       let text = await archive.value.text(entry.name)
       if (text.length > maxPreviewBytes.value) text = text.slice(0, maxPreviewBytes.value)
-      if (token !== previewToken.value) return
+      if (disposed || token !== previewToken.value) return
       previewText.value = text
       previewKind.value = 'text'
       return
@@ -164,12 +164,12 @@ async function selectEntry(entry: ArchiveEntry): Promise<void> {
     previewKind.value = 'message'
     previewMessage.value = props.messages.renderers.archive.binary
   } catch (cause) {
-    if (token !== previewToken.value) return
+    if (disposed || token !== previewToken.value) return
     previewKind.value = 'message'
     previewMessage.value =
       cause instanceof Error ? cause.message : props.messages.renderers.archive.binary
   } finally {
-    if (token === previewToken.value) previewLoading.value = false
+    if (!disposed && token === previewToken.value) previewLoading.value = false
   }
 }
 
@@ -190,6 +190,7 @@ async function downloadEntry(entry: ArchiveEntry): Promise<void> {
 onMounted(parse)
 onBeforeUnmount(() => {
   disposed = true
+  previewToken.value += 1
   clearPreviewUrl()
 })
 </script>

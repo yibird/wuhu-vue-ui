@@ -49,7 +49,7 @@
 | `@wuhu-vue-ui/radial-menu`           | `RadialMenu`            | 扇形轮盘式径向菜单：双层嵌套扇环、多级下钻、色板选择、射线命中与右键唤起             |
 | `@wuhu-vue-ui/tiptap-editor`         | `TiptapEditor`          | 基于 Tiptap 的富文本编辑器，内置图片 / 视频 / 附件、表格、格式刷、AI 指令与实时预览  |
 | `@wuhu-vue-ui/code-editor`           | `CodeEditor`            | 基于 Monaco 的代码编辑器，支持 v-model:value、语言 / 主题切换与只读模式              |
-| `@wuhu-vue-ui/json-viewer`           | `JsonViewer`            | 基于 CodeEditor 的只读 JSON 查看器，自动格式化对象与 JSON 字符串                     |
+| `@wuhu-vue-ui/json-viewer`           | `JsonViewer`            | 零 Monaco 依赖的高性能树形 JSON 查看器，支持折叠预览、搜索定位、虚拟滚动与亮暗主题   |
 | `@wuhu-vue-ui/dock`                  | `Dock`                  | macOS 风格程序坞，支持四向布局、指针放大与插槽定制                                   |
 | `@wuhu-vue-ui/icon-picker`           | `IconPicker`            | 分组、搜索与虚拟滚动的图标选择器，支持类名与 VNode 图标                              |
 | `@wuhu-vue-ui/gantt`                 | `Gantt`                 | 层级任务、依赖、进度、里程碑、日 / 周 / 月视图与拖拽排期                             |
@@ -76,16 +76,16 @@
 
 ```bash
 pnpm install
-pnpm dev # 启动 VitePress 文档站，默认 http://localhost:5173
+pnpm dev # 启动 Rspress 文档站，默认 http://127.0.0.1:9191
 ```
 
 常用命令：
 
 ```bash
-pnpm dev               # VitePress 文档开发服务（使用 demo 插件）
+pnpm dev               # Rspress 文档开发服务（复用 Vue Demo）
 pnpm dev:playground    # 启动 playground
 pnpm docs:dev          # 同 pnpm dev
-pnpm docs:build        # 构建 VitePress 文档
+pnpm docs:build        # 构建 Rspress 文档
 pnpm docs:preview      # 预览文档构建产物
 pnpm build             # 构建全部组件包
 pnpm build:playground  # 构建 playground
@@ -101,9 +101,8 @@ pnpm test:a11y         # axe-core WCAG A/AA 扫描
 pnpm test:memory       # 路由切换后的 JS 堆趋势
 ```
 
-文档站基于 VitePress，并通过 `vitepress-demo-plugin` 在 Markdown 中直接嵌入
-`docs/demos/<组件>` 下按组件分类的 Vue Demo，同时展示可展开的来源代码。代码组与代码标题
-通过 `vitepress-plugin-group-icons` 自动显示包管理器、语言与文件类型图标。
+文档站基于 Rspress，并通过自定义 Vue Demo 插件在 Markdown 中直接嵌入
+`docs/demos/<组件>` 与 `playground/src/demos/` 下的 Vue 3 Demo，同时展示可展开的语法高亮源码。
 
 ## 仓库结构
 
@@ -157,8 +156,10 @@ pnpm test:memory       # 路由切换后的 JS 堆趋势
 │  ├─ src/docs/component-meta.ts # 组件元数据（首页/侧边栏共用）
 │  ├─ src/docs/catalog.ts      # 元数据 + Demo 组件映射
 │  └─ src/tokens.less          # playground 应用级亮暗令牌
-├─ docs/                       # VitePress 文档站
-│  ├─ .vitepress/              # 站点配置、主题、HomeCatalog 与 tokens.less
+├─ docs/                       # Rspress 文档站
+│  ├─ rspress.config.ts        # 站点配置与侧边栏生成
+│  ├─ plugins/                 # Vue Demo 与工作区源码插件
+│  ├─ theme/                   # 主题布局、VueDemo 容器、HomeCatalog 与 tokens.less
 │  ├─ components/              # 每个组件一个 Markdown 页面
 │  ├─ demos/                   # 文档站 Demo
 │  ├─ guide/                   # 快速开始与主题说明

@@ -1,5 +1,5 @@
-import { onScopeDispose, ref } from 'vue'
-import type { Ref } from 'vue'
+import { onScopeDispose, ref, shallowRef } from 'vue'
+import type { Ref, ShallowRef } from 'vue'
 
 export interface AnimatedTooltipSpringState {
   translateX: number
@@ -18,7 +18,7 @@ export interface AnimatedTooltipSpringOptions {
 }
 
 export interface AnimatedTooltipSpringReturn {
-  state: Ref<AnimatedTooltipSpringState>
+  state: ShallowRef<AnimatedTooltipSpringState>
   isAnimating: Ref<boolean>
   enter: (normalizedX?: number, enterOffsetY?: number) => void
   track: (normalizedX: number) => void
@@ -96,7 +96,7 @@ export function useAnimatedTooltipSpring(
 
   const channels = [translateX, translateY, rotate, scale]
 
-  const state = ref<AnimatedTooltipSpringState>({
+  const state = shallowRef<AnimatedTooltipSpringState>({
     translateX: 0,
     translateY: 0,
     rotate: 0,

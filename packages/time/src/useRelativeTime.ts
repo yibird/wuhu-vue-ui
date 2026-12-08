@@ -116,7 +116,7 @@ export function useRelativeTime(options: UseRelativeTimeOptions): UseRelativeTim
     stopTimer()
 
     const interval = toValue(options.refreshInterval) ?? DEFAULT_REFRESH_INTERVAL
-    if (interval <= 0 || typeof window === 'undefined') return
+    if (!Number.isFinite(interval) || interval <= 0 || typeof window === 'undefined') return
     if (options.now !== undefined && resolveNowSource() !== undefined) return
 
     // All instances sharing an interval reuse one timer from `subscribeTick`.
@@ -128,7 +128,7 @@ export function useRelativeTime(options: UseRelativeTimeOptions): UseRelativeTim
 
   const hasScope = Boolean(getCurrentScope())
   if (hasScope) {
-    watch([() => toValue(options.refreshInterval), () => toValue(options.now)], () => startTimer())
+    watch([() => toValue(options.refreshInterval), resolveNowSource], () => startTimer())
   }
 
   if (getCurrentInstance()) {

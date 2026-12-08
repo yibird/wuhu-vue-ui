@@ -55,7 +55,7 @@ export function useViewerSource(options: UseViewerSourceOptions) {
   const rendererComponent = shallowRef<FileViewerRendererComponent | null>(null)
   const rendererKey = ref(0)
   const status = ref<FileViewerStatus>('empty')
-  const error = ref<Error | null>(null)
+  const error = shallowRef<Error | null>(null)
   const remoteSize = ref<number | undefined>()
   const notice = ref<{ text: string; error: boolean } | null>(null)
 
@@ -91,7 +91,7 @@ export function useViewerSource(options: UseViewerSourceOptions) {
   }
 
   async function probeRemoteSize(current: FileViewerSource): Promise<void> {
-    if (current.size !== undefined || current.file) return
+    if (typeof window === 'undefined' || current.size !== undefined || current.file) return
     if (!/^https?:\/\//i.test(current.url) || typeof fetch !== 'function') return
 
     const token = sizeToken
@@ -162,6 +162,7 @@ export function useViewerSource(options: UseViewerSourceOptions) {
   }
 
   async function loadRenderer(current: FileViewerSource): Promise<void> {
+    if (typeof window === 'undefined') return
     const token = ++loadToken
     try {
       const component = await loadFileViewerRenderer(current.kind, props.renderers)

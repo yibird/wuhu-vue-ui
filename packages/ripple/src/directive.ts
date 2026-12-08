@@ -1,6 +1,6 @@
 import type { Directive } from 'vue'
 import type { RippleOptions } from './types'
-import { createRipple } from './useRipple'
+import { spawnRipple } from './useRipple'
 
 export type RippleDirectiveValue = boolean | RippleOptions | undefined
 
@@ -9,6 +9,7 @@ interface DirectiveState {
   originalPosition: string
   positionApplied: boolean
   hadHostClass: boolean
+  disposers: Set<() => void>
   onPointerDown: (event: Event) => void
   onClick: (event: Event) => void
 }
@@ -21,8 +22,14 @@ function normalizeOptions(value: RippleDirectiveValue): RippleOptions {
   return { ...value }
 }
 
-function removeWaves(element: HTMLElement) {
-  element.querySelectorAll('.w-ripple__wave').forEach((node) => node.remove())
+function triggerWave(element: HTMLElement, event: Event, state: DirectiveState) {
+  let dispose: (() => void) | undefined
+  const handle = spawnRipple(element, event, state.options, () => {
+    if (dispose) state.disposers.delete(dispose)
+  })
+  if (!handle) return
+  dispose = handle.dispose
+  state.disposers.add(dispose)
 }
 
 export const vRipple: Directive<HTMLElement, RippleDirectiveValue> = {
@@ -39,16 +46,25 @@ export const vRipple: Directive<HTMLElement, RippleDirectiveValue> = {
       originalPosition: element.style.position,
       positionApplied,
       hadHostClass: element.classList.contains('w-ripple-host'),
+      disposers: new Set(),
       onPointerDown(event) {
         if (state.options.disabled || state.options.trigger === 'click') return
-        createRipple(element, event, state.options)
+        if (
+          typeof PointerEvent !== 'undefined' &&
+          event instanceof PointerEvent &&
+          event.pointerType === 'mouse' &&
+          event.button !== 0
+        ) {
+          return
+        }
+        triggerWave(element, event, state)
       },
       onClick(event) {
         if (state.options.disabled) return
 
         const keyboard = event instanceof MouseEvent && event.detail === 0
         if (state.options.trigger === 'click' || keyboard) {
-          createRipple(element, event, state.options)
+          triggerWave(element, event, state)
         }
       },
     }
@@ -74,7 +90,8 @@ export const vRipple: Directive<HTMLElement, RippleDirectiveValue> = {
 
     element.removeEventListener('pointerdown', state.onPointerDown)
     element.removeEventListener('click', state.onClick)
-    removeWaves(element)
+    for (const dispose of Array.from(state.disposers)) dispose()
+    state.disposers.clear()
     if (state.positionApplied) element.style.position = state.originalPosition
     if (!state.hadHostClass) element.classList.remove('w-ripple-host')
 

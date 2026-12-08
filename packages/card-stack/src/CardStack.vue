@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+  type CSSProperties,
+} from 'vue'
 import type {
   CardStackEmits,
   CardStackExpose,
@@ -21,7 +29,7 @@ const props = withDefaults(defineProps<CardStackProps>(), {
 })
 
 const emit = defineEmits<CardStackEmits>()
-const slots = defineSlots<CardStackSlots>()
+defineSlots<CardStackSlots>()
 
 interface StackEntry {
   key: string
@@ -29,11 +37,13 @@ interface StackEntry {
 }
 
 const rootRef = ref<HTMLElement | null>(null)
-const entries = ref<StackEntry[]>([])
+const entries = shallowRef<StackEntry[]>([])
 
 let timer: ReturnType<typeof setInterval> | undefined
-const hoverPaused = ref(false)
-const manualPaused = ref(false)
+let isHovered = false
+let isFocused = false
+let manualPaused = false
+let mounted = false
 
 function toCssUnit(value: number | string): string {
   return typeof value === 'number' ? `${value}px` : value
@@ -66,15 +76,22 @@ function isActive(index: number): boolean {
 function next() {
   if (entries.value.length < 2) return
 
-  const last = entries.value.pop()
+  const current = entries.value
+  const last = current[current.length - 1]
   if (!last) return
 
-  entries.value.unshift(last)
+  entries.value = [last, ...current.slice(0, -1)]
   emit('change', last.item)
 }
 
 function canAutoplay(): boolean {
-  return props.autoplay && entries.value.length > 1 && !manualPaused.value && !hoverPaused.value
+  return (
+    mounted &&
+    props.autoplay &&
+    entries.value.length > 1 &&
+    !manualPaused &&
+    !(props.pauseOnHover && (isHovered || isFocused))
+  )
 }
 
 function stopTimer() {
@@ -91,38 +108,34 @@ function startTimer() {
 }
 
 function pause() {
-  manualPaused.value = true
+  manualPaused = true
   stopTimer()
 }
 
 function resume() {
-  manualPaused.value = false
+  manualPaused = false
   startTimer()
 }
 
 function handlePointerEnter() {
-  if (!props.pauseOnHover) return
-  hoverPaused.value = true
-  stopTimer()
+  isHovered = true
+  if (props.pauseOnHover) stopTimer()
 }
 
 function handlePointerLeave() {
-  if (!props.pauseOnHover) return
-  hoverPaused.value = false
+  isHovered = false
   startTimer()
 }
 
 function handleFocusIn() {
-  if (!props.pauseOnHover) return
-  hoverPaused.value = true
-  stopTimer()
+  isFocused = true
+  if (props.pauseOnHover) stopTimer()
 }
 
 function handleFocusOut(event: FocusEvent) {
-  if (!props.pauseOnHover) return
   const target = event.relatedTarget
   if (target instanceof Node && rootRef.value?.contains(target)) return
-  hoverPaused.value = false
+  isFocused = false
   startTimer()
 }
 
@@ -136,15 +149,21 @@ watch(
 )
 
 watch(
-  () => [props.autoplay, props.interval],
+  () => [props.autoplay, props.interval, props.pauseOnHover],
   () => {
     startTimer()
   },
 )
 
-onMounted(startTimer)
+onMounted(() => {
+  mounted = true
+  startTimer()
+})
 
-onBeforeUnmount(stopTimer)
+onBeforeUnmount(() => {
+  mounted = false
+  stopTimer()
+})
 
 defineExpose<CardStackExpose>({
   next,
@@ -173,6 +192,7 @@ defineExpose<CardStackExpose>({
       :class="[props.classes?.card, { 'is-active': isActive(index) }]"
       :style="[cardStyle(index), props.styles?.card]"
       :aria-hidden="isActive(index) ? undefined : 'true'"
+      :inert="!isActive(index) || undefined"
     >
       <slot name="card" :item="entry.item" :index="index" :active="isActive(index)">
         <p v-if="entry.item.content" class="w-card-stack__content">{{ entry.item.content }}</p>

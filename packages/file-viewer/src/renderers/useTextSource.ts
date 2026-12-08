@@ -21,13 +21,16 @@ export function useTextSource(props: FileViewerRendererProps, options: UseTextSo
   const truncated = ref(false)
   const loaded = ref(false)
   let disposed = false
+  let loadToken = 0
 
   async function load(limit = options.maxBytes()): Promise<string> {
+    const token = ++loadToken
     try {
       const blob = await props.source.getBlob()
+      if (disposed || token !== loadToken) return text.value
       const clipped = Number.isFinite(limit) && blob.size > limit
       const buffer = await blobToArrayBuffer(clipped ? blob.slice(0, limit) : blob)
-      if (disposed) return text.value
+      if (disposed || token !== loadToken) return text.value
 
       text.value = decodeText(buffer)
       truncated.value = clipped
@@ -35,7 +38,9 @@ export function useTextSource(props: FileViewerRendererProps, options: UseTextSo
       options.onReady?.()
       return text.value
     } catch (cause) {
-      if (!disposed) options.onError?.(toRendererError(options.errorMessage(), cause))
+      if (!disposed && token === loadToken) {
+        options.onError?.(toRendererError(options.errorMessage(), cause))
+      }
       return text.value
     }
   }
@@ -46,6 +51,7 @@ export function useTextSource(props: FileViewerRendererProps, options: UseTextSo
 
   onBeforeUnmount(() => {
     disposed = true
+    loadToken += 1
   })
 
   return { text, truncated, loaded, load, loadFull }

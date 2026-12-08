@@ -1,4 +1,4 @@
-import type { MotionGroupSpring, MotionGroupSpringConfig, MotionGroupSpringPreset } from './types'
+import type { MotionGroupSpring, MotionGroupSpringPreset } from './types'
 
 export interface ResolvedSpringConfig {
   stiffness: number
@@ -239,10 +239,4 @@ export function buildSpringLinearEasing(config: ResolvedSpringConfig): SpringLin
   if (linearEasingCache.size > 32) linearEasingCache.clear()
   linearEasingCache.set(key, result)
   return result
-}
-
-export function isSpringConfig(
-  spring: MotionGroupSpring | undefined,
-): spring is MotionGroupSpringConfig {
-  return typeof spring === 'object' && spring !== null
 }

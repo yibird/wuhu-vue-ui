@@ -103,7 +103,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .w-file-viewer:not(.is-light):not(.is-dark) {
+  :root:not([data-w-theme='light']):not([data-theme='light'])
+    .w-file-viewer:not(.is-light):not(.is-dark) {
     .file-viewer-dark-tokens();
   }
 }

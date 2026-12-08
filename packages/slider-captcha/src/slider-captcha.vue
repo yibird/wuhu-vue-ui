@@ -211,44 +211,52 @@ function render() {
   const pad = knob.value
 
   const background = document.createElement('canvas')
-  const backgroundCtx = setupCanvas(background, width, height)
-  if (!backgroundCtx) return
-  drawArtwork(backgroundCtx)
+  try {
+    const backgroundCtx = setupCanvas(background, width, height)
+    if (!backgroundCtx) return
+    drawArtwork(backgroundCtx)
 
-  const ctx = setupCanvas(canvas, width, height)
-  if (!ctx) return
-  ctx.drawImage(background, 0, 0, width, height)
+    const ctx = setupCanvas(canvas, width, height)
+    if (!ctx) return
+    ctx.drawImage(background, 0, 0, width, height)
 
-  const cutoutX = target.value.x + pieceInset.value
-  createPuzzlePath(ctx, cutoutX, target.value.y, size)
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.48)'
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'
-  ctx.lineWidth = 1.5
-  ctx.stroke()
+    const cutoutX = target.value.x + pieceInset.value
+    createPuzzlePath(ctx, cutoutX, target.value.y, size)
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)'
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
 
-  const pieceCtx = setupCanvas(piece, pieceTotal.value, pieceTotal.value)
-  if (!pieceCtx) return
+    const pieceCtx = setupCanvas(piece, pieceTotal.value, pieceTotal.value)
+    if (!pieceCtx) return
 
-  pieceCtx.save()
-  createPuzzlePath(pieceCtx, pad, pad, size)
-  pieceCtx.clip()
-  pieceCtx.drawImage(background, pad - cutoutX, pad - target.value.y, width, height)
-  pieceCtx.restore()
+    pieceCtx.save()
+    createPuzzlePath(pieceCtx, pad, pad, size)
+    pieceCtx.clip()
+    pieceCtx.drawImage(background, pad - cutoutX, pad - target.value.y, width, height)
+    pieceCtx.restore()
 
-  createPuzzlePath(pieceCtx, pad, pad, size)
-  pieceCtx.strokeStyle = 'rgba(255, 255, 255, 0.82)'
-  pieceCtx.lineWidth = 1.5
-  pieceCtx.stroke()
+    createPuzzlePath(pieceCtx, pad, pad, size)
+    pieceCtx.strokeStyle = 'rgba(255, 255, 255, 0.82)'
+    pieceCtx.lineWidth = 1.5
+    pieceCtx.stroke()
 
-  ready.value = true
+    ready.value = true
+  } finally {
+    background.width = 0
+    background.height = 0
+  }
 }
 
 function pickTarget() {
   const pad = knob.value
   const size = actualPieceSize.value
-  const minX = Math.round(props.width * 0.42)
-  const maxX = Math.max(minX, props.width - size - pad - 8 - pieceInset.value)
+  const maxX = Math.max(
+    0,
+    Math.min(maxOffset.value, props.width - size - pad - 8 - pieceInset.value),
+  )
+  const minX = Math.min(Math.round(props.width * 0.42), maxX)
   // Keep the cutout below the top-right refresh button.
   const minY = Math.min(44, Math.max(8, props.height - size - 8))
   const maxY = Math.max(minY, props.height - size - 8)
@@ -311,6 +319,8 @@ function loadImage(src: string, token: number) {
 
 function prepare(notify: boolean) {
   clearResetTimer()
+  drag.stop()
+  dragging.value = false
   offset.value = 0
   solved.value = false
   failed.value = false
@@ -467,6 +477,8 @@ function refresh() {
 
 function reset() {
   clearResetTimer()
+  drag.stop()
+  dragging.value = false
   offset.value = 0
   solved.value = false
   failed.value = false

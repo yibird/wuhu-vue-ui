@@ -74,6 +74,8 @@ const customColorInput = ref<HTMLInputElement>()
 const toolbarRef = ref<HTMLElement>()
 const activeToolId = ref('')
 let refreshScheduled = false
+let unmounted = false
+const printCleanups = new Set<() => void>()
 
 watch(popover, (next) => {
   emit('popover-change', next !== null)
@@ -194,10 +196,11 @@ function snapshotsEqual(a: ToolbarSnapshot, b: ToolbarSnapshot): boolean {
 const snapshot = shallowRef(readSnapshot())
 
 function refresh() {
-  if (refreshScheduled) return
+  if (refreshScheduled || unmounted) return
   refreshScheduled = true
   queueMicrotask(() => {
     refreshScheduled = false
+    if (unmounted || props.editor.isDestroyed) return
     const next = readSnapshot()
     if (!snapshotsEqual(snapshot.value, next)) {
       snapshot.value = next
@@ -232,6 +235,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
+  for (const cleanup of Array.from(printCleanups)) cleanup()
   props.editor.off('transaction', refresh)
   props.editor.off('selectionUpdate', refresh)
   stopFormatPainter()
@@ -449,11 +454,12 @@ const TABLE_PICKER_COLS = 8
 const tablePickerRows = ref(0)
 const tablePickerCols = ref(0)
 
-const tablePickerCells = computed(() =>
-  Array.from({ length: TABLE_PICKER_ROWS * TABLE_PICKER_COLS }, (_, index) => ({
+const tablePickerCells = Array.from(
+  { length: TABLE_PICKER_ROWS * TABLE_PICKER_COLS },
+  (_, index) => ({
     row: Math.floor(index / TABLE_PICKER_COLS) + 1,
     col: (index % TABLE_PICKER_COLS) + 1,
-  })),
+  }),
 )
 
 const tableSizeLabel = computed(() => {
@@ -619,9 +625,23 @@ function printContent() {
     `<!doctype html><html><head><meta charset="utf-8"><style>${PRINT_STYLES}</style></head><body>${props.editor.getHTML()}</body></html>`,
   )
   frameDocument.close()
+
+  let fallbackTimer: ReturnType<typeof setTimeout> | undefined
+  const cleanup = () => {
+    if (fallbackTimer !== undefined) {
+      clearTimeout(fallbackTimer)
+      fallbackTimer = undefined
+    }
+    frameWindow.removeEventListener('afterprint', cleanup)
+    printCleanups.delete(cleanup)
+    iframe.remove()
+  }
+  printCleanups.add(cleanup)
+  frameWindow.addEventListener('afterprint', cleanup, { once: true })
+  fallbackTimer = setTimeout(cleanup, 1000)
+
   frameWindow.focus()
   frameWindow.print()
-  window.setTimeout(() => iframe.remove(), 1000)
 }
 
 const PRINT_STYLES = `

@@ -4,9 +4,16 @@
     "baseUrl": ".",
     "types": ["vite/client", "node"],
     "paths": {
-      "@wuhu-vue-ui/*": ["../packages/*", "../packages/*/src"]
+      "@wuhu-vue-ui/*": ["../packages/*/index.ts", "../packages/*/src/index.ts", "../packages/*"]
     }
   },
-  "include": [".vitepress/**/*.ts", ".vitepress/**/*.d.ts", "demos/**/*.ts", "demos/**/*.vue"],
-  "exclude": ["node_modules", ".vitepress/dist", ".vitepress/cache"]
+  "include": [
+    "rspress.config.ts",
+    "plugins/**/*.ts",
+    "theme/**/*.ts",
+    "theme/**/*.tsx",
+    "demos/**/*.ts",
+    "demos/**/*.vue"
+  ],
+  "exclude": ["node_modules", "dist", "doc_build", ".rspress"]
 }

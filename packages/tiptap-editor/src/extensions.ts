@@ -250,6 +250,31 @@ const Indent = Extension.create({
   },
 })
 
+function sanitizeUrl(
+  value: unknown,
+  options: { allowDataPrefix?: string; allowMailtoTel?: boolean } = {},
+): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  let normalized = ''
+  for (let index = 0; index < trimmed.length; index += 1) {
+    const code = trimmed.charCodeAt(index)
+    if (code > 0x1f && code !== 0x7f) normalized += trimmed[index]
+  }
+  if (!normalized) return null
+  if (/^(\/(?!\/)|\.\/|\.\.\/|#)/.test(normalized)) return normalized
+  if (/^(https?:|blob:)/i.test(normalized)) return normalized
+  if (options.allowMailtoTel && /^(mailto:|tel:)/i.test(normalized)) return normalized
+  if (
+    options.allowDataPrefix &&
+    normalized.toLowerCase().startsWith(options.allowDataPrefix.toLowerCase())
+  ) {
+    return normalized
+  }
+  return null
+}
+
 const Video = Node.create({
   name: 'video',
   group: 'block',
@@ -264,13 +289,32 @@ const Video = Node.create({
   },
 
   parseHTML() {
-    return [{ tag: 'video[src]' }]
+    return [
+      {
+        tag: 'video[src]',
+        getAttrs: (element) => {
+          const src = sanitizeUrl(element.getAttribute('src'), { allowDataPrefix: 'data:video/' })
+          if (!src) return false
+          return {
+            src,
+            poster: sanitizeUrl(element.getAttribute('poster'), { allowDataPrefix: 'data:image/' }),
+          }
+        },
+      },
+    ]
   },
 
   renderHTML({ HTMLAttributes }) {
+    const safeSrc = sanitizeUrl(HTMLAttributes.src, { allowDataPrefix: 'data:video/' })
+    const safePoster = sanitizeUrl(HTMLAttributes.poster, { allowDataPrefix: 'data:image/' })
+    const attrs: Record<string, unknown> = {
+      ...HTMLAttributes,
+      src: safeSrc ?? undefined,
+      poster: safePoster ?? undefined,
+    }
     return [
       'video',
-      mergeAttributes(HTMLAttributes, {
+      mergeAttributes(attrs, {
         controls: '',
         class: 'w-tiptap-editor__video',
       }),
@@ -281,8 +325,11 @@ const Video = Node.create({
     return {
       setVideo:
         (src) =>
-        ({ commands }) =>
-          commands.insertContent({ type: 'video', attrs: { src } }),
+        ({ commands }) => {
+          const safeSrc = sanitizeUrl(src, { allowDataPrefix: 'data:video/' })
+          if (!safeSrc) return false
+          return commands.insertContent({ type: 'video', attrs: { src: safeSrc } })
+        },
     }
   },
 })
@@ -304,26 +351,32 @@ const Attachment = Node.create({
     return [
       {
         tag: 'a[data-attachment]',
-        getAttrs: (element) => ({
-          href: element.getAttribute('href'),
-          name: element.textContent,
-        }),
+        getAttrs: (element) => {
+          const href = sanitizeUrl(element.getAttribute('href'), { allowMailtoTel: true })
+          if (!href) return false
+          return {
+            href,
+            name: element.textContent,
+          }
+        },
       },
     ]
   },
 
   renderHTML({ HTMLAttributes }) {
-    const { name, ...attributes } = HTMLAttributes
+    const { name, href, ...attributes } = HTMLAttributes
+    const safeHref = sanitizeUrl(href, { allowMailtoTel: true })
     const label =
       typeof name === 'string' && name.trim()
         ? name
-        : String(attributes.href ?? '')
+        : String(safeHref ?? '')
             .split('/')
             .pop() || '附件'
 
     return [
       'a',
       mergeAttributes(attributes, {
+        href: safeHref ?? undefined,
         'data-attachment': '',
         class: 'w-tiptap-editor__attachment',
         target: '_blank',
@@ -338,8 +391,14 @@ const Attachment = Node.create({
     return {
       setAttachment:
         (attributes) =>
-        ({ commands }) =>
-          commands.insertContent({ type: 'attachment', attrs: attributes }),
+        ({ commands }) => {
+          const safeHref = sanitizeUrl(attributes.href, { allowMailtoTel: true })
+          if (!safeHref) return false
+          return commands.insertContent({
+            type: 'attachment',
+            attrs: { ...attributes, href: safeHref },
+          })
+        },
     }
   },
 })

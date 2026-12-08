@@ -1,0 +1,143 @@
+// Component-scoped tokens for JsonViewer.
+// Self-contained light & dark palette + syntax tokens; override on `.w-json-viewer`.
+.w-json-viewer {
+  color-scheme: light;
+
+  /* Surfaces & borders */
+  --w-json-viewer-bg: #ffffff;
+  --w-json-viewer-surface: #f8fafc;
+  --w-json-viewer-surface-elevated: #ffffff;
+  --w-json-viewer-surface-hover: rgba(15, 23, 42, 0.05);
+  --w-json-viewer-surface-active: rgba(15, 23, 42, 0.09);
+  --w-json-viewer-border: #e2e8f0;
+  --w-json-viewer-border-subtle: #eef2f6;
+  --w-json-viewer-guide: #e9edf2;
+
+  /* Text & brand */
+  --w-json-viewer-text: #0f172a;
+  --w-json-viewer-text-secondary: #475569;
+  --w-json-viewer-text-muted: #64748b;
+  --w-json-viewer-gutter: #94a3b8;
+  --w-json-viewer-primary: #4f46e5;
+  --w-json-viewer-primary-soft: rgba(79, 70, 229, 0.09);
+  --w-json-viewer-row-hover: rgba(15, 23, 42, 0.035);
+  --w-json-viewer-row-selected: rgba(79, 70, 229, 0.08);
+  --w-json-viewer-success: #059669;
+  --w-json-viewer-success-soft: rgba(5, 150, 105, 0.12);
+  --w-json-viewer-danger: #dc2626;
+  --w-json-viewer-danger-soft: rgba(220, 38, 38, 0.1);
+
+  /* Syntax palette (light — WCAG AA contrast on #ffffff) */
+  --w-json-viewer-key: #0f172a;
+  --w-json-viewer-index: #64748b;
+  --w-json-viewer-string: #047857;
+  --w-json-viewer-number: #c2410c;
+  --w-json-viewer-boolean: #7c3aed;
+  --w-json-viewer-null: #be123c;
+  --w-json-viewer-circular: #64748b;
+  --w-json-viewer-bracket: #334155;
+  --w-json-viewer-punct: #64748b;
+  --w-json-viewer-preview-bg: rgba(15, 23, 42, 0.045);
+  --w-json-viewer-preview-hover-bg: rgba(79, 70, 229, 0.1);
+
+  /* Search highlights */
+  --w-json-viewer-match-row: rgba(250, 204, 21, 0.12);
+  --w-json-viewer-match-active-row: rgba(245, 158, 11, 0.18);
+  --w-json-viewer-mark-bg: #fef08a;
+  --w-json-viewer-mark-text: #713f12;
+  --w-json-viewer-mark-active-bg: #d97706;
+  --w-json-viewer-mark-active-text: #ffffff;
+
+  /* Scrollbar */
+  --w-json-viewer-scrollbar-thumb: #cbd5e1;
+  --w-json-viewer-scrollbar-thumb-hover: #94a3b8;
+  --w-json-viewer-scrollbar-track: #ffffff;
+
+  /* Typography, geometry & motion */
+  --w-json-viewer-font-family: inherit;
+  --w-json-viewer-font-mono:
+    ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
+  --w-json-viewer-font-size: 15px;
+  --w-json-viewer-chrome-size: 13px;
+  --w-json-viewer-row-height: 28px;
+  --w-json-viewer-indent-unit: 8px;
+  --w-json-viewer-radius: 12px;
+  --w-json-viewer-radius-sm: 6px;
+  --w-json-viewer-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --w-json-viewer-focus-ring-color: #4f46e5;
+  --w-json-viewer-duration-fast: 120ms;
+  --w-json-viewer-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.w-json-viewer-dark-tokens() {
+  color-scheme: dark;
+
+  /* Surfaces & borders */
+  --w-json-viewer-bg: #0d1117;
+  --w-json-viewer-surface: #131923;
+  --w-json-viewer-surface-elevated: #18202e;
+  --w-json-viewer-surface-hover: rgba(226, 232, 240, 0.07);
+  --w-json-viewer-surface-active: rgba(226, 232, 240, 0.12);
+  --w-json-viewer-border: #243045;
+  --w-json-viewer-border-subtle: #1a2435;
+  --w-json-viewer-guide: #1f2b3e;
+
+  /* Text & brand */
+  --w-json-viewer-text: #e2e8f0;
+  --w-json-viewer-text-secondary: #cbd5e1;
+  --w-json-viewer-text-muted: #94a3b8;
+  --w-json-viewer-gutter: #5b6b82;
+  --w-json-viewer-primary: #818cf8;
+  --w-json-viewer-primary-soft: rgba(129, 140, 248, 0.16);
+  --w-json-viewer-row-hover: rgba(226, 232, 240, 0.05);
+  --w-json-viewer-row-selected: rgba(129, 140, 248, 0.14);
+  --w-json-viewer-success: #34d399;
+  --w-json-viewer-success-soft: rgba(52, 211, 153, 0.16);
+  --w-json-viewer-danger: #f87171;
+  --w-json-viewer-danger-soft: rgba(248, 113, 113, 0.16);
+
+  /* Syntax palette (dark — WCAG AA contrast on #0d1117) */
+  --w-json-viewer-key: #f1f5f9;
+  --w-json-viewer-index: #7c8ca3;
+  --w-json-viewer-string: #5eead4;
+  --w-json-viewer-number: #fbbf24;
+  --w-json-viewer-boolean: #c4b5fd;
+  --w-json-viewer-null: #fda4af;
+  --w-json-viewer-circular: #94a3b8;
+  --w-json-viewer-bracket: #cbd5e1;
+  --w-json-viewer-punct: #7c8ca3;
+  --w-json-viewer-preview-bg: rgba(148, 163, 184, 0.11);
+  --w-json-viewer-preview-hover-bg: rgba(129, 140, 248, 0.2);
+
+  /* Search highlights */
+  --w-json-viewer-match-row: rgba(250, 204, 21, 0.1);
+  --w-json-viewer-match-active-row: rgba(245, 158, 11, 0.22);
+  --w-json-viewer-mark-bg: rgba(250, 204, 21, 0.26);
+  --w-json-viewer-mark-text: #fef08a;
+  --w-json-viewer-mark-active-bg: #d97706;
+  --w-json-viewer-mark-active-text: #ffffff;
+
+  /* Scrollbar */
+  --w-json-viewer-scrollbar-thumb: #334155;
+  --w-json-viewer-scrollbar-thumb-hover: #475569;
+  --w-json-viewer-scrollbar-track: #0d1117;
+
+  --w-json-viewer-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --w-json-viewer-focus-ring-color: #8e98f9;
+}
+
+.w-json-viewer.is-dark,
+.w-json-viewer[data-w-theme='dark'],
+.w-json-viewer[data-theme='dark'],
+[data-w-theme='dark'] .w-json-viewer:not(.is-light),
+[data-theme='dark'] .w-json-viewer:not(.is-light),
+.dark .w-json-viewer:not(.is-light) {
+  .w-json-viewer-dark-tokens();
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-w-theme='light']):not([data-theme='light'])
+    .w-json-viewer:not(.is-light):not(.is-dark) {
+    .w-json-viewer-dark-tokens();
+  }
+}

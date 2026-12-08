@@ -841,6 +841,12 @@
 
   .w-gantt__bar,
   .w-gantt__bar-progress,
+  .w-gantt__sidebar,
+  .w-gantt__toggle,
+  .w-gantt__toggle svg,
+  .w-gantt__resize-handle,
+  .w-gantt__milestone-diamond,
+  .w-gantt__popover-close,
   .w-gantt__resizer::after,
   .w-gantt-popover-enter-active,
   .w-gantt-popover-leave-active {
@@ -861,9 +867,7 @@
   border: 1px solid color-mix(in srgb, var(--w-gantt-border) 90%, transparent);
   border-radius: 12px;
   background: var(--w-gantt-surface-elevated);
-  box-shadow:
-    0 4px 12px -2px rgba(0, 0, 0, 0.08),
-    0 20px 44px -12px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--w-gantt-popover-shadow);
   color: var(--w-gantt-text);
   font-family: inherit;
   font-size: 12px;

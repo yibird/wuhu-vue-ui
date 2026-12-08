@@ -1101,3 +1101,15 @@
     opacity: 0.35;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .w-tiptap-editor,
+  .w-tiptap-editor *,
+  .w-tiptap-editor__floating,
+  .w-tiptap-editor__floating *,
+  .w-tiptap-editor__table-menu,
+  .w-tiptap-editor__table-menu * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

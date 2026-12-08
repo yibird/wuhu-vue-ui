@@ -1,4 +1,4 @@
-import { computed, nextTick, onScopeDispose, ref, type ComputedRef } from 'vue'
+import { computed, markRaw, nextTick, onScopeDispose, ref, type ComputedRef } from 'vue'
 import type { ContextMenuActionItem, ContextMenuItem, ContextMenuKey } from './types'
 import {
   computeSubmenuPlacement,
@@ -18,6 +18,23 @@ export interface SubmenuLevel {
 
 const HOVER_OPEN_DELAY = 90
 const HOVER_CLOSE_DELAY = 140
+
+const DEFAULT_SUBMENU_WIDTH = 140
+const DEFAULT_SUBMENU_HEIGHT = 120
+
+function createEmptyRect(): DOMRect {
+  return {
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: 0,
+    height: 0,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  } as DOMRect
+}
 
 export function isActionItem(item: ContextMenuItem): item is ContextMenuActionItem {
   return item.type === undefined || item.type === 'item'
@@ -134,8 +151,8 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
     if (!level || !el) return
 
     const placement = computeSubmenuPlacement(level.triggerRect, {
-      width: el.offsetWidth || 192,
-      height: el.offsetHeight || 120,
+      width: el.offsetWidth || DEFAULT_SUBMENU_WIDTH,
+      height: el.offsetHeight || DEFAULT_SUBMENU_HEIGHT,
     })
     level.position = { x: placement.x, y: placement.y }
     level.side = placement.side
@@ -157,15 +174,18 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
     const rect =
       triggerEl?.getBoundingClientRect() ??
       options.getItemElement(level, item.key)?.getBoundingClientRect() ??
-      new DOMRect(0, 0, 0, 0)
+      createEmptyRect()
 
-    const initial = computeSubmenuPlacement(rect, { width: 196, height: 140 })
+    const initial = computeSubmenuPlacement(rect, {
+      width: DEFAULT_SUBMENU_WIDTH,
+      height: DEFAULT_SUBMENU_HEIGHT,
+    })
     const childEnabled = getEnabledItems(item.children!)
 
     const nextLevel: SubmenuLevel = {
       parentKey: item.key,
       label: item.label,
-      items: item.children!,
+      items: markRaw(item.children!),
       activeIndex: focusFirst && childEnabled.length > 0 ? 0 : null,
       triggerRect: rect,
       position: { x: initial.x, y: initial.y },

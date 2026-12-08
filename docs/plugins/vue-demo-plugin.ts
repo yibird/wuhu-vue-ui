@@ -1,0 +1,373 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { pluginLess } from '@rsbuild/plugin-less'
+import { pluginVue } from '@rsbuild/plugin-vue'
+import type { RspressPlugin } from '@rspress/core'
+
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
+const DOCS_ROOT = path.resolve(PLUGIN_DIR, '..')
+const REPO_ROOT = path.resolve(DOCS_ROOT, '..')
+const VUE_DEMO_COMPONENT_PATH = path.resolve(DOCS_ROOT, 'theme/VueDemo.tsx').replace(/\\/g, '/')
+const SSG_STUB_LOADER_PATH = path.resolve(PLUGIN_DIR, 'vue-ssg-stub-loader.cjs')
+const VUE_DEMO_COMPONENT_ALIAS = '__WuhuVueDemo__'
+const DEMO_TAG_RE = /^<demo\s+[^>]*\bvue=(["'])([^"']+)\1[^>]*\/?>\s*$/
+
+interface MdastNode {
+  type: string
+  value?: string
+  name?: string
+  lang?: string
+  meta?: string | null
+  attributes?: Array<{
+    type: string
+    name?: string
+    value?: unknown
+  }>
+  data?: Record<string, unknown>
+  children?: MdastNode[]
+}
+
+interface VFileLike {
+  path?: string
+  history?: string[]
+}
+
+function buildWorkspaceSourceEntries(): Map<string, string> {
+  const packagesDir = path.join(REPO_ROOT, 'packages')
+  const entries = new Map<string, string>()
+
+  if (!existsSync(packagesDir)) return entries
+
+  for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const rootEntry = path.join(packagesDir, entry.name, 'index.ts')
+    const srcEntry = path.join(packagesDir, entry.name, 'src', 'index.ts')
+    const target = existsSync(rootEntry) ? rootEntry : existsSync(srcEntry) ? srcEntry : null
+    if (target) {
+      entries.set(entry.name, target)
+    }
+  }
+
+  return entries
+}
+
+function createNamedImportNode(imported: string, local: string, source: string): MdastNode {
+  return {
+    type: 'mdxjsEsm',
+    value: `import { ${imported} as ${local} } from ${JSON.stringify(source)}`,
+    data: {
+      estree: {
+        type: 'Program',
+        sourceType: 'module',
+        body: [
+          {
+            type: 'ImportDeclaration',
+            specifiers: [
+              {
+                type: 'ImportSpecifier',
+                imported: { type: 'Identifier', name: imported },
+                local: { type: 'Identifier', name: local },
+              },
+            ],
+            source: {
+              type: 'Literal',
+              value: source,
+              raw: JSON.stringify(source),
+            },
+          },
+        ],
+      },
+    },
+  }
+}
+
+function extractDemoVuePath(node: MdastNode): string | null {
+  if (node.type === 'html' && typeof node.value === 'string') {
+    const match = DEMO_TAG_RE.exec(node.value.trim())
+    return match ? match[2] : null
+  }
+
+  if (node.type === 'mdxJsxFlowElement' && node.name === 'demo' && Array.isArray(node.attributes)) {
+    const vueAttr = node.attributes.find(
+      (attr) => attr.type === 'mdxJsxAttribute' && attr.name === 'vue',
+    )
+    if (typeof vueAttr?.value === 'string' && vueAttr.value.length > 0) {
+      return vueAttr.value
+    }
+  }
+
+  return null
+}
+
+function createVueDemoElement(
+  importSpecifier: string,
+  rawCode: string,
+  fileName: string,
+): MdastNode {
+  return {
+    type: 'mdxJsxFlowElement',
+    name: VUE_DEMO_COMPONENT_ALIAS,
+    attributes: [
+      {
+        type: 'mdxJsxAttribute',
+        name: 'loader',
+        value: {
+          type: 'mdxJsxAttributeValueExpression',
+          value: `() => import(${JSON.stringify(importSpecifier)})`,
+          data: {
+            estree: {
+              type: 'Program',
+              sourceType: 'module',
+              body: [
+                {
+                  type: 'ExpressionStatement',
+                  expression: {
+                    type: 'ArrowFunctionExpression',
+                    expression: true,
+                    async: false,
+                    params: [],
+                    body: {
+                      type: 'ImportExpression',
+                      source: {
+                        type: 'Literal',
+                        value: importSpecifier,
+                        raw: JSON.stringify(importSpecifier),
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+      {
+        type: 'mdxJsxAttribute',
+        name: 'rawCode',
+        value: rawCode,
+      },
+      {
+        type: 'mdxJsxAttribute',
+        name: 'fileName',
+        value: fileName,
+      },
+    ],
+    children: [
+      {
+        type: 'code',
+        lang: 'vue',
+        meta: null,
+        value: rawCode,
+      },
+    ],
+  }
+}
+
+function remarkVueDemo() {
+  return (tree: MdastNode, vfile: VFileLike) => {
+    const filepath = vfile.path ?? vfile.history?.[0]
+    if (!filepath || !Array.isArray(tree.children)) return
+
+    const fileDir = path.dirname(filepath)
+    let hasDemo = false
+
+    const walk = (parent: MdastNode) => {
+      if (!Array.isArray(parent.children)) return
+
+      for (let index = 0; index < parent.children.length; index += 1) {
+        const child = parent.children[index]
+        const vueRelative = extractDemoVuePath(child)
+
+        if (vueRelative) {
+          const absPath = path.resolve(fileDir, vueRelative)
+          if (!existsSync(absPath)) {
+            throw new Error(
+              `[wuhu:vue-demo] Demo file not found: ${vueRelative} (from ${filepath})`,
+            )
+          }
+
+          const rawCode = readFileSync(absPath, 'utf8').replace(/\r\n/g, '\n').trimEnd()
+          const relImport = path.relative(fileDir, absPath).replace(/\\/g, '/')
+          const importSpecifier = relImport.startsWith('.') ? relImport : `./${relImport}`
+          const fileName = path.basename(absPath)
+
+          parent.children[index] = createVueDemoElement(importSpecifier, rawCode, fileName)
+          hasDemo = true
+          continue
+        }
+
+        walk(child)
+      }
+    }
+
+    walk(tree)
+
+    if (hasDemo) {
+      tree.children.unshift(
+        createNamedImportNode('VueDemo', VUE_DEMO_COMPONENT_ALIAS, VUE_DEMO_COMPONENT_PATH),
+      )
+    }
+  }
+}
+
+interface ResolveDataLike {
+  request?: string
+  context?: string
+}
+
+interface NormalModuleFactoryLike {
+  hooks: {
+    beforeResolve: {
+      tap: (name: string, callback: (resolveData: ResolveDataLike | undefined) => void) => void
+    }
+  }
+}
+
+interface RspackCompilerLike {
+  hooks: {
+    normalModuleFactory: {
+      tap: (name: string, callback: (nmf: NormalModuleFactoryLike) => void) => void
+    }
+  }
+}
+
+type PluginBuilderConfig = NonNullable<RspressPlugin['builderConfig']>
+
+interface WatchFileEntry {
+  options?: {
+    ignored?: unknown
+  }
+}
+
+export function pluginWuhuVueDemo(): RspressPlugin {
+  const workspaceEntries = buildWorkspaceSourceEntries()
+  const monacoEnvDocs = path.resolve(DOCS_ROOT, 'theme/monaco-env.ts')
+  const ignoredWatchDirs = [
+    path.join(DOCS_ROOT, 'node_modules'),
+    path.join(DOCS_ROOT, 'dist'),
+    path.join(DOCS_ROOT, 'doc_build'),
+    path.join(DOCS_ROOT, '.rspress'),
+    path.join(DOCS_ROOT, 'public'),
+  ]
+
+  return {
+    name: 'wuhu:vue-demo',
+    markdown: {
+      remarkPlugins: [remarkVueDemo],
+    },
+    builderConfig: {
+      plugins: [
+        pluginLess(),
+        {
+          name: 'wuhu:docs-watch-fix',
+          setup(api) {
+            api.modifyRsbuildConfig((config: PluginBuilderConfig) => {
+              const watchFiles = config.dev?.watchFiles as
+                | WatchFileEntry
+                | WatchFileEntry[]
+                | undefined
+              if (!watchFiles) return
+              const entries = Array.isArray(watchFiles) ? watchFiles : [watchFiles]
+              for (const entry of entries) {
+                entry.options ??= {}
+                const currentIgnored = entry.options.ignored
+                const existing = Array.isArray(currentIgnored)
+                  ? currentIgnored
+                  : currentIgnored
+                    ? [currentIgnored]
+                    : []
+                entry.options.ignored = [...existing, ...ignoredWatchDirs]
+              }
+            })
+          },
+        },
+      ],
+      performance: {
+        buildCache: {
+          cacheDirectory: path.resolve(REPO_ROOT, 'node_modules/.cache/rspress'),
+          buildDependencies: [fileURLToPath(import.meta.url)],
+        },
+      },
+      environments: {
+        web: {
+          plugins: [pluginVue()],
+        },
+      },
+      tools: {
+        rspack: {
+          plugins: [
+            {
+              name: 'wuhu:workspace-and-monaco-resolver',
+              apply(compiler: RspackCompilerLike) {
+                compiler.hooks.normalModuleFactory.tap(
+                  'wuhu:workspace-and-monaco-resolver',
+                  (nmf: NormalModuleFactoryLike) => {
+                    nmf.hooks.beforeResolve.tap(
+                      'wuhu:workspace-and-monaco-resolver',
+                      (resolveData: ResolveDataLike | undefined) => {
+                        if (!resolveData?.request) return
+
+                        const workspaceMatch = /^@wuhu-vue-ui\/([^/]+)$/.exec(resolveData.request)
+                        if (workspaceMatch) {
+                          const target = workspaceEntries.get(workspaceMatch[1])
+                          if (target) {
+                            resolveData.request = target
+                            return
+                          }
+                        }
+
+                        if (
+                          resolveData.request === './monaco-env' &&
+                          resolveData.context?.replace(/\\/g, '/').endsWith('/playground/src/demos')
+                        ) {
+                          resolveData.request = monacoEnvDocs
+                        }
+                      },
+                    )
+                  },
+                )
+              },
+            },
+          ],
+        },
+        bundlerChain(chain, { CHAIN_ID, environment }) {
+          if (environment.name === 'web') {
+            chain.module
+              .rule('wuhu-workspace-barrel-side-effects')
+              .test(/[\\/]packages[\\/][^\\/]+[\\/](?:index\.ts|src[\\/]style[\\/].+\.less)$/)
+              .sideEffects(true)
+
+            chain.module.rule(CHAIN_ID.RULE.JS).resourceQuery({ not: [/[?&]url(?:&|=|$)/] })
+            chain.module
+              .rule('wuhu-asset-url')
+              .resourceQuery(/[?&]url(?:&|=|$)/)
+              .type('asset/resource')
+
+            if (chain.plugins.has(CHAIN_ID.PLUGIN.REACT_FAST_REFRESH)) {
+              chain.plugin(CHAIN_ID.PLUGIN.REACT_FAST_REFRESH).tap((options) => {
+                const first = (options[0] ?? {}) as { exclude?: unknown }
+                const prevExclude = first.exclude
+                const existing = Array.isArray(prevExclude)
+                  ? prevExclude
+                  : prevExclude
+                    ? [prevExclude]
+                    : []
+                first.exclude = [...existing, /node_modules/, /\.worker\./]
+                options[0] = first
+                return options
+              })
+            }
+          }
+          if (environment.name === 'node' || environment.name === 'node_md') {
+            chain.module
+              .rule('wuhu-vue-ssg-stub')
+              .test(/\.vue$/)
+              .use('wuhu-vue-ssg-stub-loader')
+              .loader(SSG_STUB_LOADER_PATH)
+          }
+        },
+      },
+    },
+  }
+}

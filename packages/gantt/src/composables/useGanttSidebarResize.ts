@@ -115,7 +115,13 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
   })
 
   function beginResize(event: PointerEvent) {
-    if (!options.resizable() || event.button !== 0 || event.pointerId === undefined) return
+    if (
+      resizing.value ||
+      !options.resizable() ||
+      event.button !== 0 ||
+      event.pointerId === undefined
+    )
+      return
 
     event.preventDefault()
     event.stopPropagation()

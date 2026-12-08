@@ -3,6 +3,7 @@ interface TickEntry {
   timer?: ReturnType<typeof setInterval>
 }
 
+const MAX_TIMER_INTERVAL = 2_147_483_647
 const tickEntries = new Map<number, TickEntry>()
 
 /**
@@ -10,10 +11,13 @@ const tickEntries = new Map<number, TickEntry>()
  * The entry (and its timer) is removed when the last listener unsubscribes.
  */
 export function subscribeTick(interval: number, listener: (now: number) => void): () => void {
-  let entry = tickEntries.get(interval)
+  if (!Number.isFinite(interval) || interval <= 0) return () => {}
+  const delay = Math.min(interval, MAX_TIMER_INTERVAL)
+
+  let entry = tickEntries.get(delay)
   if (!entry) {
     entry = { listeners: new Set() }
-    tickEntries.set(interval, entry)
+    tickEntries.set(delay, entry)
   }
 
   entry.listeners.add(listener)
@@ -22,18 +26,24 @@ export function subscribeTick(interval: number, listener: (now: number) => void)
     const current = entry
     current.timer = setInterval(() => {
       const now = Date.now()
-      for (const item of current.listeners) item(now)
-    }, interval)
+      for (const item of Array.from(current.listeners)) {
+        try {
+          item(now)
+        } catch {
+          // Isolate listener errors so other subscribers still tick.
+        }
+      }
+    }, delay)
   }
 
   return () => {
-    const current = tickEntries.get(interval)
+    const current = tickEntries.get(delay)
     if (!current) return
 
     current.listeners.delete(listener)
     if (current.listeners.size === 0) {
       if (current.timer !== undefined) clearInterval(current.timer)
-      tickEntries.delete(interval)
+      tickEntries.delete(delay)
     }
   }
 }

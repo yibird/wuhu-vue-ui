@@ -5,7 +5,10 @@
  */
 export function toCssUnit(value: string | number | null | undefined) {
   if (value === undefined || value === null || value === '') return
-  return typeof value === 'number' ? `${value}px` : value
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? `${value}px` : undefined
+  }
+  return value
 }
 
 /** Alias kept for components that historically called the helper `toCssSize`. */

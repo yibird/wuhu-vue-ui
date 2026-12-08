@@ -29,8 +29,10 @@ export function useIntervalFn(
 ): UseIntervalFnReturn {
   const active = ref(false)
   let timer: ReturnType<typeof setInterval> | undefined
+  let generation = 0
 
   function stop() {
+    generation += 1
     if (timer !== undefined) clearInterval(timer)
     timer = undefined
     active.value = false
@@ -41,9 +43,18 @@ export function useIntervalFn(
     const delay = toValue(interval)
     if (!Number.isFinite(delay) || delay <= 0) return
 
-    if (options.immediate) callback()
-    timer = setInterval(callback, delay)
+    const currentGeneration = generation
     active.value = true
+    if (options.immediate) {
+      try {
+        callback()
+      } catch (error) {
+        if (generation === currentGeneration) active.value = false
+        throw error
+      }
+    }
+    if (!active.value || generation !== currentGeneration) return
+    timer = setInterval(callback, delay)
   }
 
   function restart() {

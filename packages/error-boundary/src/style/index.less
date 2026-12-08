@@ -100,7 +100,6 @@
 
     &:hover {
       background: var(--w-error-boundary-color-primary-soft);
-      border-color: var(--w-error-boundary-color-primary);
     }
 
     &:focus-visible {
@@ -108,5 +107,11 @@
         var(--w-error-boundary-focus-ring-color);
       outline-offset: var(--w-error-boundary-focus-ring-offset);
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-error-boundary__reset {
+    transition: none;
   }
 }

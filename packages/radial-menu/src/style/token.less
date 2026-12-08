@@ -1,53 +1,71 @@
-.w-radial-menu-dark-vars() {
-  --w-radial-menu-sector-bg: #1e212b;
-  --w-radial-menu-sector-hover-bg: #292d3a;
-  --w-radial-menu-sector-border: rgba(255, 255, 255, 0.09);
-  --w-radial-menu-active-start: #7b88ff;
-  --w-radial-menu-active-end: #5965f7;
-  --w-radial-menu-active-border: rgba(196, 206, 255, 0.5);
-  --w-radial-menu-active-glow: rgba(105, 118, 255, 0.5);
-  --w-radial-menu-active-text: #ffffff;
-  --w-radial-menu-indicator: #c7d2fe;
-  --w-radial-menu-hub-bg: #14161d;
-  --w-radial-menu-hub-bg-inner: #1d202b;
-  --w-radial-menu-hub-border: rgba(255, 255, 255, 0.1);
-  --w-radial-menu-text: #eef2f9;
-  --w-radial-menu-text-muted: rgba(214, 222, 238, 0.58);
-  --w-radial-menu-sub-bg: #1e212b;
-  --w-radial-menu-sub-hover-bg: #2c3140;
-  --w-radial-menu-shadow: rgba(0, 0, 0, 0.54);
-}
+.w-radial-menu-light-tokens() {
+  /* Surfaces */
+  --w-radial-menu-sector-bg: var(--w-color-surface-elevated, #f8fafc);
+  --w-radial-menu-sector-hover-bg: var(--w-color-surface-subtle, #eef2ff);
+  --w-radial-menu-sector-border: var(--w-color-border, rgba(15, 23, 42, 0.11));
+  --w-radial-menu-sub-bg: var(--w-color-surface-elevated, #f8fafc);
+  --w-radial-menu-sub-hover-bg: var(--w-color-surface-subtle, #e0e7ff);
+  --w-radial-menu-hub-bg: var(--w-color-surface-subtle, #f1f5f9);
+  --w-radial-menu-hub-bg-inner: var(--w-color-surface-elevated, #ffffff);
+  --w-radial-menu-hub-border: var(--w-color-border, rgba(15, 23, 42, 0.12));
 
-.w-radial-menu {
-  --w-radial-menu-sector-bg: var(--w-bg-elevated, #f8fafc);
-  --w-radial-menu-sector-hover-bg: var(--w-bg-subtle, #eef2ff);
-  --w-radial-menu-sector-border: var(--w-border-color, rgba(15, 23, 42, 0.11));
+  /* Active & Accent */
   --w-radial-menu-active-start: #6366f1;
   --w-radial-menu-active-end: var(--w-color-primary, #4338ca);
   --w-radial-menu-active-border: rgba(199, 210, 254, 0.7);
   --w-radial-menu-active-glow: rgba(79, 70, 229, 0.32);
   --w-radial-menu-active-text: #ffffff;
   --w-radial-menu-indicator: var(--w-color-primary, #4f46e5);
-  --w-radial-menu-hub-bg: var(--w-bg-subtle, #f1f5f9);
-  --w-radial-menu-hub-bg-inner: var(--w-bg-elevated, #ffffff);
-  --w-radial-menu-hub-border: var(--w-border-color, rgba(15, 23, 42, 0.12));
-  --w-radial-menu-text: var(--w-text-primary, #1e293b);
-  --w-radial-menu-text-muted: var(--w-text-secondary, #64748b);
-  --w-radial-menu-sub-bg: var(--w-bg-elevated, #f8fafc);
-  --w-radial-menu-sub-hover-bg: var(--w-bg-subtle, #e0e7ff);
+
+  /* Text */
+  --w-radial-menu-text: var(--w-color-text, #1e293b);
+  --w-radial-menu-text-muted: var(--w-color-text-secondary, #64748b);
+
+  /* Elevation & Layering */
   --w-radial-menu-shadow: rgba(15, 23, 42, 0.16);
-  --w-radial-menu-z: var(--w-z-popover, 1100);
+  --w-radial-menu-z: var(--w-z-overlay, 1100);
+}
+
+.w-radial-menu-dark-tokens() {
+  /* Surfaces */
+  --w-radial-menu-sector-bg: #1e212b;
+  --w-radial-menu-sector-hover-bg: #292d3a;
+  --w-radial-menu-sector-border: rgba(255, 255, 255, 0.09);
+  --w-radial-menu-sub-bg: #1e212b;
+  --w-radial-menu-sub-hover-bg: #2c3140;
+  --w-radial-menu-hub-bg: #14161d;
+  --w-radial-menu-hub-bg-inner: #1d202b;
+  --w-radial-menu-hub-border: rgba(255, 255, 255, 0.1);
+
+  /* Active & Accent */
+  --w-radial-menu-active-start: #7b88ff;
+  --w-radial-menu-active-end: #5965f7;
+  --w-radial-menu-active-border: rgba(196, 206, 255, 0.5);
+  --w-radial-menu-active-glow: rgba(105, 118, 255, 0.5);
+  --w-radial-menu-active-text: #ffffff;
+  --w-radial-menu-indicator: #c7d2fe;
+
+  /* Text */
+  --w-radial-menu-text: #eef2f9;
+  --w-radial-menu-text-muted: rgba(214, 222, 238, 0.58);
+
+  /* Elevation */
+  --w-radial-menu-shadow: rgba(0, 0, 0, 0.54);
+}
+
+.w-radial-menu {
+  .w-radial-menu-light-tokens();
 }
 
 .w-radial-menu.is-dark,
 [data-w-theme='dark'] .w-radial-menu:not(.is-light),
 [data-theme='dark'] .w-radial-menu:not(.is-light),
 .dark .w-radial-menu:not(.is-light) {
-  .w-radial-menu-dark-vars();
+  .w-radial-menu-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  .w-radial-menu:not(.is-light) {
-    .w-radial-menu-dark-vars();
+  :root:not([data-w-theme='light']):not([data-theme='light']) .w-radial-menu:not(.is-light) {
+    .w-radial-menu-dark-tokens();
   }
 }

@@ -201,7 +201,7 @@ function reset() {
 watch(
   // Compare Date targets by timestamp so re-creating a Date on every parent
   // render does not restart the countdown.
-  () => [resolveTarget(), props.duration],
+  [() => resolveTarget(), () => props.duration],
   () => {
     if (unmounted) return
 
@@ -246,7 +246,12 @@ remaining.value =
 
 onMounted(() => {
   // Never create timers during SSR setup.
-  if (props.autoStart) start()
+  if (!props.autoStart) return
+  if (props.remaining !== undefined && remaining.value <= 0) {
+    finish()
+    return
+  }
+  start()
 })
 
 onBeforeUnmount(() => {

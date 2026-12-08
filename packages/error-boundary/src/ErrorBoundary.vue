@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onErrorCaptured, readonly, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onErrorCaptured,
+  readonly,
+  ref,
+  shallowReadonly,
+  shallowRef,
+  watch,
+} from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type { ErrorBoundaryErrorEvent, ErrorBoundaryProps, ErrorBoundarySlotProps } from './types'
 
@@ -84,16 +93,24 @@ function reset() {
 }
 
 watch(
-  () => props.resetOn,
-  () => {
-    if (failed.value) reset()
+  failed,
+  (isFailed, _prev, onCleanup) => {
+    if (!isFailed) return
+    const stopResetWatch = watch(
+      () => props.resetOn,
+      () => {
+        if (failed.value) reset()
+      },
+      { deep: true },
+    )
+    onCleanup(stopResetWatch)
   },
-  { deep: true },
+  { flush: 'sync' },
 )
 
 defineExpose({
   failed: readonly(failed),
-  error: readonly(error),
+  error: shallowReadonly(error),
   info: readonly(info),
   reset,
 })

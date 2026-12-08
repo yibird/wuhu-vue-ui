@@ -75,6 +75,7 @@ async function parse(): Promise<void> {
         maxSlides: props.options.office?.maxPages,
         locale: props.locale,
       })
+      if (disposed) return
       slides.value = result.slides
       width.value = result.width
       height.value = result.height
@@ -85,12 +86,12 @@ async function parse(): Promise<void> {
         { maxSlides: props.options.office?.maxPages, locale: props.locale },
         resolveMedia,
       )
+      if (disposed) return
       slides.value = result.slides
       width.value = result.width
       height.value = result.height
     }
 
-    if (disposed) return
     loaded.value = true
     emit('ready', {
       pageCount: slides.value.length,

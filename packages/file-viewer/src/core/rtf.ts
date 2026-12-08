@@ -99,6 +99,12 @@ function defaultState(): RtfState {
   }
 }
 
+function toHexChannel(value: string): string {
+  return Math.min(255, Number.parseInt(value, 10) || 0)
+    .toString(16)
+    .padStart(2, '0')
+}
+
 function parseColorTable(source: string): string[] {
   const start = source.indexOf('{\\colortbl')
   if (start < 0) return ['']
@@ -114,11 +120,7 @@ function parseColorTable(source: string): string[] {
       colors.push('')
       continue
     }
-    const toHex = (value: string) =>
-      Math.min(255, Number.parseInt(value, 10) || 0)
-        .toString(16)
-        .padStart(2, '0')
-    colors.push(`#${toHex(red)}${toHex(green)}${toHex(blue)}`)
+    colors.push(`#${toHexChannel(red)}${toHexChannel(green)}${toHexChannel(blue)}`)
   }
   return colors
 }
@@ -440,15 +442,20 @@ export function parseRtf(source: string): string {
 
       if (next === "'") {
         index -= 1
+        const start = index
         const bytes: number[] = []
         while (source[index] === '\\' && source[index + 1] === "'") {
           const hex = source.slice(index + 2, index + 4)
           const value = Number.parseInt(hex, 16)
-          if (Number.isNaN(value)) break
+          if (hex.length < 2 || Number.isNaN(value)) break
           bytes.push(value)
           index += 4
         }
-        pushText(context, decodeBytes(bytes, context.codepage))
+        if (index === start) {
+          index += 2
+        } else {
+          pushText(context, decodeBytes(bytes, context.codepage))
+        }
         continue
       }
 

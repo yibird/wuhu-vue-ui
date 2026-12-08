@@ -15,13 +15,23 @@ const props = defineProps<{
 
 const revision = ref(0)
 let refreshScheduled = false
+let unmounted = false
 
 function refresh() {
-  if (props.suppressed || !props.editor.isEditable || !props.editor.isActive('table')) return
+  if (
+    unmounted ||
+    props.suppressed ||
+    props.editor.isDestroyed ||
+    !props.editor.isEditable ||
+    !props.editor.isActive('table')
+  ) {
+    return
+  }
   if (refreshScheduled) return
   refreshScheduled = true
   queueMicrotask(() => {
     refreshScheduled = false
+    if (unmounted || props.editor.isDestroyed) return
     if (!props.suppressed && props.editor.isActive('table')) {
       revision.value += 1
     }
@@ -34,6 +44,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   props.editor.off('transaction', refresh)
   props.editor.off('selectionUpdate', refresh)
 })

@@ -99,4 +99,24 @@ describe('CardStack', () => {
     ])
     wrapper.unmount()
   })
+
+  it('tracks hover and focus pause states independently and reacts to pauseOnHover changes', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(CardStack, {
+      props: { items, interval: 1000, autoplay: true, pauseOnHover: true },
+    })
+
+    await wrapper.trigger('focusin')
+    await wrapper.trigger('pointerenter')
+    await wrapper.trigger('pointerleave')
+    vi.advanceTimersByTime(1500)
+    expect(wrapper.emitted('change')).toBeUndefined()
+
+    await wrapper.setProps({ pauseOnHover: false })
+    vi.advanceTimersByTime(1100)
+    expect(wrapper.emitted('change')).toHaveLength(1)
+
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
 })

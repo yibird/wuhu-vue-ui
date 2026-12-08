@@ -37,8 +37,6 @@ const hasEntered = ref(false)
 const entry = shallowRef<IntersectionObserverEntry | null>(null)
 let observer: IntersectionObserver | undefined
 
-const shouldRender = computed(() => hasEntered.value)
-
 const slotProps = computed<LazyContainerSlotProps>(() => ({
   isVisible: isVisible.value,
   hasEntered: hasEntered.value,
@@ -83,7 +81,9 @@ function disconnect() {
 function observe() {
   disconnect()
 
-  if (typeof IntersectionObserver === 'undefined' || !rootRef.value) {
+  if (!rootRef.value) return
+
+  if (typeof IntersectionObserver === 'undefined') {
     markVisible()
     return
   }
@@ -111,7 +111,10 @@ const thresholdKey = computed(() => serializeThreshold(props.threshold))
 
 // `once` is read inside handleIntersection, so it does not need to rebuild the
 // observer when it changes.
-watch([() => props.root, () => props.rootMargin, thresholdKey], () => observe())
+watch([() => props.root, () => props.rootMargin, thresholdKey], () => {
+  if (props.once && hasEntered.value) return
+  observe()
+})
 
 onMounted(() => {
   observe()
@@ -140,7 +143,7 @@ defineExpose<LazyContainerExpose>({
 
 <template>
   <div ref="rootRef" class="w-lazy-container">
-    <slot v-if="shouldRender" v-bind="slotProps" />
+    <slot v-if="hasEntered" v-bind="slotProps" />
     <slot v-else name="placeholder" v-bind="slotProps">
       <span class="w-lazy-container__placeholder" aria-hidden="true" />
     </slot>

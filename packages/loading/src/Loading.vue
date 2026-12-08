@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useAttrs, watch, type Component, type CSSProperties } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  useAttrs,
+  watch,
+  type Component,
+  type CSSProperties,
+} from 'vue'
 import Bars from './components/Bars.vue'
 import Beat from './components/Beat.vue'
 import Pulse from './components/Pulse.vue'
@@ -115,7 +123,9 @@ function syncScrollLock() {
   }
 }
 
-watch(() => [props.full, props.open], syncScrollLock, { immediate: true })
+watch(() => [props.full, props.open], syncScrollLock)
+
+onMounted(syncScrollLock)
 
 onBeforeUnmount(() => {
   if (!scrollLocked) return

@@ -1,5 +1,5 @@
 import { useControllableState, useDismissable } from '@wuhu-vue-ui/core'
-import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import {
   buildArcIndicatorPath,
   buildPrimaryRingLayout,
@@ -164,7 +164,7 @@ export function useRadialMenu(
     y: props.y ?? 0,
   })
 
-  const drillStack = ref<DrillFrame[]>([])
+  const drillStack = shallowRef<DrillFrame[]>([])
   const drillDirection = ref<'forward' | 'back' | null>(null)
   const activeIndex = ref<number>(-1)
   const activeSubIndex = ref<number>(-1)
@@ -352,6 +352,17 @@ export function useRadialMenu(
     open({ x: event.clientX, y: event.clientY })
   }
 
+  if (props.x !== undefined || props.y !== undefined) {
+    position.value = clampPosition(props.x ?? 0, props.y ?? 0)
+  }
+
+  function resetOpenState() {
+    drillDirection.value = null
+    drillStack.value = []
+    activeIndex.value = -1
+    activeSubIndex.value = -1
+  }
+
   function close() {
     if (props.inline) {
       drillDirection.value = null
@@ -361,11 +372,10 @@ export function useRadialMenu(
     }
     if (!openState.value) return
     setOpenState(false)
-    drillDirection.value = null
-    drillStack.value = []
-    activeIndex.value = -1
-    activeSubIndex.value = -1
-    emit('close')
+    if (props.open === undefined) {
+      resetOpenState()
+      emit('close')
+    }
   }
 
   function handleHubClick() {
@@ -528,6 +538,9 @@ export function useRadialMenu(
     }
 
     if (key === 'Enter' || key === ' ') {
+      if (event.target instanceof HTMLElement && event.target.closest('.w-radial-menu__hub')) {
+        return
+      }
       if (activeSubIndex.value >= 0) {
         event.preventDefault()
         selectSub(activeSubIndex.value)
@@ -573,8 +586,8 @@ export function useRadialMenu(
   })
 
   watch(
-    () => [!props.inline && openState.value] as const,
-    ([active]) => {
+    () => !props.inline && openState.value,
+    (active) => {
       if (active) startKeyListener()
       else stopKeyListener()
     },
@@ -591,15 +604,22 @@ export function useRadialMenu(
 
   watch(
     () => props.open,
-    (next) => {
-      if (next && !props.inline && (props.x !== undefined || props.y !== undefined)) {
-        position.value = clampPosition(props.x ?? 0, props.y ?? 0)
-      }
-      if (!next && !props.inline) {
-        drillDirection.value = null
-        drillStack.value = []
-        activeIndex.value = -1
-        activeSubIndex.value = -1
+    (next, prev) => {
+      if (props.inline) return
+      if (next && !prev) {
+        if (props.x !== undefined || props.y !== undefined) {
+          const fallbackX =
+            position.value.x || (typeof window !== 'undefined' ? window.innerWidth / 2 : 0)
+          const fallbackY =
+            position.value.y || (typeof window !== 'undefined' ? window.innerHeight / 2 : 0)
+          position.value = clampPosition(props.x ?? fallbackX, props.y ?? fallbackY)
+        }
+        if (props.defaultActiveKey !== undefined) {
+          syncDefaultActive()
+        }
+      } else if (next === false && prev === true) {
+        resetOpenState()
+        emit('close')
       }
     },
   )
@@ -614,14 +634,33 @@ export function useRadialMenu(
   watch(
     () => props.items,
     (nextItems) => {
-      if (drillStack.value.length === 0) return
-      const reconciled = reconcileDrillStack(nextItems, drillStack.value)
-      if (reconciled.length !== drillStack.value.length) {
-        drillDirection.value = null
+      if (drillStack.value.length > 0) {
+        const reconciled = reconcileDrillStack(nextItems, drillStack.value)
+        if (reconciled.length !== drillStack.value.length) {
+          drillDirection.value = null
+          activeIndex.value = -1
+          activeSubIndex.value = -1
+        }
+        drillStack.value = reconciled
+      }
+
+      const itemsNow = currentItems.value
+      if (
+        activeIndex.value >= itemsNow.length ||
+        (activeIndex.value >= 0 && itemsNow[activeIndex.value]?.disabled)
+      ) {
         activeIndex.value = -1
         activeSubIndex.value = -1
+        return
       }
-      drillStack.value = reconciled
+
+      const subsNow = subItems.value
+      if (
+        activeSubIndex.value >= subsNow.length ||
+        (activeSubIndex.value >= 0 && subsNow[activeSubIndex.value]?.disabled)
+      ) {
+        activeSubIndex.value = -1
+      }
     },
   )
 
@@ -633,7 +672,6 @@ export function useRadialMenu(
     canvasSize,
     center,
     resolvedHubSize,
-    hubRadius,
     currentItems,
     primarySectors,
     subRing,

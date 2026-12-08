@@ -13,7 +13,7 @@
 - Vue 3.5 + TypeScript 5.9（`<script setup lang="ts">`）
 - pnpm 10 workspace + Vite 7 library mode + `vite-plugin-dts`
 - Less + CSS Custom Properties（设计令牌）
-- VitePress 文档站 + `vitepress-demo-plugin`
+- Rspress 文档站 + 自定义 Vue Demo 插件（`docs/plugins/vue-demo-plugin.ts`）
 - Vite+（内置 Oxlint / Oxfmt / Vitest）+ Husky + lint-staged
 - `@vue/test-utils` + jsdom
 
@@ -30,8 +30,9 @@ pnpm install
 
 | 命令                    | 作用                                   |
 | ----------------------- | -------------------------------------- |
-| `pnpm dev`              | 启动 playground（Vite）                |
-| `pnpm docs:dev`         | 启动 VitePress 文档站                  |
+| `pnpm dev`              | 启动 Rspress 文档站（默认 9191）       |
+| `pnpm dev:playground`   | 启动 playground（Vite）                |
+| `pnpm docs:dev`         | 启动 Rspress 文档站                    |
 | `pnpm docs:build`       | 构建文档                               |
 | `pnpm build`            | 构建全部 `packages/*`                  |
 | `pnpm build:playground` | 构建 playground                        |
@@ -98,8 +99,10 @@ pnpm install
 │  ├─ src/home/             # playground 首页
 │  ├─ src/tokens.less       # 可复用的亮暗令牌 mixin（唯一来源）
 │  └─ src/theme.less        # playground 主题入口（应用 mixin）
-├─ docs/                    # VitePress 文档站
-│  ├─ .vitepress/           # 站点配置、主题、HomeCatalog 与 tokens.less（复用 playground mixin）
+├─ docs/                    # Rspress 文档站
+│  ├─ rspress.config.ts     # 站点配置（导航、侧边栏、Vue Demo 插件）
+│  ├─ plugins/              # Rspress 自定义插件（Vue Demo 渲染与工作区源码解析）
+│  ├─ theme/                # 主题布局、VueDemo 容器、HomeCatalog 与 tokens.less
 │  ├─ components/           # 组件文档
 │  ├─ demos/                # 文档站 Demo
 │  ├─ guide/                # 快速开始与主题说明
@@ -160,7 +163,7 @@ packages/<name>/
 3. 添加 `src/__tests__/<Name>.spec.ts`。
 4. `playground/package.json` 增加 `"@wuhu-vue-ui/<name>": "workspace:*"`。
 5. 新建 `playground/src/demos/<name>-demo.vue`，在 `playground/src/docs/component-meta.ts` 登记元数据，并在 `playground/src/docs/catalog.ts` 映射 Demo 组件。
-6. 新建 `docs/components/<name>.md`，使用 `<demo vue="../../playground/src/demos/<name>-demo.vue" />`，并在 `docs/.vitepress/config.ts` 侧边栏登记。
+6. 新建 `docs/components/<name>.md`，使用 `<demo vue="../../playground/src/demos/<name>-demo.vue" />`（侧边栏由 `docs/rspress.config.ts` 自动读取 `componentMetas` 生成）。
 7. 更新根 `README.md` 组件表格。
 8. `pnpm install` 后运行 `pnpm check && pnpm build && pnpm docs:build`。
 
@@ -196,7 +199,7 @@ packages/<name>/
 - **先读后改**：修改前阅读目标文件与同目录参考实现。
 - **最小改动**：只改与任务相关的代码，不做顺手重构、不添加未要求的抽象。
 - **不要提交未授权的操作**：不主动 `git commit` / `git push` / 创建 PR，除非用户明确要求。
-- **不要编辑生成物**：`dist/`、`coverage/`、`.vitepress/cache/`、`node_modules/` 均为生成产物。
+- **不要编辑生成物**：`dist/`、`coverage/`、`.rspress/`、`node_modules/` 均为生成产物。
 - **不要绕过质量门禁**：不新增 `@ts-ignore` / `@ts-expect-error`，不关闭 lint 规则，不放宽 `tsconfig`。
 - **保持一致性**：新的 API、命名、样式遵循现有包的模式；不确定时参考 `packages/copy`。
 - **完成后自检**：运行相关命令（至少 typecheck + test），并在回复中说明改动与验证结果。

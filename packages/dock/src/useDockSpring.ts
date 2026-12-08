@@ -1,5 +1,5 @@
-import { onScopeDispose, ref } from 'vue'
-import type { Ref } from 'vue'
+import { onScopeDispose, ref, shallowRef } from 'vue'
+import type { Ref, ShallowRef } from 'vue'
 
 export interface DockSpringOptions {
   /** Spring mass (matches Aceternity Floating Dock's 0.1). */
@@ -17,7 +17,7 @@ export interface DockSpringOptions {
 }
 
 export interface DockSpringReturn {
-  scales: Ref<number[]>
+  scales: ShallowRef<number[]>
   isAnimating: Ref<boolean>
   resize: (count: number) => void
   wake: () => void
@@ -49,7 +49,7 @@ export function useDockSpring(options: DockSpringOptions): DockSpringReturn {
   const stiffness = options.stiffness ?? DEFAULT_STIFFNESS
   const damping = options.damping ?? DEFAULT_DAMPING
 
-  const scales = ref<number[]>([])
+  const scales = shallowRef<number[]>([])
   const isAnimating = ref(false)
 
   let positions: number[] = []

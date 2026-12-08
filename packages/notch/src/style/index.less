@@ -69,7 +69,7 @@
   padding-right: 16px;
   padding-left: 16px;
   pointer-events: none;
-  z-index: 1100;
+  z-index: var(--w-notch-z-index);
   transform: translateZ(0);
 
   &--fixed {
@@ -139,10 +139,17 @@
     box-shadow: var(--w-notch-shadow);
     transform: translate3d(0, 0, 0);
     transform-origin: 50% 50% 0px;
-    will-change: transform;
+
+    &.is-revealed,
+    &.is-morphing {
+      will-change: transform;
+    }
 
     @media (prefers-reduced-motion: reduce) {
-      will-change: auto;
+      &.is-revealed,
+      &.is-morphing {
+        will-change: auto;
+      }
     }
   }
 
@@ -258,7 +265,7 @@
     cursor: pointer;
     transition:
       color var(--w-notch-duration) var(--w-notch-easing),
-      background-color 220ms var(--w-notch-easing);
+      background-color var(--w-notch-duration) var(--w-notch-easing);
 
     @media (prefers-reduced-motion: no-preference) {
       animation: w-notch-option-enter var(--w-notch-option-duration)
@@ -316,8 +323,13 @@
 .w-notch-view-enter-active,
 .w-notch-view-leave-active {
   transition: opacity var(--w-notch-swap-duration) ease-in-out;
+}
 
-  @media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
+  .w-notch__trigger,
+  .w-notch__option,
+  .w-notch-view-enter-active,
+  .w-notch-view-leave-active {
     transition: none;
   }
 }

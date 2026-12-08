@@ -78,7 +78,7 @@ export function throttle<T extends AnyFunction>(
 
     const remaining = wait - (now - lastInvokeTime)
 
-    if (remaining <= 0) {
+    if (remaining <= 0 || remaining > wait) {
       // With leading disabled, a call that lands exactly on the wait boundary
       // while the previous window's trailing timer is still pending belongs
       // to that window: clear the timer and invoke immediately instead of

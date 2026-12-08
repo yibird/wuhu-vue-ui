@@ -52,17 +52,18 @@ const visible = computed(() => {
 
 const slotProps = computed<TooltipContentSlotProps>(() => ({ content: props.content }))
 
-const middleware = computed(() =>
-  createTooltipMiddleware(
-    () => props.offset,
+const middleware = computed(() => {
+  const offset = props.offset
+  return createTooltipMiddleware(
+    () => offset,
     props.arrow
       ? () =>
           arrowRef.value ??
           floatingRef.value?.querySelector<HTMLElement>('.w-tooltip__arrow') ??
           null
       : undefined,
-  ),
-)
+  )
+})
 
 const { floatingStyles, placement, middlewareData, isPositioned, update } = useFloating(
   reference,
@@ -127,8 +128,11 @@ function clearTimers() {
 
 function setOpen(next: boolean) {
   clearTimers()
-  if (internalOpen.value === next) return
-  internalOpen.value = next
+  const current = props.open !== undefined ? props.open : internalOpen.value
+  if (current === next) return
+  if (props.open === undefined) {
+    internalOpen.value = next
+  }
   emit('update:open', next)
 }
 
@@ -206,14 +210,25 @@ watch(
   { immediate: true },
 )
 
-watch(visible, (value) => {
-  if (typeof document === 'undefined') return
-  if (value) {
-    document.addEventListener('keydown', handleKeydown)
-  } else {
-    document.removeEventListener('keydown', handleKeydown)
-  }
-})
+watch(
+  () => props.disabled,
+  (disabled) => {
+    if (disabled) clearTimers()
+  },
+)
+
+watch(
+  visible,
+  (value) => {
+    if (typeof document === 'undefined') return
+    if (value) {
+      document.addEventListener('keydown', handleKeydown)
+    } else {
+      document.removeEventListener('keydown', handleKeydown)
+    }
+  },
+  { immediate: true },
+)
 
 onBeforeUnmount(() => {
   clearTimers()

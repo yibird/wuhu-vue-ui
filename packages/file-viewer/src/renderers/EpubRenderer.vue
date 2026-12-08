@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { parseEpub, renderEpubChapter, type EpubBook } from '../core/epub'
 import { createObjectUrlPool } from '../core/format'
 import { printHtml } from '../core/print'
@@ -23,7 +23,7 @@ const emit = defineEmits<{
   'page-change': [page: number]
 }>()
 
-const book = ref<EpubBook>()
+const book = shallowRef<EpubBook>()
 const chapterHtml = ref('')
 const loaded = ref(false)
 const chapterLoading = ref(false)
@@ -71,14 +71,14 @@ async function parse(): Promise<void> {
 }
 
 async function loadChapter(index: number): Promise<void> {
-  if (!zip || !book.value || !chapters.value[index]) return
+  if (disposed || !zip || !book.value || !chapters.value[index]) return
   const token = ++loadToken
   chapterLoading.value = true
   chapterError.value = ''
+  const media = createZipMediaResolver(zip, urls, () => disposed || token !== loadToken)
   try {
-    const media = createZipMediaResolver(zip, urls, () => disposed || token !== loadToken)
     const html = await renderEpubChapter(zip, book.value, index, media.resolve)
-    if (token !== loadToken) {
+    if (disposed || token !== loadToken) {
       for (const url of media.created) urls.revoke(url)
       return
     }
@@ -86,14 +86,15 @@ async function loadChapter(index: number): Promise<void> {
     chapterUrls = media.created
     chapterHtml.value = html
     await nextTick()
-    if (scroller.value) scroller.value.scrollTop = 0
+    if (!disposed && token === loadToken && scroller.value) scroller.value.scrollTop = 0
   } catch (cause) {
-    if (token !== loadToken) return
+    for (const url of media.created) urls.revoke(url)
+    if (disposed || token !== loadToken) return
     chapterError.value =
       cause instanceof Error ? cause.message : props.messages.renderers.epub.parseError
     chapterHtml.value = ''
   } finally {
-    if (token === loadToken) chapterLoading.value = false
+    if (!disposed && token === loadToken) chapterLoading.value = false
   }
 }
 
@@ -140,6 +141,7 @@ watch(
 onMounted(parse)
 onBeforeUnmount(() => {
   disposed = true
+  loadToken += 1
   urls.clear()
 })
 </script>

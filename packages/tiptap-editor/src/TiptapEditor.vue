@@ -211,7 +211,7 @@ async function runUpload(file: File): Promise<string> {
   uploadingCount.value += 1
   try {
     const url = await performUpload(file, uploadController.signal)
-    emit('image-upload-success', url, file)
+    if (!disposed) emit('image-upload-success', url, file)
     return url
   } finally {
     uploadingCount.value = Math.max(0, uploadingCount.value - 1)
@@ -237,7 +237,7 @@ interface PositionMapping {
 }
 
 async function insertImageFiles(files: File[], position?: number): Promise<void> {
-  if (!files.length) return
+  if (!editable.value || !files.length) return
 
   const instance = editor.value
   const mappings: PositionMapping[] = []
@@ -274,7 +274,7 @@ async function insertImageFiles(files: File[], position?: number): Promise<void>
     }
   })
 
-  if (!instance || instance.isDestroyed || !nodes.length) return
+  if (!instance || instance.isDestroyed || !editable.value || !nodes.length) return
 
   const content = nodes.length === 1 ? nodes[0]! : nodes
   if (typeof position === 'number') {
@@ -320,8 +320,9 @@ function scheduleStats(instance: CoreEditor) {
 }
 
 function syncAria() {
-  const dom = editor.value?.view.dom
-  if (!dom) return
+  const instance = editor.value
+  if (!instance || instance.isDestroyed) return
+  const dom = instance.view.dom
   dom.setAttribute('aria-disabled', String(props.disabled))
   dom.setAttribute('aria-readonly', String(!props.editable))
 }
@@ -446,7 +447,9 @@ watch(editable, (value) => {
 watch([() => props.editable, () => props.disabled], syncAria)
 
 watch(ariaLabel, (value) => {
-  editor.value?.view.dom.setAttribute('aria-label', value)
+  const instance = editor.value
+  if (!instance || instance.isDestroyed) return
+  instance.view.dom.setAttribute('aria-label', value)
 })
 
 watch(fullscreen, (value) => {
@@ -485,11 +488,13 @@ defineExpose<TiptapEditorExpose>({
   focus: (position) => editor.value?.commands.focus(position),
   blur: () => editor.value?.commands.blur(),
   clearContent: (emitUpdate = true) => {
+    lastEmittedHtml = null
     editor.value?.commands.clearContent(emitUpdate)
     previewHtml.value = editor.value?.getHTML() ?? ''
     updateStats()
   },
   setContent: (content, emitUpdate = false) => {
+    lastEmittedHtml = null
     editor.value?.commands.setContent(content, { emitUpdate })
     previewHtml.value = editor.value?.getHTML() ?? ''
     updateStats()

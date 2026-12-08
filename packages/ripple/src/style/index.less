@@ -35,3 +35,10 @@
     transform: scale(1);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .w-ripple__wave {
+    animation: none;
+    will-change: auto;
+  }
+}

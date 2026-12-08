@@ -119,11 +119,13 @@ function invalidateDragRect() {
 }
 
 function trackGeometry() {
+  if (typeof window === 'undefined') return
   window.addEventListener('scroll', invalidateDragRect, true)
   window.addEventListener('resize', invalidateDragRect)
 }
 
 function untrackGeometry() {
+  if (typeof window === 'undefined') return
   window.removeEventListener('scroll', invalidateDragRect, true)
   window.removeEventListener('resize', invalidateDragRect)
 }
@@ -283,7 +285,7 @@ function readPointerPercent(event: PointerEvent, rect = dragRect): number | unde
 }
 
 function handlePointerDown(event: PointerEvent) {
-  if (props.disabled || event.button !== 0) return
+  if (dragging.value || props.disabled || event.button !== 0) return
 
   const target = event.target as Element | null
   if (target?.closest(IGNORE_POINTER_SELECTOR)) return

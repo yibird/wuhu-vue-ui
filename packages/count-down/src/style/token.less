@@ -1,19 +1,22 @@
-/* Self-contained tokens: this package no longer reads theme variables from the app. */
+// Component-scoped tokens. Override on `.w-count-down` to customize appearance.
 .w-count-down {
   --w-count-down-color-text: #0f172a;
+  --w-count-down-color-text-secondary: #475569;
   --w-count-down-font-family: inherit;
   --w-count-down-font-weight-semibold: 600;
-  --w-count-down-color-text-secondary: #475569;
 }
 
-[data-w-theme='dark'] .w-count-down {
+.w-count-down-dark-tokens() {
   --w-count-down-color-text: #e2e8f0;
   --w-count-down-color-text-secondary: #cbd5e1;
 }
 
+[data-w-theme='dark'] .w-count-down {
+  .w-count-down-dark-tokens();
+}
+
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-count-down {
-    --w-count-down-color-text: #e2e8f0;
-    --w-count-down-color-text-secondary: #cbd5e1;
+  :root:not([data-w-theme='light']) .w-count-down {
+    .w-count-down-dark-tokens();
   }
 }

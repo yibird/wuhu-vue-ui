@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, useSlots, type CSSProperties } from 'vue'
+import { computed, ref, toRaw, useId, useSlots, type CSSProperties } from 'vue'
 import type {
   RadialMenuActiveDetails,
   RadialMenuExpose,
@@ -263,7 +263,6 @@ defineExpose<RadialMenuExpose>({
           :width="canvasSize"
           :height="canvasSize"
           :viewBox="`0 0 ${canvasSize} ${canvasSize}`"
-          aria-hidden="true"
         >
           <defs>
             <linearGradient :id="activeGradientId" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -351,6 +350,7 @@ defineExpose<RadialMenuExpose>({
             class="w-radial-menu__indicator"
             :d="indicatorPath"
             :filter="`url(#${glowFilterId})`"
+            aria-hidden="true"
           />
         </svg>
 
@@ -391,7 +391,7 @@ defineExpose<RadialMenuExpose>({
                   <span v-if="isStringIcon(currentItems[idx]!.icon)">{{
                     currentItems[idx]!.icon
                   }}</span>
-                  <component :is="currentItems[idx]!.icon" v-else />
+                  <component :is="toRaw(currentItems[idx]!.icon)" v-else />
                 </span>
                 <span class="w-radial-menu__label">{{ currentItems[idx]!.label }}</span>
               </slot>
@@ -443,7 +443,7 @@ defineExpose<RadialMenuExpose>({
                   "
                 >
                   <span v-if="isStringIcon(subItems[idx]!.icon)">{{ subItems[idx]!.icon }}</span>
-                  <component :is="subItems[idx]!.icon" v-else />
+                  <component :is="toRaw(subItems[idx]!.icon)" v-else />
                 </span>
                 <span v-else-if="!subItems[idx]!.swatch" class="w-radial-menu__sub-label">
                   {{ subItems[idx]!.label }}

@@ -17,7 +17,7 @@ const props = withDefaults(defineProps<FocusCardsProps>(), {
 })
 
 const emit = defineEmits<FocusCardsEmits>()
-const slots = defineSlots<FocusCardsSlots>()
+defineSlots<FocusCardsSlots>()
 
 const rootRef = ref<HTMLElement | null>(null)
 const focusedIndex = ref<number | null>(null)
@@ -53,6 +53,15 @@ watch(focusedIndex, (index) => {
   emit('change', index)
 })
 
+watch(
+  () => props.cards.length,
+  (len) => {
+    if (focusedIndex.value !== null && focusedIndex.value >= len) {
+      focusedIndex.value = null
+    }
+  },
+)
+
 function handleFocusOut(event: FocusEvent) {
   const target = event.relatedTarget
   if (target instanceof Node && rootRef.value?.contains(target)) return
@@ -77,7 +86,7 @@ defineExpose<FocusCardsExpose>({
     class="w-focus-cards"
     :class="props.classes?.root"
     :style="[gridStyle, props.styles?.root]"
-    role="list"
+    role="group"
     aria-label="聚焦卡片"
     @pointerleave="clearFocused"
     @focusout="handleFocusOut"
@@ -86,7 +95,6 @@ defineExpose<FocusCardsExpose>({
       v-for="(card, index) in props.cards"
       :key="card.id ?? card.title"
       type="button"
-      role="listitem"
       class="w-focus-cards__card"
       :class="[props.classes?.card, { 'is-dimmed': isDimmed(index) }]"
       :style="props.styles?.card"

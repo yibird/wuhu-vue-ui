@@ -34,6 +34,7 @@ const panelRef = ref<HTMLElement | null>(null)
 const openId = ref<string | null>(null)
 const selected = reactive<Record<string, string>>({})
 const revealPlaying = ref(props.reveal)
+const isMorphing = ref(false)
 const triggerRefs = new Map<string, HTMLButtonElement>()
 
 /**
@@ -74,6 +75,9 @@ interface ActiveProjection {
 }
 
 let springFrame = 0
+let morphToken = 0
+let unmounted = false
+let listeningDismiss = false
 let activeProjection: ActiveProjection | null = null
 
 function prefersReducedMotion(): boolean {
@@ -109,6 +113,7 @@ function clearShellMorph() {
     springFrame = 0
   }
   activeProjection = null
+  isMorphing.value = false
 
   const shell = shellRef.value
   if (shell) {
@@ -172,6 +177,7 @@ function animateLayoutProjection(shell: HTMLElement, from: SpringBoxState, last:
     evalH,
   }
 
+  isMorphing.value = true
   shell.style.transformOrigin = '50% 50% 0px'
   applyProjectionTransform(
     shell,
@@ -227,12 +233,16 @@ function animateLayoutProjection(shell: HTMLElement, from: SpringBoxState, last:
 
 function setOpenState(next: string | null, after?: () => void) {
   const shell = shellRef.value
+  const token = ++morphToken
   revealPlaying.value = false
 
   if (!shell || prefersReducedMotion()) {
     clearShellMorph()
     openId.value = next
-    void (after ? nextTick(after) : nextTick())
+    void nextTick(() => {
+      if (unmounted || token !== morphToken) return
+      after?.()
+    })
     return
   }
 
@@ -255,6 +265,7 @@ function setOpenState(next: string | null, after?: () => void) {
   openId.value = next
 
   void nextTick(() => {
+    if (unmounted || token !== morphToken || shellRef.value !== shell) return
     const lastRect = shell.getBoundingClientRect()
     after?.()
     if (from.w <= 0 && from.h <= 0 && lastRect.width <= 0 && lastRect.height <= 0) return
@@ -314,14 +325,26 @@ const wrapperStyle = computed<CSSProperties>(() => ({
 const openDirection = computed(() => (props.position === 'top' ? 'bottom' : 'top'))
 
 const openItem = computed(() => props.items.find((item) => item.id === openId.value) ?? null)
+const openSelectedOptionId = computed(() =>
+  openItem.value ? resolvedOption(openItem.value)?.id : undefined,
+)
 
 watch(
   () => props.items,
   (items) => {
+    const validIds = new Set<string>()
     for (const item of items) {
+      validIds.add(item.id)
       if (!(item.id in selected)) {
         selected[item.id] = item.defaultValue ?? item.options[0]?.id ?? ''
       }
+    }
+    for (const key of Object.keys(selected)) {
+      if (!validIds.has(key)) delete selected[key]
+    }
+    if (openId.value !== null && !validIds.has(openId.value)) {
+      clearShellMorph()
+      openId.value = null
     }
   },
   { immediate: true, deep: false },
@@ -330,10 +353,6 @@ watch(
 function resolvedOption(item: NotchItem): NotchOption | undefined {
   const id = item.value ?? selected[item.id]
   return item.options.find((option) => option.id === id) ?? item.options[0]
-}
-
-function isSelected(item: NotchItem, option: NotchOption): boolean {
-  return resolvedOption(item)?.id === option.id
 }
 
 function showValue(item: NotchItem): boolean {
@@ -443,16 +462,35 @@ function handleDocumentKeydown(event: KeyboardEvent) {
   }
 }
 
+function syncDismissListeners(active: boolean) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return
+  if (active && !listeningDismiss) {
+    listeningDismiss = true
+    document.addEventListener('pointerdown', handleDocumentPointerDown)
+    window.addEventListener('keydown', handleDocumentKeydown)
+  } else if (!active && listeningDismiss) {
+    listeningDismiss = false
+    document.removeEventListener('pointerdown', handleDocumentPointerDown)
+    window.removeEventListener('keydown', handleDocumentKeydown)
+  }
+}
+
+watch(
+  () => openId.value !== null,
+  (active) => syncDismissListeners(active),
+)
+
 onMounted(() => {
   if (prefersReducedMotion()) revealPlaying.value = false
-  document.addEventListener('pointerdown', handleDocumentPointerDown)
-  window.addEventListener('keydown', handleDocumentKeydown)
+  if (openId.value !== null) syncDismissListeners(true)
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
+  morphToken += 1
   clearShellMorph()
-  document.removeEventListener('pointerdown', handleDocumentPointerDown)
-  window.removeEventListener('keydown', handleDocumentKeydown)
+  syncDismissListeners(false)
+  triggerRefs.clear()
 })
 
 defineExpose<NotchExpose>({
@@ -479,7 +517,7 @@ defineExpose<NotchExpose>({
     <div
       ref="shellRef"
       class="w-notch__shell"
-      :class="[props.classes?.shell, { 'is-revealed': revealPlaying }]"
+      :class="[props.classes?.shell, { 'is-revealed': revealPlaying, 'is-morphing': isMorphing }]"
       :style="props.styles?.shell"
       @animationend="handleShellAnimationEnd"
     >
@@ -506,9 +544,9 @@ defineExpose<NotchExpose>({
             type="button"
             role="option"
             class="w-notch__option"
-            :class="[props.classes?.option, { 'is-selected': isSelected(openItem, option) }]"
+            :class="[props.classes?.option, { 'is-selected': option.id === openSelectedOptionId }]"
             :style="[{ '--w-notch-option-index': optionIndex }, props.styles?.option]"
-            :aria-selected="isSelected(openItem, option)"
+            :aria-selected="option.id === openSelectedOptionId"
             @click="selectOption(openItem, option)"
           >
             <span class="w-notch__option-main">
@@ -518,7 +556,11 @@ defineExpose<NotchExpose>({
               </span>
               <span class="w-notch__option-label">{{ option.label }}</span>
             </span>
-            <span v-if="isSelected(openItem, option)" class="w-notch__dot" aria-hidden="true" />
+            <span
+              v-if="option.id === openSelectedOptionId"
+              class="w-notch__dot"
+              aria-hidden="true"
+            />
           </button>
         </div>
 

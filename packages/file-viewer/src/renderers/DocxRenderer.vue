@@ -94,7 +94,10 @@ async function parse(): Promise<void> {
 
   if (parsed) {
     await nextTick()
-    scrollToPage(props.page)
+    if (!disposed) {
+      reportedPage = props.page
+      scrollToPage(props.page)
+    }
   }
 }
 
@@ -173,7 +176,11 @@ defineExpose({ print })
 
 watch(
   () => props.page,
-  (page) => scrollToPage(page),
+  (page) => {
+    if (page === reportedPage) return
+    reportedPage = page
+    scrollToPage(page)
+  },
 )
 
 onMounted(parse)

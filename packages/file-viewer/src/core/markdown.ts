@@ -63,7 +63,7 @@ function renderLink(
     base: options.baseUrl,
     allowDataImage: image,
   })
-  if (!safe) return image ? label : label
+  if (!safe) return label
   if (image) {
     return `<img src="${escapeAttribute(safe)}" alt="${escapeAttribute(label)}"${
       title ? ` title="${escapeAttribute(title)}"` : ''
@@ -363,7 +363,7 @@ function renderInline(source: string, options: MarkdownRenderOptions): string {
 
   // Autolinks.
   text = text.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, (_match, url: string) =>
-    store(renderLink(escapeHtml(url), url, undefined, options, false)),
+    store(renderLink(url, url, undefined, options, false)),
   )
 
   text = text.replace(/&lt;([^\s@]+@[^\s@]+\.[^\s@]+)&gt;/g, (_match, address: string) =>

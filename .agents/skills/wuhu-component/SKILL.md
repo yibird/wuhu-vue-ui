@@ -1,6 +1,6 @@
 ---
 name: wuhu-component
-description: 在 wuhu-vue-ui monorepo 中新增一个组件包的完整流程。要从零创建组件、补齐构建/测试/Demo/文档并接入 playground 与 VitePress 时使用。
+description: 在 wuhu-vue-ui monorepo 中新增一个组件包的完整流程。要从零创建组件、补齐构建/测试/Demo/文档并接入 playground 与 Rspress 文档站时使用。
 ---
 
 # 新增组件包完整流程（Wuhu Vue UI）
@@ -128,7 +128,7 @@ describe('WuFoo', () => {
    <demo vue="../../playground/src/demos/<name>-demo.vue" />
    ```
 
-2. 在 `docs/.vitepress/config.ts` 的 `themeConfig.sidebar` 对应分组添加条目。
+2. 侧边栏由 `docs/rspress.config.ts` 自动读取 `playground/src/docs/component-meta.ts` 生成，无需手动重复维护。
 3. 需要展示的静态资源放 `docs/public/`。
 
 ## 8. 更新总览

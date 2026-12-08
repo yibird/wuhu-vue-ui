@@ -103,7 +103,10 @@ function commitPage() {
         </div>
 
         <span
-          v-if="hasPageControls && (capabilities.zoom || capabilities.rotate)"
+          v-if="
+            hasPageControls &&
+            ((allowZoom && capabilities.zoom) || (allowRotate && capabilities.rotate))
+          "
           class="w-file-viewer__divider"
         />
 
@@ -143,7 +146,7 @@ function commitPage() {
         </div>
 
         <span
-          v-if="capabilities.zoom && allowRotate && capabilities.rotate"
+          v-if="allowZoom && capabilities.zoom && allowRotate && capabilities.rotate"
           class="w-file-viewer__divider"
         />
 

@@ -52,7 +52,6 @@ const numberFormatter = computed<Intl.NumberFormat | null>(() => {
 
 const digitGlyphs = computed(() => {
   const fallback = Array.from({ length: 10 }, (_, index) => String(index))
-  if (!numberFormatter.value) return fallback
 
   try {
     const formatter = new Intl.NumberFormat(props.locale, {
@@ -96,6 +95,7 @@ const style = computed(() => ({
 watch(
   () => props.value,
   (value) => {
+    mountRaf.cancel()
     displayValue.value = value
   },
 )

@@ -246,20 +246,32 @@ function updateBar() {
   hasBothAxes.value = wrap.scrollWidth > wrap.clientWidth && wrap.scrollHeight > wrap.clientHeight
 
   const trackHeight = trackLength('Y')
-  cachedTrackHeight = trackHeight
-  cachedTrackWidth = trackLength('X')
   const trackWidth = trackLength('X')
+  cachedTrackHeight = trackHeight
+  cachedTrackWidth = trackWidth
 
-  const originalHeight = trackHeight ** 2 / wrap.scrollHeight
-  const originalWidth = trackWidth ** 2 / wrap.scrollWidth
-  const height = Math.max(originalHeight, MIN_THUMB_SIZE)
-  const width = Math.max(originalWidth, MIN_THUMB_SIZE)
+  if (trackHeight > 0 && wrap.scrollHeight > 0) {
+    const originalHeight = trackHeight ** 2 / wrap.scrollHeight
+    const height = Math.max(originalHeight, MIN_THUMB_SIZE)
+    const rawRatioY =
+      originalHeight / (trackHeight - originalHeight) / (height / (trackHeight - height))
+    ratioY.value = Number.isFinite(rawRatioY) && rawRatioY > 0 ? rawRatioY : 1
+    sizeHeight.value = height + GAP < trackHeight ? `${height}px` : ''
+  } else {
+    ratioY.value = 1
+    sizeHeight.value = ''
+  }
 
-  ratioY.value = originalHeight / (trackHeight - originalHeight) / (height / (trackHeight - height))
-  ratioX.value = originalWidth / (trackWidth - originalWidth) / (width / (trackWidth - width))
-
-  sizeHeight.value = height + GAP < trackHeight ? `${height}px` : ''
-  sizeWidth.value = width + GAP < trackWidth ? `${width}px` : ''
+  if (trackWidth > 0 && wrap.scrollWidth > 0) {
+    const originalWidth = trackWidth ** 2 / wrap.scrollWidth
+    const width = Math.max(originalWidth, MIN_THUMB_SIZE)
+    const rawRatioX = originalWidth / (trackWidth - originalWidth) / (width / (trackWidth - width))
+    ratioX.value = Number.isFinite(rawRatioX) && rawRatioX > 0 ? rawRatioX : 1
+    sizeWidth.value = width + GAP < trackWidth ? `${width}px` : ''
+  } else {
+    ratioX.value = 1
+    sizeWidth.value = ''
+  }
 
   if (cursorInside) syncBarVisibility()
 }
@@ -281,9 +293,13 @@ function reportEdge(
 ) {
   const opposite = OPPOSITE_DIRECTION[direction]
 
-  if (arrivedStates[direction] && !endState[direction]) {
-    endState[direction] = true
-    emit('end', direction)
+  if (arrivedStates[direction]) {
+    if (!endState[direction]) {
+      endState[direction] = true
+      emit('end', direction)
+    }
+  } else {
+    endState[direction] = false
   }
   if (!arrivedStates[opposite]) endState[opposite] = false
 }
@@ -299,10 +315,15 @@ function handleScroll() {
   wrapScrollTop = wrap.scrollTop
   wrapScrollLeft = wrap.scrollLeft
 
+  const canScrollY = wrap.scrollHeight > wrap.clientHeight
+  const canScrollX = wrap.scrollWidth > wrap.clientWidth
   const arrivedStates: Record<ScrollbarDirection, boolean> = {
-    bottom: wrapScrollTop + wrap.clientHeight >= wrap.scrollHeight,
+    bottom: canScrollY && wrapScrollTop + wrap.clientHeight >= wrap.scrollHeight - 1,
     top: wrapScrollTop <= 0 && prevTop !== 0,
-    right: wrapScrollLeft + wrap.clientWidth >= wrap.scrollWidth && prevLeft !== wrapScrollLeft,
+    right:
+      canScrollX &&
+      wrapScrollLeft + wrap.clientWidth >= wrap.scrollWidth - 1 &&
+      prevLeft !== wrapScrollLeft,
     left: wrapScrollLeft <= 0 && prevLeft !== 0,
   }
 
@@ -329,8 +350,8 @@ function scrollTo(arg1: unknown, arg2?: number) {
 
   if (typeof arg1 === 'object' && arg1 !== null) {
     wrap.scrollTo(arg1 as ScrollToOptions)
-  } else if (typeof arg1 === 'number' && typeof arg2 === 'number') {
-    wrap.scrollTo(arg1, arg2)
+  } else if (typeof arg1 === 'number') {
+    wrap.scrollTo(arg1, arg2 ?? 0)
   }
 }
 
@@ -363,7 +384,7 @@ function handleTrackMouseDown(axis: 'X' | 'Y', event: MouseEvent) {
 
 function handleThumbMouseDown(axis: 'X' | 'Y', event: MouseEvent) {
   event.stopPropagation()
-  if (event.ctrlKey || [1, 2].includes(event.button)) return
+  if (event.ctrlKey || event.button !== 0) return
 
   window.getSelection()?.removeAllRanges()
   startDrag(axis)
@@ -401,6 +422,14 @@ function preventSelection(event: Event) {
   event.preventDefault()
 }
 
+function removeDragListeners() {
+  document.removeEventListener('mousemove', handleDocumentMouseMove)
+  document.removeEventListener('mouseup', handleDocumentMouseUp)
+  document.removeEventListener('selectstart', preventSelection)
+  window.removeEventListener('blur', handleDocumentMouseUp)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+}
+
 function handleDocumentMouseMove(event: MouseEvent) {
   if (!cursorDown || !draggingAxis) return
 
@@ -411,7 +440,7 @@ function handleDocumentMouseMove(event: MouseEvent) {
   if (!wrap || !bar || !thumb) return
 
   const prevPage = thumbState[axis]
-  if (!prevPage) return
+  if (prevPage === undefined) return
 
   const info = barInfo(axis)
   const offset = (bar.getBoundingClientRect()[info.direction] - event[info.client]) * -1
@@ -431,13 +460,9 @@ function handleDocumentMouseUp() {
   cursorDown = false
   draggingAxis = null
   dragging.value = null
-  if (axis) thumbState[axis] = 0
+  if (axis) thumbState[axis] = undefined
 
-  document.removeEventListener('mousemove', handleDocumentMouseMove)
-  document.removeEventListener('mouseup', handleDocumentMouseUp)
-  document.removeEventListener('selectstart', preventSelection)
-  window.removeEventListener('blur', handleDocumentMouseUp)
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  removeDragListeners()
 
   if (cursorLeave) {
     visibleX.value = false
@@ -454,8 +479,8 @@ function handleRootMouseEnter() {
 function handleRootMouseLeave() {
   cursorInside = false
   cursorLeave = true
-  visibleX.value = cursorDown
-  visibleY.value = cursorDown
+  visibleX.value = cursorDown && !!sizeWidth.value
+  visibleY.value = cursorDown && !!sizeHeight.value
 }
 
 function stopResizeObservers() {
@@ -503,16 +528,13 @@ onActivated(() => {
   if (!wrap) return
   wrap.scrollTop = wrapScrollTop
   wrap.scrollLeft = wrapScrollLeft
+  updatePosition()
 })
 
 onBeforeUnmount(() => {
   stopResizeObservers()
   cancelBarScroll()
-  document.removeEventListener('mousemove', handleDocumentMouseMove)
-  document.removeEventListener('mouseup', handleDocumentMouseUp)
-  document.removeEventListener('selectstart', preventSelection)
-  window.removeEventListener('blur', handleDocumentMouseUp)
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  removeDragListeners()
 })
 
 defineExpose({

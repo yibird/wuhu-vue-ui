@@ -76,8 +76,7 @@
       background-color var(--w-scrollbar-duration-fast) var(--w-scrollbar-easing-standard),
       opacity var(--w-scrollbar-duration-fast) var(--w-scrollbar-easing-standard);
 
-    &:hover,
-    &.is-dragging {
+    &:hover {
       background-color: var(--w-scrollbar-scrollbar-thumb-hover);
       opacity: var(--w-scrollbar-scrollbar-hover-opacity);
     }
@@ -87,5 +86,11 @@
       opacity: 1;
       transition: none;
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-scrollbar__thumb {
+    transition: none;
   }
 }

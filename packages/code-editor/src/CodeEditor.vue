@@ -139,7 +139,10 @@ function createEditor(api: MonacoApi) {
   }
 
   editor.value = instance
-  appliedOptions = { ...props.options, readOnly: readOnlyState.value }
+  appliedOptions = cloneOptionValue({ ...props.options, readOnly: readOnlyState.value }) as Record<
+    string,
+    unknown
+  >
 
   disposables = [
     instance.onDidChangeModelContent(handleContentChange),
@@ -147,6 +150,7 @@ function createEditor(api: MonacoApi) {
     instance.onDidBlurEditorText(() => emit('blur')),
   ]
 
+  loading.value = false
   emit('ready', instance)
 }
 
@@ -177,7 +181,6 @@ async function load(): Promise<void> {
     if (destroyed || token !== loadToken) return
 
     createEditor(monacoApi)
-    loading.value = false
   } catch (cause) {
     if (destroyed || token !== loadToken) return
 
@@ -238,18 +241,22 @@ function getValue(): string {
  * receives streaming or polled updates.
  */
 function replaceContent(instance: MonacoEditor.IStandaloneCodeEditor, next: string) {
-  const model = instance.getModel()
+  const textModel = instance.getModel()
   // Minimal test doubles only implement getValue/setValue; real Monaco models
   // always expose getFullModelRange.
   if (
-    !model ||
-    typeof model.getFullModelRange !== 'function' ||
-    typeof model.pushEditOperations !== 'function'
+    !textModel ||
+    typeof textModel.getFullModelRange !== 'function' ||
+    typeof textModel.pushEditOperations !== 'function'
   ) {
     instance.setValue(next)
     return
   }
-  model.pushEditOperations([], [{ range: model.getFullModelRange(), text: next }], () => null)
+  textModel.pushEditOperations(
+    [],
+    [{ range: textModel.getFullModelRange(), text: next }],
+    () => null,
+  )
 }
 
 function setValue(value: string) {
@@ -305,6 +312,38 @@ watch(
 
 let appliedOptions: Record<string, unknown> = {}
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  const proto = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
+function cloneOptionValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cloneOptionValue)
+  if (isPlainObject(value)) {
+    const copy: Record<string, unknown> = {}
+    for (const key in value) copy[key] = cloneOptionValue(value[key])
+    return copy
+  }
+  return value
+}
+
+function optionsEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => optionsEqual(item, b[index]))
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const keysA = Object.keys(a)
+    const keysB = Object.keys(b)
+    if (keysA.length !== keysB.length) return false
+    return keysA.every(
+      (key) => Object.prototype.hasOwnProperty.call(b, key) && optionsEqual(a[key], b[key]),
+    )
+  }
+  return false
+}
+
 /** Sends only the option keys that actually changed to Monaco. */
 function syncOptions() {
   const instance = editor.value
@@ -313,12 +352,12 @@ function syncOptions() {
   const next = { ...props.options, readOnly: readOnlyState.value } as Record<string, unknown>
   const changed: Record<string, unknown> = {}
   for (const key in next) {
-    if (next[key] !== appliedOptions[key]) changed[key] = next[key]
+    if (!optionsEqual(next[key], appliedOptions[key])) changed[key] = next[key]
   }
   for (const key in appliedOptions) {
     if (!(key in next)) changed[key] = undefined
   }
-  appliedOptions = next
+  appliedOptions = cloneOptionValue(next) as Record<string, unknown>
   if (!Object.keys(changed).length) return
 
   type UpdateOptions = Parameters<MonacoEditor.IStandaloneCodeEditor['updateOptions']>[0]

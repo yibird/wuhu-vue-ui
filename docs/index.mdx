@@ -1,0 +1,40 @@
+---
+pageType: home
+
+hero:
+  name: Wuhu Vue UI
+  text: 为复杂业务而生的 Vue 3 组件库
+  tagline: 43 个独立组件包，按需引入、互不耦合。严格 TypeScript、组件级设计令牌与完整键盘无障碍内建。
+  image:
+    src: /logo.svg
+    alt: Wuhu Vue UI
+  actions:
+    - theme: brand
+      text: 快速开始
+      link: /guide/getting-started
+    - theme: alt
+      text: 浏览组件
+      link: /components/scrollbar
+
+features:
+  - icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5 12 12l8-4.5L12 3Z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5 12 21l8-4.5"/></svg>'
+    title: 独立组件包
+    details: 43 个组件独立发布、按需引入，零跨包隐式耦合，升级与替换都更可控。
+    span: 3
+  - icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9-3 3 3 3"/><path d="m16 9 3 3-3 3"/><path d="m13.5 6-3 12"/></svg>'
+    title: TypeScript 优先
+    details: Props、事件、插槽与实例方法均提供完整类型声明，严格模式无隐式 any。
+    span: 3
+  - icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 8.5 17 12l-5 3.5"/></svg>'
+    title: 设计令牌驱动
+    details: 隔离的 --w-<component>-* 令牌与亮 / 暗双模式，覆盖任意节点即可定制品牌。
+    span: 3
+  - icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10h2m2 0h2m2 0h2M7 14h10"/></svg>'
+    title: 可访问性内建
+    details: 键盘导航、ARIA 语义关系、焦点恢复与高对比度模式均在组件内妥善处理。
+    span: 3
+---
+
+import { HomeCatalog } from './theme/HomeCatalog'
+
+<HomeCatalog />

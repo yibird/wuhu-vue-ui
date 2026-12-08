@@ -34,6 +34,7 @@
   .w-notch-light-tokens();
 
   --w-notch-radius: 14px;
+  --w-notch-z-index: 1100;
   --w-notch-duration: 160ms;
   --w-notch-easing: cubic-bezier(0.2, 0, 0, 1);
   --w-notch-swap-duration: 150ms;
@@ -43,14 +44,17 @@
   --w-notch-option-stagger: 45ms;
 }
 
-[data-w-theme='dark'] .w-notch,
-[data-theme='dark'] .w-notch,
-.dark .w-notch {
+.w-notch.is-dark,
+.w-notch[data-theme='dark'],
+.w-notch[data-w-theme='dark'],
+[data-w-theme='dark'] .w-notch:not(.is-light),
+[data-theme='dark'] .w-notch:not(.is-light),
+.dark .w-notch:not(.is-light) {
   .w-notch-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']):not([data-theme='light']) .w-notch {
+  :root:not([data-w-theme='light']):not([data-theme='light']) .w-notch:not(.is-light) {
     .w-notch-dark-tokens();
   }
 }

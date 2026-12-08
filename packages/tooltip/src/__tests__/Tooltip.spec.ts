@@ -209,4 +209,18 @@ describe('Tooltip', () => {
 
     wrapper.unmount()
   })
+
+  it('emits update:open(false) on Escape when mounted in controlled open state', async () => {
+    const wrapper = mount(Tooltip, {
+      props: { content: '受控提示', open: true },
+      slots: { default: '<button type="button">触发</button>' },
+    })
+
+    await nextTick()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+    wrapper.unmount()
+  })
 })

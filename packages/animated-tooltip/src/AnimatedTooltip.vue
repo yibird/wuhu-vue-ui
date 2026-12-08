@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePrefersReducedMotion } from '@wuhu-vue-ui/core'
 import { Tooltip } from '@wuhu-vue-ui/tooltip'
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, shallowReactive, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type {
   AnimatedTooltipEmits,
@@ -26,15 +26,16 @@ const emit = defineEmits<AnimatedTooltipEmits>()
 
 defineSlots<AnimatedTooltipSlots>()
 
-const itemRefs = ref<(HTMLElement | null)[]>([])
+const itemRefs = shallowReactive<(HTMLElement | null)[]>([])
 const failedImages = reactive<Record<string, boolean>>({})
 const hoverIndex = ref(-1)
 const focusIndex = ref(-1)
 /**
  * Snapshot each item's last spring transform so a leaving tooltip keeps its
  * exact tilt & position while another avatar immediately starts a new spring.
+ * Plain Map avoids triggering an extra reactive flush on every 60fps spring frame.
  */
-const frozenTransforms = reactive<Record<number, string>>({})
+const frozenTransforms = new Map<AnimatedTooltipItem['id'], string>()
 
 const prefersReducedMotion = usePrefersReducedMotion()
 let pointerFocusing = false
@@ -65,18 +66,37 @@ const liveTransform = computed(() => {
 })
 
 watch(liveTransform, (value) => {
-  if (activeIndex.value >= 0) {
-    frozenTransforms[activeIndex.value] = value
+  const index = activeIndex.value
+  const item = index >= 0 ? items.value[index] : undefined
+  if (item) {
+    frozenTransforms.set(item.id, value)
   }
 })
 
 watch(activeIndex, (nextIndex) => {
+  if (nextIndex < 0) {
+    spring.stop()
+  }
   const nextItem = nextIndex >= 0 ? (items.value[nextIndex] ?? null) : null
   emit('active-change', nextItem, nextIndex)
 })
 
+watch(items, (nextItems) => {
+  itemRefs.length = nextItems.length
+  const validIds = new Set(nextItems.map((item) => item.id))
+  for (const id of frozenTransforms.keys()) {
+    if (!validIds.has(id)) frozenTransforms.delete(id)
+  }
+  if (hoverIndex.value >= nextItems.length || nextItems[hoverIndex.value]?.disabled) {
+    hoverIndex.value = -1
+  }
+  if (focusIndex.value >= nextItems.length || nextItems[focusIndex.value]?.disabled) {
+    focusIndex.value = -1
+  }
+})
+
 function setItemRef(el: Element | ComponentPublicInstance | null, index: number) {
-  itemRefs.value[index] = el instanceof HTMLElement ? el : null
+  itemRefs[index] = el instanceof HTMLElement ? el : null
 }
 
 function isActive(index: number): boolean {
@@ -108,7 +128,7 @@ function initialsOf(name: string): string {
 }
 
 function pointerOffsetNormalized(event: PointerEvent, index: number): number {
-  const element = itemRefs.value[index]
+  const element = itemRefs[index]
   if (!element) return 0
   const rect = element.getBoundingClientRect()
   const halfWidth = rect.width / 2
@@ -177,8 +197,8 @@ function handleBlur(index: number) {
   }
 }
 
-function handleTooltipOpenChange(open: boolean) {
-  if (!open) {
+function handleTooltipOpenChange(open: boolean, index: number) {
+  if (!open && activeIndex.value === index) {
     hoverIndex.value = -1
     focusIndex.value = -1
   }
@@ -189,14 +209,10 @@ function handleSelect(item: AnimatedTooltipItem, event: Event) {
   emit('select', item, event)
 }
 
-function cardStyle(index: number): Record<string, string> {
-  const transform = isActive(index) ? liveTransform.value : (frozenTransforms[index] ?? '')
+function cardStyle(item: AnimatedTooltipItem, index: number): Record<string, string> {
+  const transform = isActive(index) ? liveTransform.value : (frozenTransforms.get(item.id) ?? '')
   return transform ? { transform } : {}
 }
-
-onBeforeUnmount(() => {
-  spring.stop()
-})
 </script>
 
 <template>
@@ -246,13 +262,13 @@ onBeforeUnmount(() => {
         :offset="offset"
         :arrow="false"
         :teleport-to="teleportTo"
-        @update:open="handleTooltipOpenChange"
+        @update:open="handleTooltipOpenChange($event, index)"
       >
         <template #content>
           <div
             class="w-animated-tooltip__card"
             :class="{ 'is-animating': isActive(index) && spring.isAnimating.value }"
-            :style="cardStyle(index)"
+            :style="cardStyle(item, index)"
           >
             <template v-if="showGlow">
               <span

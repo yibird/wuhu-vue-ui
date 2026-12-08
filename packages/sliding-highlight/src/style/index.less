@@ -24,7 +24,7 @@
     height var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-emphasized),
     opacity var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-standard),
     filter var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-standard);
-  will-change: transform, width, height;
+  will-change: transform;
 }
 
 .w-sliding-highlight-enter-from,
@@ -55,4 +55,17 @@
   height: 100%;
   background-color: var(--w-sliding-highlight-bg, rgba(79, 70, 229, 0.16));
   border-radius: var(--w-sliding-highlight-radius, 8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.w-sliding-highlight__container),
+  .w-sliding-highlight-enter-active,
+  .w-sliding-highlight-leave-active {
+    transition: none;
+  }
+
+  .w-sliding-highlight-enter-from,
+  .w-sliding-highlight-leave-to {
+    filter: none;
+  }
 }

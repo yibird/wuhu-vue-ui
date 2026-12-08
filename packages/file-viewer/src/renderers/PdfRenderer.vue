@@ -51,8 +51,13 @@ interface PdfDocument {
   destroy?: () => Promise<void> | void
 }
 
+interface PdfLoadingTask {
+  promise: Promise<PdfDocument>
+  destroy?: () => Promise<void> | void
+}
+
 interface PdfjsModule {
-  getDocument(options: Record<string, unknown>): { promise: Promise<PdfDocument> }
+  getDocument(options: Record<string, unknown>): PdfLoadingTask
   GlobalWorkerOptions?: { workerSrc?: string }
   Util?: { transform?: (m1: number[], m2: number[]) => number[] }
 }
@@ -92,6 +97,8 @@ const renderError = ref('')
 const pageWidth = ref(0)
 const pageHeight = ref(0)
 let bytes: Uint8Array | undefined
+let activeLoadingTask: PdfLoadingTask | undefined
+let loadToken = 0
 let renderTask: PdfRenderTask | undefined
 let renderToken = 0
 let destroyed = false
@@ -137,12 +144,16 @@ function emitReady(
 }
 
 async function load(): Promise<void> {
+  const token = ++loadToken
   loading.value = true
   renderError.value = ''
+  void activeLoadingTask?.destroy?.()
+  activeLoadingTask = undefined
   try {
     bytes ??= new Uint8Array(await props.source.getArrayBuffer())
+    if (destroyed || token !== loadToken) return
     const module = await resolvePdfjs()
-    if (destroyed) return
+    if (destroyed || token !== loadToken) return
 
     if (!module) {
       nativeMode.value = true
@@ -163,13 +174,17 @@ async function load(): Promise<void> {
       data: bytes.slice(0),
       ...(hadPassword ? { password: password.value } : {}),
     })
+    activeLoadingTask = loadingTask
     const document = await loadingTask.promise
-    if (destroyed) {
+    if (activeLoadingTask === loadingTask) activeLoadingTask = undefined
+    if (destroyed || token !== loadToken) {
       await document.destroy?.()
       return
     }
 
+    const previous = pdfDocument.value
     pdfDocument.value = document
+    if (previous && previous !== document) void previous.destroy?.()
     pageCount.value = document.numPages
     passwordRequired.value = false
     passwordIncorrect.value = false
@@ -177,9 +192,10 @@ async function load(): Promise<void> {
     nativeMode.value = false
     emitReady(document.numPages, { zoom: true, rotate: true, paged: true, print: true })
     await nextTick()
+    if (destroyed || token !== loadToken) return
     await renderPage()
   } catch (cause) {
-    if (destroyed) return
+    if (destroyed || token !== loadToken) return
     const name =
       cause && typeof cause === 'object' && 'name' in cause
         ? String((cause as { name: unknown }).name)
@@ -213,11 +229,12 @@ async function renderTextLayer(
   page: PdfPage,
   viewport: PdfViewport,
   module: PdfjsModule,
+  token: number,
 ): Promise<void> {
   const container = textLayerRef.value
   if (!container) return
   const content = await page.getTextContent()
-  if (destroyed) return
+  if (destroyed || token !== renderToken) return
 
   container.innerHTML = ''
   container.style.width = `${viewport.width}px`
@@ -292,7 +309,7 @@ async function renderPage(): Promise<void> {
     if (token !== renderToken || destroyed) return
 
     if (module && props.options.pdf?.textLayer !== false) {
-      await renderTextLayer(page, viewport, module)
+      await renderTextLayer(page, viewport, module, token)
     }
   } catch (cause) {
     const name =
@@ -326,7 +343,12 @@ watch(
 onMounted(load)
 onBeforeUnmount(() => {
   destroyed = true
+  loadToken += 1
+  renderToken += 1
   renderTask?.cancel?.()
+  void activeLoadingTask?.destroy?.()
+  activeLoadingTask = undefined
+  bytes = undefined
   const document = pdfDocument.value
   pdfDocument.value = undefined
   void document?.destroy?.()

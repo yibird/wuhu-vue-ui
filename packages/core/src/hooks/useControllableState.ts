@@ -32,7 +32,8 @@ export interface UseControllableStateReturn<T> {
 export function useControllableState<T>(
   options: UseControllableStateOptions<T>,
 ): UseControllableStateReturn<T> {
-  const internal = ref(options.defaultValue) as Ref<T>
+  const initial = options.normalize ? options.normalize(options.defaultValue) : options.defaultValue
+  const internal = ref(initial) as Ref<T>
   const isControlled = computed(() => toValue(options.value) !== undefined)
 
   const value = computed<T>(() => {

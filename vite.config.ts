@@ -35,7 +35,14 @@ export default defineConfig({
       'typescript/no-explicit-any': 'off',
       'unicorn/no-array-sort': 'off',
     },
-    ignorePatterns: ['**/dist/**', '**/node_modules/**', 'playground/dist/**', 'pnpm-lock.yaml'],
+    ignorePatterns: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '**/.rspress/**',
+      'docs/doc_build/**',
+      'playground/dist/**',
+      'pnpm-lock.yaml',
+    ],
   },
 
   fmt: {

@@ -53,6 +53,7 @@ const rect = shallowRef<SlidingHighlightRect>({
 
 let resizeObserver: ResizeObserver | undefined
 let mutationObserver: MutationObserver | undefined
+let listeningWindow = false
 
 /**
  * ul 容器内的高亮块必须渲染为 li，避免产生非法子元素
@@ -116,8 +117,9 @@ const measure = () => {
   }
   // getBoundingClientRect 会包含祖先 transform 的缩放,而内联定位使用局部 px,
   // 因此先把视觉尺寸换算回未缩放坐标。
-  const scaleX = root.offsetWidth > 0 ? rootRect.width / root.offsetWidth : 1
-  const scaleY = root.offsetHeight > 0 ? rootRect.height / root.offsetHeight : 1
+  const scaleX = root.offsetWidth > 0 && rootRect.width > 0 ? rootRect.width / root.offsetWidth : 1
+  const scaleY =
+    root.offsetHeight > 0 && rootRect.height > 0 ? rootRect.height / root.offsetHeight : 1
   // 绝对定位包含块是 padding box,clientLeft/clientTop 即根元素边框宽度,需从 border box 原点修正
   const offsetX = (itemRect.left - rootRect.left) / scaleX - root.clientLeft
   const offsetY = (itemRect.top - rootRect.top) / scaleY - root.clientTop
@@ -172,7 +174,21 @@ const isPillNode = (node: Node) =>
  * necessarily changing any observed box size. The pill's own mutations are
  * ignored to avoid a measure/render feedback loop.
  */
+const syncWindowListeners = (active: boolean) => {
+  if (typeof window === 'undefined') return
+  if (active && !listeningWindow) {
+    listeningWindow = true
+    window.addEventListener('resize', scheduleMeasure, { passive: true })
+    window.addEventListener('scroll', scheduleMeasure, { passive: true, capture: true })
+  } else if (!active && listeningWindow) {
+    listeningWindow = false
+    window.removeEventListener('resize', scheduleMeasure)
+    window.removeEventListener('scroll', scheduleMeasure, true)
+  }
+}
+
 const handleMutations = (records: MutationRecord[]) => {
+  if (!hoveredElement.value) return
   const relevant = records.some((record) =>
     [...record.addedNodes, ...record.removedNodes].some((node) => !isPillNode(node)),
   )
@@ -184,12 +200,15 @@ const handleMutations = (records: MutationRecord[]) => {
 
 const highlight = (element: HTMLElement) => {
   const root = rootRef.value
-  if (!root || !root.contains(element)) return
+  if (!root || element === root || element.matches(PILL_SELECTOR) || !root.contains(element)) return
 
   if (element !== hoveredElement.value) {
     const wasHidden = hoveredElement.value === null
     hoveredElement.value = element
-    if (wasHidden) syncObservers()
+    if (wasHidden) {
+      syncObservers()
+      syncWindowListeners(true)
+    }
   }
 
   measure()
@@ -198,8 +217,10 @@ const highlight = (element: HTMLElement) => {
 const clear = () => {
   if (hoveredElement.value === null) return
 
+  measureRaf.cancel()
   hoveredElement.value = null
   syncObservers()
+  syncWindowListeners(false)
 }
 
 const onPointerover = (event: PointerEvent) => {
@@ -228,12 +249,6 @@ onMounted(() => {
     mutationObserver = new MutationObserver(handleMutations)
     mutationObserver.observe(root, { childList: true })
   }
-
-  window.addEventListener('resize', scheduleMeasure, { passive: true })
-  window.addEventListener('scroll', scheduleMeasure, {
-    passive: true,
-    capture: true,
-  })
 })
 
 watch(
@@ -249,8 +264,7 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   mutationObserver?.disconnect()
   mutationObserver = undefined
-  window.removeEventListener('resize', scheduleMeasure)
-  window.removeEventListener('scroll', scheduleMeasure, true)
+  syncWindowListeners(false)
   measureRaf.cancel()
 })
 </script>

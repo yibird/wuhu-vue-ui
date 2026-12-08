@@ -27,8 +27,10 @@ const collapsed = ref(false)
 </template>
 ```
 
-::: tip 折叠与内边距
+:::tip{title="折叠与内边距"}
+
 `ViewHeader` 折叠时只会把内部内容收缩到 0，不会清除组件根节点上的 `padding` / `border`。因此可折叠场景下不要把内边距、边框和背景直接写在 `ViewHeader` 根节点上，而是放到默认插槽的内层容器中，这样才能完整收起。
+
 :::
 
 ## 自定义间距

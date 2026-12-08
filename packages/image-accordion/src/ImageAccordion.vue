@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<ImageAccordionProps>(), {
 })
 
 const emit = defineEmits<ImageAccordionEmits>()
-const slots = defineSlots<ImageAccordionSlots>()
+defineSlots<ImageAccordionSlots>()
 
 /** Extra width the active panel can claim beyond its base flex-grow of 1. */
 const GROWTH = 8
@@ -80,6 +80,16 @@ function collapse() {
 watch(activeIndex, (index) => {
   emit('change', index)
 })
+
+watch(
+  () => props.items.length,
+  (len) => {
+    itemRefs.length = len
+    if (activeIndex.value !== null && activeIndex.value >= len) {
+      activeIndex.value = null
+    }
+  },
+)
 
 function setItemRef(element: Element | null, index: number) {
   itemRefs[index] = element instanceof HTMLButtonElement ? element : null

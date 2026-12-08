@@ -26,7 +26,7 @@ export function useViewerFullscreen(options: UseViewerFullscreenOptions) {
       options.onFullscreenChange(true)
       return
     }
-    if (!pseudoFullscreen.value) {
+    if (!pseudoFullscreen.value && isFullscreen.value) {
       isFullscreen.value = false
       options.onFullscreenChange(false)
     }

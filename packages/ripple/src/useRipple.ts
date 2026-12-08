@@ -13,7 +13,15 @@ function isKeyboardActivation(event: Event): boolean {
   return event.type === 'click' && (event as MouseEvent).detail === 0
 }
 
-interface RippleHandle {
+function isReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+export interface RippleHandle {
   wave: HTMLElement
   dispose: () => void
 }
@@ -23,13 +31,13 @@ interface RippleHandle {
  * node, its listener and its fallback timer. `onDispose` runs for every path
  * (animation end, fallback timeout or manual disposal).
  */
-function spawnRipple(
+export function spawnRipple(
   element: HTMLElement,
   event: Event | undefined,
   options: RippleOptions,
   onDispose?: () => void,
 ): RippleHandle | null {
-  if (options.disabled) return null
+  if (options.disabled || isReducedMotion()) return null
   if (!element || typeof element.ownerDocument === 'undefined') return null
 
   const duration = resolveDuration(options.duration)

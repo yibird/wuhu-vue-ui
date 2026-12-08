@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useData } from 'vitepress'
+import { useDocsTheme } from '../use-docs-theme'
 import { FileViewer } from '@wuhu-vue-ui/file-viewer'
 
-const { isDark } = useData()
+const { isDark } = useDocsTheme()
 const viewerTheme = computed(() => (isDark.value ? 'dark' : 'light'))
 const markdownOptions = { markdown: { baseUrl: '/samples/' } }
 </script>

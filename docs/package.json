@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vitepress dev --port 9191",
-    "build": "vitepress build",
-    "preview": "vitepress preview",
+    "dev": "rspress dev --host 127.0.0.1 --port 9191",
+    "build": "rspress build",
+    "preview": "rspress preview --host 127.0.0.1 --port 9191",
     "predev": "node ../scripts/generate-file-viewer-samples.mjs --docs-only",
     "prebuild": "node ../scripts/generate-file-viewer-samples.mjs --docs-only"
   },
@@ -49,8 +49,13 @@
     "vue": "^3.5.44"
   },
   "devDependencies": {
-    "vitepress": "1.6.4",
-    "vitepress-demo-plugin": "1.8.0",
-    "vitepress-plugin-group-icons": "1.8.1"
+    "@rsbuild/plugin-less": "^2.2.0",
+    "@rsbuild/plugin-vue": "^2.0.1",
+    "@rspress/core": "^2.1.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "monaco-editor": "^0.57.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

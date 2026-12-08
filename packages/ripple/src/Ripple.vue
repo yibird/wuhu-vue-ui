@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { ref } from 'vue'
 import type { RippleOptions, RippleProps } from './types'
-import { createRipple } from './useRipple'
+import { useRipple } from './useRipple'
 
 const props = withDefaults(defineProps<RippleProps>(), {
   color: 'currentColor',
@@ -12,7 +12,12 @@ const props = withDefaults(defineProps<RippleProps>(), {
   tag: 'span',
 })
 
+defineSlots<{
+  default?: () => unknown
+}>()
+
 const root = ref<HTMLElement | null>(null)
+const { createRipple } = useRipple()
 
 function rippleOptions(): RippleOptions {
   return {
@@ -26,6 +31,7 @@ function rippleOptions(): RippleOptions {
 
 function handlePointerDown(event: PointerEvent) {
   if (props.trigger !== 'pointerdown' || !root.value) return
+  if (event.pointerType === 'mouse' && event.button !== 0) return
   createRipple(root.value, event, rippleOptions())
 }
 
@@ -37,10 +43,6 @@ function handleClick(event: MouseEvent) {
     createRipple(root.value, event, rippleOptions())
   }
 }
-
-onBeforeUnmount(() => {
-  root.value?.querySelectorAll('.w-ripple__wave').forEach((node) => node.remove())
-})
 </script>
 
 <template>

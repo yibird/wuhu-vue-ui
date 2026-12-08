@@ -4,6 +4,7 @@ import {
   onBeforeUnmount,
   onErrorCaptured,
   ref,
+  shallowRef,
   watch,
   type CSSProperties,
   type ComponentPublicInstance,
@@ -80,7 +81,7 @@ defineSlots<{
 }>()
 
 const rootRef = ref<HTMLElement>()
-const rendererRef = ref<ComponentPublicInstance & { print?: () => boolean | void }>()
+const rendererRef = shallowRef<ComponentPublicInstance & { print?: () => boolean | void }>()
 const showInfo = ref(false)
 const capabilities = ref<FileViewerCapabilities>({
   zoom: false,

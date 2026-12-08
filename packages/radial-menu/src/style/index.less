@@ -11,7 +11,7 @@
   -webkit-user-select: none;
   touch-action: none;
   outline: none;
-  font-family: var(--w-font-sans, inherit);
+  font-family: var(--w-font-family, inherit);
 
   &.is-floating {
     position: fixed;
@@ -205,12 +205,7 @@
   pointer-events: none;
 }
 
-.w-radial-menu__overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
+.w-radial-menu__overlay,
 .w-radial-menu__ring-overlay {
   position: absolute;
   inset: 0;
@@ -603,6 +598,7 @@
   .w-radial-menu__sector-path,
   .w-radial-menu__sub-path,
   .w-radial-menu__item-content,
+  .w-radial-menu__icon,
   .w-radial-menu__hub {
     transition: none !important;
   }

@@ -23,19 +23,6 @@ function buildSearchHaystack(item: CommandMenuItem): string {
   return haystack.toLowerCase()
 }
 
-/**
- * Default matcher: every whitespace-separated token must appear somewhere in
- * the label, description, or keywords (case-insensitive).
- */
-export function defaultCommandFilter(item: CommandMenuItem, search: string): boolean {
-  const haystack = buildSearchHaystack(item)
-  const tokens = search.split(/\s+/)
-  for (let index = 0; index < tokens.length; index += 1) {
-    if (!haystack.includes(tokens[index]!)) return false
-  }
-  return true
-}
-
 export interface UseCommandFilterOptions {
   items: () => CommandMenuItem[]
   query: Ref<string>

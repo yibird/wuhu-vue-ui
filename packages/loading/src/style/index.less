@@ -1,12 +1,6 @@
 @import './token.less';
 
 .w-loading {
-  --w-loading-primary: var(--w-loading-color-primary);
-  --w-loading-size: 40px;
-  --w-loading-radius: var(--w-loading-radius-md);
-  /* Keep page context visible behind the fullscreen mask. */
-  --w-loading-mask: color-mix(in srgb, var(--w-loading-color-surface) 82%, transparent);
-
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -188,7 +182,7 @@
       border: 3px solid transparent;
       border-top-color: var(--w-loading-primary);
       border-right-color: var(--w-loading-primary);
-      animation: w-loading-ring-rotate var(--w-loading-ring-duration, 780ms) linear infinite;
+      animation: w-loading-spin var(--w-loading-ring-duration, 780ms) linear infinite;
     }
 
     span {
@@ -206,7 +200,7 @@
     height: 100%;
     border: 1px solid color-mix(in srgb, var(--w-loading-primary) 16%, transparent);
     border-radius: 50%;
-    animation: w-loading-spinner-rotate var(--w-loading-spinner-duration, 1100ms) linear infinite;
+    animation: w-loading-spin var(--w-loading-spinner-duration, 1100ms) linear infinite;
 
     &::before {
       position: absolute;
@@ -312,7 +306,7 @@
   }
 }
 
-@keyframes w-loading-ring-rotate {
+@keyframes w-loading-spin {
   to {
     transform: rotate(360deg);
   }
@@ -331,17 +325,16 @@
   }
 }
 
-@keyframes w-loading-spinner-rotate {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .w-loading__indicator,
   .w-loading__indicator *,
   .w-loading__indicator *::before,
   .w-loading__indicator *::after {
     animation: none !important;
+  }
+
+  .w-loading-fade-enter-active,
+  .w-loading-fade-leave-active {
+    transition: none;
   }
 }

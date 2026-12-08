@@ -29,12 +29,17 @@ const contentRef = ref<HTMLElement | null>(null)
 const expanded = ref(props.expanded)
 const overflowed = ref(false)
 const tooltipVisible = ref(false)
+const measuredText = ref('')
 
 let observer: ResizeObserver | undefined
+let measurePending = false
 let unmounted = false
 
-const lineCount = computed(() => Math.max(1, Math.floor(props.lines)))
+const lineCount = computed(() =>
+  Number.isFinite(props.lines) ? Math.max(1, Math.floor(props.lines)) : 1,
+)
 const contentText = computed(() => props.text ?? '')
+const tooltipText = computed(() => contentText.value || measuredText.value)
 const showAction = computed(() => props.expandable && overflowed.value)
 const showTooltip = computed(() => props.tooltip && overflowed.value && !expanded.value)
 
@@ -59,7 +64,7 @@ const actionSlotProps = computed<EllipsisActionSlotProps>(() => ({
 }))
 
 const tooltipSlotProps = computed<EllipsisTooltipSlotProps>(() => ({
-  text: contentText.value,
+  text: tooltipText.value,
 }))
 
 /**
@@ -74,6 +79,9 @@ function measureOverflow() {
   const element = contentRef.value
   if (!element) return
   lastMeasuredText = element.textContent ?? ''
+  if (measuredText.value !== lastMeasuredText) {
+    measuredText.value = lastMeasuredText
+  }
 
   if (!expanded.value) {
     overflowed.value = element.scrollHeight > element.clientHeight + 1
@@ -95,7 +103,10 @@ function measureOverflow() {
 }
 
 function scheduleMeasure() {
+  if (measurePending || unmounted) return
+  measurePending = true
   nextTick(() => {
+    measurePending = false
     if (!unmounted) measureOverflow()
   })
 }
@@ -108,8 +119,6 @@ function toggle() {
     emit('expand')
   } else {
     emit('collapse')
-    // Re-check overflow once the clamp is active again.
-    scheduleMeasure()
   }
 }
 
@@ -145,11 +154,22 @@ watch(showTooltip, (value) => {
   if (!value) hideTooltip()
 })
 
-onMounted(() => {
-  if (typeof ResizeObserver !== 'undefined' && contentRef.value) {
+function observeContent(element: HTMLElement | null) {
+  observer?.disconnect()
+  observer = undefined
+  if (typeof ResizeObserver !== 'undefined' && element) {
     observer = new ResizeObserver(scheduleMeasure)
-    observer.observe(contentRef.value)
+    observer.observe(element)
   }
+}
+
+watch(contentRef, (element) => {
+  observeContent(element)
+  if (element) scheduleMeasure()
+})
+
+onMounted(() => {
+  observeContent(contentRef.value)
   measureOverflow()
 })
 
@@ -195,13 +215,14 @@ onBeforeUnmount(() => {
 
     <Tooltip
       v-if="showTooltip && tooltipVisible"
+      :open="tooltipVisible"
       :anchor="contentRef"
       :placement="tooltipPlacement"
       :offset="6"
       @update:open="tooltipVisible = $event"
     >
       <template #content>
-        <slot name="tooltip" v-bind="tooltipSlotProps">{{ contentText }}</slot>
+        <slot name="tooltip" v-bind="tooltipSlotProps">{{ tooltipText }}</slot>
       </template>
     </Tooltip>
   </component>

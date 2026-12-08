@@ -165,18 +165,17 @@ const tasks: GanttTask[] = [
 
 ### CSS 变量
 
-组件自带亮/暗色独立令牌（同时作用于 `.w-gantt` 与 Teleport 到 `body` 的 `.w-gantt__context-menu`、`.w-gantt__popover`），不依赖外部主题文件：
+组件自带亮/暗色独立令牌（同时作用于 `.w-gantt` 与 Teleport 到 `body` 的 `.w-gantt__popover`），不依赖外部主题文件：
 
 | 变量                         | 亮色默认值 | 暗色默认值 | 说明                           |
 | ---------------------------- | ---------- | ---------- | ------------------------------ |
 | `--w-gantt-bg`               | `#ffffff`  | `#111215`  | 画布与侧栏背景色               |
 | `--w-gantt-surface-subtle`   | `#f8f9fa`  | `#18191e`  | 表头一级区、微胶囊与悬浮底色   |
-| `--w-gantt-surface-elevated` | `#ffffff`  | `#1c1d23`  | 右键菜单浮层背景色             |
+| `--w-gantt-surface-elevated` | `#ffffff`  | `#1c1d23`  | 详情浮层背景色                 |
 | `--w-gantt-border`           | `#e4e4e7`  | `#272830`  | 结构边框与网格线基准色         |
 | `--w-gantt-text`             | `#18181b`  | `#f4f4f5`  | 主文本颜色                     |
 | `--w-gantt-text-muted`       | `#71717a`  | `#9898a6`  | 表头刻度、百分比与依赖线基准色 |
 | `--w-gantt-accent`           | `#5a54f9`  | `#8b86fb`  | 今日线、焦点环与默认强调色     |
-| `--w-gantt-danger`           | `#dc2626`  | `#f87171`  | 右键菜单危险操作色             |
 | `--w-gantt-radius`           | `10px`     | `10px`     | 容器圆角                       |
 | `--w-gantt-shadow`           | 轻层阴影   | 暗层阴影   | 容器阴影                       |
 

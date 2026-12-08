@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useData } from 'vitepress'
+import { useDocsTheme } from '../use-docs-theme'
 import { Button, RadioGroup, Select, Upload } from 'antdv-next'
 import type { RadioChangeEvent, UploadProps } from 'antdv-next'
 import { FileViewer } from '@wuhu-vue-ui/file-viewer'
 import type { FileViewerReadyEvent } from '@wuhu-vue-ui/file-viewer'
 import { fileSamples, type FileSampleId } from './shared'
 
-const { isDark } = useData()
+const { isDark } = useDocsTheme()
 const activeSample = ref<FileSampleId>('sample.docx')
 const uploadedFile = ref<File | null>(null)
 const locale = ref<'en' | 'zh-CN'>('en')

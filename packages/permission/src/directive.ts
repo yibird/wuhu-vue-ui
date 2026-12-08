@@ -26,22 +26,29 @@ interface NormalizedDirectiveValue {
   mode: PermissionMode
 }
 
-function normalize(value: PermissionDirectiveValue | undefined): NormalizedDirectiveValue {
-  if (value === undefined) return { value: [], mode: 'all' }
+function normalize(
+  value: PermissionDirectiveValue | null | undefined,
+): NormalizedDirectiveValue | null {
+  if (value == null) return null
   if (typeof value === 'string' || Array.isArray(value)) {
     return { value, mode: 'all' }
   }
   return { value: value.value, mode: value.mode ?? 'all' }
 }
 
-function apply(el: HTMLElement, binding: AppliedBinding) {
+function resolveAllowed(binding: AppliedBinding): boolean {
+  const normalized = normalize(binding.value)
+  if (!normalized) return false
   // `instance.provides` inherits from the app context, so this resolves both
   // `provide()` calls from ancestors and app-level `provide` options.
   const provides = (binding.instance as { $?: { provides?: Record<PropertyKey, unknown> } } | null)
     ?.$?.provides
   const context = provides?.[PERMISSION_KEY] as PermissionContext | undefined
-  const { value, mode } = normalize(binding.value)
-  const allowed = context ? context.has(value, mode) : false
+  return context ? context.has(normalized.value, normalized.mode) : false
+}
+
+function apply(el: HTMLElement, binding: AppliedBinding) {
+  const allowed = resolveAllowed(binding)
 
   if (allowed) {
     const previous = originalDisplay.get(el)
@@ -64,6 +71,11 @@ function apply(el: HTMLElement, binding: AppliedBinding) {
  * element unmounts.
  */
 export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue> = {
+  getSSRProps(binding) {
+    return resolveAllowed({ value: binding.value, instance: binding.instance })
+      ? {}
+      : { style: { display: 'none' } }
+  },
   mounted(el, binding) {
     // Track reactive permission sources so `display` also updates when the
     // provided permission set changes without a parent re-render. The binding
@@ -73,7 +85,7 @@ export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue>
       stop: () => {},
     }
 
-    const scope = effectScope()
+    const scope = effectScope(true)
     scope.run(() => {
       watchEffect(() => apply(el, state.binding.value))
     })
@@ -86,6 +98,13 @@ export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue>
       apply(el, { value: binding.value, instance: binding.instance })
       return
     }
+
+    const prev = state.binding.value
+    const unchanged =
+      prev.instance === binding.instance &&
+      prev.value === binding.value &&
+      (resolveAllowed(prev) || el.style.display === 'none')
+    if (unchanged) return
 
     state.binding.value = { value: binding.value, instance: binding.instance }
   },

@@ -1,19 +1,42 @@
-<script setup lang="ts">
-import { computed, onMounted, shallowRef } from 'vue'
-import type { CodeToken, CodeTokenType } from '../core/code'
-
+<script lang="ts">
 type CodeHighlighterModule = typeof import('../core/code')
 
-const highlighter = shallowRef<CodeHighlighterModule | null>(null)
-let loadingPromise: Promise<CodeHighlighterModule> | null = null
+let sharedHighlighter: CodeHighlighterModule | null = null
+let sharedLoadingPromise: Promise<CodeHighlighterModule> | null = null
+
+function loadSharedHighlighter(): Promise<CodeHighlighterModule> {
+  if (sharedHighlighter) return Promise.resolve(sharedHighlighter)
+  if (!sharedLoadingPromise) {
+    sharedLoadingPromise = import('../core/code')
+      .then((mod) => {
+        sharedHighlighter = mod
+        return mod
+      })
+      .catch((error) => {
+        sharedLoadingPromise = null
+        throw error
+      })
+  }
+  return sharedLoadingPromise
+}
+</script>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import type { CodeToken, CodeTokenType } from '../core/code'
+
+const highlighter = shallowRef<CodeHighlighterModule | null>(sharedHighlighter)
+let unmounted = false
 
 function loadHighlighter() {
   if (highlighter.value) return
-  loadingPromise ??= import('../core/code').then((mod) => {
-    highlighter.value = mod
-    return mod
-  })
-  void loadingPromise
+  void loadSharedHighlighter()
+    .then((mod) => {
+      if (!unmounted) highlighter.value = mod
+    })
+    .catch(() => {
+      // Fall back to plain unhighlighted rendering when the chunk fails to load.
+    })
 }
 
 const props = withDefaults(
@@ -31,6 +54,9 @@ const props = withDefaults(
 )
 
 onMounted(loadHighlighter)
+onBeforeUnmount(() => {
+  unmounted = true
+})
 
 const lines = computed<CodeToken[][]>(() => {
   const mod = highlighter.value

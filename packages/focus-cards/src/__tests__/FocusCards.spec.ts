@@ -102,4 +102,16 @@ describe('FocusCards', () => {
     ])
     wrapper.unmount()
   })
+
+  it('clears stale focusedIndex when cards shrink', async () => {
+    const wrapper = mount(FocusCards, { props: { cards } })
+    await wrapper.findAll('.w-focus-cards__card')[2]!.trigger('pointerenter')
+    expect(wrapper.findAll('.w-focus-cards__card')[0]!.classes()).toContain('is-dimmed')
+
+    await wrapper.setProps({ cards: cards.slice(0, 2) })
+    expect(
+      wrapper.findAll('.w-focus-cards__card').every((c) => !c.classes().includes('is-dimmed')),
+    ).toBe(true)
+    wrapper.unmount()
+  })
 })

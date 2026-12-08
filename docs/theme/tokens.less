@@ -1,4 +1,4 @@
-@import '../../../playground/src/tokens.less';
+@import '../../playground/src/tokens.less';
 
 /*
  * Docs theme: same token contract as the playground, with the docs brand ramp.
@@ -9,12 +9,13 @@
   .w-light-tokens(#5a54f9);
 }
 
-[data-w-theme='dark'] {
+[data-w-theme='dark'],
+html.rp-dark {
   .w-dark-tokens(#8b86fb);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) {
+  :root:not([data-w-theme]):not(.rp-light) {
     .w-dark-tokens(#8b86fb);
   }
 }

@@ -1,14 +1,18 @@
-/* Self-contained tokens: this package no longer reads theme variables from the app. */
+// Component-scoped tokens. Override on `.w-time` to customize appearance.
 .w-time {
   --w-time-color-text-tertiary: #5b6678;
 }
 
-[data-w-theme='dark'] .w-time {
+.w-time-dark-tokens() {
   --w-time-color-text-tertiary: #94a3b8;
 }
 
+[data-w-theme='dark'] .w-time {
+  .w-time-dark-tokens();
+}
+
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-time {
-    --w-time-color-text-tertiary: #94a3b8;
+  :root:not([data-w-theme='light']) .w-time {
+    .w-time-dark-tokens();
   }
 }

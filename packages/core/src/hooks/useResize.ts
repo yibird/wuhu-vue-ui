@@ -82,15 +82,15 @@ function readElementSize(element: Element, box: ResizeObserverBoxOptions): UseRe
 
   const style = getComputedStyle(element)
   const horizontalInset =
-    Number.parseFloat(style.paddingLeft || '0') +
-    Number.parseFloat(style.paddingRight || '0') +
-    Number.parseFloat(style.borderLeftWidth || '0') +
-    Number.parseFloat(style.borderRightWidth || '0')
+    (Number.parseFloat(style.paddingLeft) || 0) +
+    (Number.parseFloat(style.paddingRight) || 0) +
+    (Number.parseFloat(style.borderLeftWidth) || 0) +
+    (Number.parseFloat(style.borderRightWidth) || 0)
   const verticalInset =
-    Number.parseFloat(style.paddingTop || '0') +
-    Number.parseFloat(style.paddingBottom || '0') +
-    Number.parseFloat(style.borderTopWidth || '0') +
-    Number.parseFloat(style.borderBottomWidth || '0')
+    (Number.parseFloat(style.paddingTop) || 0) +
+    (Number.parseFloat(style.paddingBottom) || 0) +
+    (Number.parseFloat(style.borderTopWidth) || 0) +
+    (Number.parseFloat(style.borderBottomWidth) || 0)
 
   let width = Math.max(0, rect.width - horizontalInset)
   let height = Math.max(0, rect.height - verticalInset)
@@ -226,7 +226,11 @@ export function useResize(
     lastKey = ''
 
     const element = target.value
-    if (!element || toValue(options.disabled)) return
+    if (!element) {
+      entry.value = null
+      return
+    }
+    if (toValue(options.disabled)) return
 
     observe(element)
     if (options.immediate ?? true) update(null)

@@ -70,15 +70,16 @@
 
 ### CSS 变量
 
-| 变量                              | 默认值                          | 说明           |
-| --------------------------------- | ------------------------------- | -------------- |
-| `--w-slider-captcha-radius`       | `var(--w-radius-lg, 12px)`      | 图片区域圆角   |
-| `--w-slider-captcha-track-bg`     | `var(--w-color-surface-subtle)` | 滑轨背景       |
-| `--w-slider-captcha-fill-bg`      | `var(--w-color-primary-soft)`   | 已拖动区域背景 |
-| `--w-slider-captcha-handle-bg`    | `var(--w-color-surface)`        | 滑块背景       |
-| `--w-slider-captcha-handle-color` | `var(--w-color-text-secondary)` | 滑块图标颜色   |
-| `--w-slider-captcha-handle-size`  | `44px`                          | 滑块与滑轨高度 |
-| `--w-slider-captcha-sweep-color`  | `rgba(255, 255, 255, 0.86)`     | 成功扫光颜色   |
+| 变量                              | 默认值                          | 说明                   |
+| --------------------------------- | ------------------------------- | ---------------------- |
+| `--w-slider-captcha-radius`       | `var(--w-radius-lg, 12px)`      | 图片区域圆角           |
+| `--w-slider-captcha-track-bg`     | `var(--w-color-surface-subtle)` | 滑轨背景               |
+| `--w-slider-captcha-fill-bg`      | `var(--w-color-primary-soft)`   | 已拖动区域背景         |
+| `--w-slider-captcha-handle-bg`    | `var(--w-color-surface)`        | 滑块背景               |
+| `--w-slider-captcha-handle-color` | `var(--w-color-text-secondary)` | 滑块图标颜色           |
+| `--w-slider-captcha-handle-size`  | `44px`                          | 滑块与滑轨高度         |
+| `--w-slider-captcha-font-size`    | `14px`                          | 滑轨提示与加载文案字号 |
+| `--w-slider-captcha-sweep-color`  | `rgba(255, 255, 255, 0.86)`     | 成功扫光颜色           |
 
 ### 语义化类名与样式
 

@@ -2,8 +2,10 @@
 
 基于 `provide` / `inject` 的权限守卫，提供组件、`v-permission` 指令与 `usePermission` 组合式函数三种用法，支持 `all` / `any` 模式与局部显式权限列表。
 
-::: warning 仅控制界面呈现，不替代服务端鉴权
+:::warning{title="仅控制界面呈现，不替代服务端鉴权"}
+
 `Permission` 与 `v-permission` 仅控制前端渲染与显隐，所有受保护接口仍必须在服务端独立校验权限。
+
 :::
 
 ## 基础用法与回退插槽
