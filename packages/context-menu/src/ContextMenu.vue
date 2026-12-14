@@ -3,6 +3,7 @@ import {
   computed,
   nextTick,
   onBeforeUnmount,
+  onMounted,
   ref,
   shallowRef,
   useAttrs,
@@ -18,7 +19,6 @@ import type {
   ContextMenuActionItem,
   ContextMenuExpose,
   ContextMenuItem,
-  ContextMenuKey,
   ContextMenuProps,
 } from './types'
 import {
@@ -61,10 +61,10 @@ const openState = useControllableState<boolean>({
 })
 const isOpen = openState.value
 
-const menuRef = ref<HTMLElement | null>(null)
+const menuRef = shallowRef<HTMLElement | null>(null)
 const submenuRefs = new Map<number, HTMLElement>()
-const itemRefs = new Map<string, HTMLElement>()
 const triggerEl = shallowRef<HTMLElement | null>(null)
+const inheritedTheme = ref<string | undefined>(undefined)
 const position = ref<MenuPosition>({ x: 0, y: 0 })
 const rawPoint = ref<MenuPosition>({ x: 0, y: 0 })
 const placement = ref<'bottom' | 'top'>('bottom')
@@ -95,19 +95,32 @@ const restAttrs = computed(() => {
   return rest
 })
 
-function registerSubmenuRef(depth: number, el: Element | ComponentPublicInstance | null) {
-  if (el instanceof HTMLElement) submenuRefs.set(depth, el)
-  else submenuRefs.delete(depth)
+function setSubmenuRef(el: Element | ComponentPublicInstance | null) {
+  if (el instanceof HTMLElement) {
+    const depth = Number(el.dataset.submenuDepth)
+    if (Number.isInteger(depth) && depth >= 0) submenuRefs.set(depth, el)
+    return
+  }
+  for (const [depth, panel] of submenuRefs) {
+    if (!panel.isConnected) submenuRefs.delete(depth)
+  }
 }
 
-function registerItemRef(
-  level: number,
-  key: ContextMenuKey,
-  el: Element | ComponentPublicInstance | null,
-) {
-  const mapKey = `${level}:${String(key)}`
-  if (el instanceof HTMLElement) itemRefs.set(mapKey, el)
-  else itemRefs.delete(mapKey)
+function getPanelElement(level: number): HTMLElement | undefined {
+  return level === 0 ? (menuRef.value ?? undefined) : submenuRefs.get(level - 1)
+}
+
+function syncInheritedTheme(target: HTMLElement | null) {
+  if (typeof document === 'undefined') {
+    inheritedTheme.value = undefined
+    return
+  }
+  const themed = target?.closest('[data-w-theme]')
+  if (themed && themed !== document.documentElement) {
+    inheritedTheme.value = themed.getAttribute('data-w-theme') ?? undefined
+    return
+  }
+  inheritedTheme.value = undefined
 }
 
 function getAllPanelElements(): Element[] {
@@ -136,7 +149,10 @@ const tree = useContextMenuTree({
   rootItems: menuItems,
   baseId,
   getSubmenuElement: (depth) => submenuRefs.get(depth),
-  getItemElement: (level, key) => itemRefs.get(`${level}:${String(key)}`),
+  getItemElement: (level, id) => {
+    const panel = getPanelElement(level)
+    return panel?.querySelector<HTMLElement>(`[id="${id}"]`) ?? undefined
+  },
   onSelectLeaf: selectLeafItem,
 })
 
@@ -144,6 +160,7 @@ function beginOpen(point: MenuPosition, items: ContextMenuItem[], trigger?: HTML
   if (typeof props.items === 'function') resolvedItems.value = items
   if (trigger) triggerEl.value = trigger
   else if (!isOpen.value || !triggerEl.value) triggerEl.value = getActiveElement()
+  syncInheritedTheme(triggerEl.value)
   rawPoint.value = { x: point.x, y: point.y }
   position.value = { x: point.x, y: point.y }
   placement.value = 'bottom'
@@ -223,10 +240,14 @@ function focusMenu() {
 }
 
 function scheduleOpen(replay = false) {
+  if (typeof props.items === 'function' && resolvedItems.value === null) {
+    resolvedItems.value = props.items()
+  }
   const id = ++runId
   nextTick(() => {
     if (unmounted || id !== runId || !isOpen.value) return
     if (!triggerEl.value) triggerEl.value = getActiveElement()
+    syncInheritedTheme(triggerEl.value)
     clampPosition()
     if (replay) replayOpenAnimation()
     focusMenu()
@@ -243,6 +264,7 @@ watch(isOpen, (open) => {
     return
   }
 
+  resolvedItems.value = null
   tree.reset()
   emit('close')
 })
@@ -282,11 +304,16 @@ function submenuStyle(depth: number, pos: MenuPosition): CSSProperties {
   }
 }
 
+onMounted(() => {
+  if (isOpen.value) {
+    scheduleOpen()
+  }
+})
+
 onBeforeUnmount(() => {
   unmounted = true
   runId++
   submenuRefs.clear()
-  itemRefs.clear()
 })
 
 defineExpose<ContextMenuExpose>({
@@ -314,6 +341,7 @@ defineExpose<ContextMenuExpose>({
         :class="[`w-context-menu--${props.size}`, attrs.class, props.classes?.root]"
         :style="[menuStyle, attrs.style, props.styles?.root]"
         :data-placement="placement"
+        :data-w-theme="inheritedTheme"
         role="menu"
         aria-orientation="vertical"
         :aria-activedescendant="tree.activeItemId.value"
@@ -332,7 +360,6 @@ defineExpose<ContextMenuExpose>({
             :active-index="tree.rootActiveIndex.value"
             :open-submenu-key="tree.openSubmenuKeyAt(0)"
             :get-item-id="tree.itemId"
-            :register-item-ref="registerItemRef"
             :classes="props.classes"
             :styles="props.styles"
             @item-enter="tree.handleItemPointerEnter"
@@ -350,7 +377,9 @@ defineExpose<ContextMenuExpose>({
         appear
       >
         <div
-          :ref="(el) => registerSubmenuRef(depth, el)"
+          :ref="setSubmenuRef"
+          :data-submenu-depth="depth"
+          :data-w-theme="inheritedTheme"
           class="w-context-menu w-context-menu--submenu"
           :class="[`w-context-menu--${props.size}`, props.classes?.root, props.classes?.submenu]"
           :style="[
@@ -375,7 +404,6 @@ defineExpose<ContextMenuExpose>({
             :active-index="submenu.activeIndex"
             :open-submenu-key="tree.openSubmenuKeyAt(depth + 1)"
             :get-item-id="tree.itemId"
-            :register-item-ref="registerItemRef"
             :classes="props.classes"
             :styles="props.styles"
             @item-enter="tree.handleItemPointerEnter"

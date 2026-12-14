@@ -14,7 +14,11 @@ export const viewContextKey: InjectionKey<ViewContext> = Symbol('ViewContext')
  * @returns CSS 尺寸
  */
 export function toCssSize(value: ViewSize) {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? `${value}px` : '0px'
+  }
   const size = String(value).trim()
+  if (!size) return '0px'
   return /^-?\d*\.?\d+$/.test(size) ? `${size}px` : size
 }
 

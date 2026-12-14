@@ -80,7 +80,7 @@ defineSlots<{
   'status-bar'?: (props: FileViewerStatusBarSlotProps) => unknown
 }>()
 
-const rootRef = ref<HTMLElement>()
+const rootRef = shallowRef<HTMLElement>()
 const rendererRef = shallowRef<ComponentPublicInstance & { print?: () => boolean | void }>()
 const showInfo = ref(false)
 const capabilities = ref<FileViewerCapabilities>({
@@ -97,7 +97,7 @@ const { resolvedTheme, isDark, setTheme, toggleTheme } = useViewerTheme({
   onUpdateTheme: (next) => emit('update:theme', next),
 })
 
-const { isFullscreen, pseudoFullscreen, toggleFullscreen, exitPseudoFullscreen } =
+const { isFullscreen, pseudoFullscreen, toggleFullscreen, exitFullscreen, exitPseudoFullscreen } =
   useViewerFullscreen({
     rootRef,
     onFullscreenChange: (active) => emit('fullscreen-change', active),
@@ -274,6 +274,15 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => props.allowFullscreen,
+  (allowed) => {
+    if (!allowed && isFullscreen.value) {
+      void exitFullscreen()
+    }
+  },
+)
+
 onErrorCaptured((cause) => {
   handleRendererError(cause)
   return false
@@ -309,6 +318,8 @@ onBeforeUnmount(cleanupSource)
       :page="page"
       :page-count="pageCount"
       :zoom="zoom"
+      :min-zoom="minZoom"
+      :max-zoom="maxZoom"
       :capabilities="capabilities"
       :is-dark="isDark"
       :is-fullscreen="isFullscreen"

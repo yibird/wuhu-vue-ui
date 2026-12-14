@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useControllableState, usePointerDrag, useResize } from '@wuhu-vue-ui/core'
-import { computed, onBeforeUnmount, reactive, readonly, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, readonly, ref, shallowRef, watch } from 'vue'
 import type { ImageComparisonSliderProps, ImageComparisonSliderSlotProps } from './types'
 import { useSliderPhysics } from './useSliderPhysics'
 
@@ -43,8 +43,9 @@ const IGNORE_POINTER_SELECTOR = [
   '[data-w-comparison-ignore]',
 ].join(',')
 
-const rootRef = ref<HTMLElement>()
-const handleRef = ref<HTMLElement>()
+const rootRef = shallowRef<HTMLElement>()
+const handleRef = shallowRef<HTMLElement>()
+const fallbackRect = shallowRef<{ width: number; height: number } | null>(null)
 const dragging = ref(false)
 const imageErrors = reactive<Record<'before' | 'after', boolean>>({
   before: false,
@@ -83,13 +84,17 @@ let emittingFromFlick = false
 const isHorizontal = computed(() => props.direction === 'horizontal')
 
 function getMeasuredSize(): { width: number; height: number } {
-  if (dragRect && dragRect.width > 0 && dragRect.height > 0) {
-    return { width: dragRect.width, height: dragRect.height }
-  }
   if (containerWidth.value > 0 && containerHeight.value > 0) {
     return { width: containerWidth.value, height: containerHeight.value }
   }
-  const rect = rootRef.value?.getBoundingClientRect()
+  const root = rootRef.value
+  if (root && root.offsetWidth > 0 && root.offsetHeight > 0) {
+    return { width: root.offsetWidth, height: root.offsetHeight }
+  }
+  if (fallbackRect.value && fallbackRect.value.width > 0 && fallbackRect.value.height > 0) {
+    return fallbackRect.value
+  }
+  const rect = root?.getBoundingClientRect()
   if (rect && rect.width > 0 && rect.height > 0) {
     return { width: rect.width, height: rect.height }
   }
@@ -103,9 +108,13 @@ const physics = useSliderPhysics({
     return isHorizontal.value ? size.width : size.height
   },
   onFlickStep: (next) => {
+    const expected = round(clamp(next))
     emittingFromFlick = true
     setPositionValue(next)
     emittingFromFlick = false
+    if (Math.abs(position.value - expected) > 0.001) {
+      physics.snapTo(position.value)
+    }
   },
 })
 
@@ -299,6 +308,9 @@ function handlePointerDown(event: PointerEvent) {
   dragging.value = true
   pointerMovedDuringDrag = false
   dragRect = rect
+  if (root.offsetWidth === 0 || root.offsetHeight === 0) {
+    fallbackRect.value = { width: rect.width, height: rect.height }
+  }
   dragStartPosition = position.value
   const pointerPercent = readPointerPercent(event, rect)
   dragPointerOffset = pointerPercent !== undefined ? dragStartPosition - pointerPercent : 0
@@ -368,7 +380,10 @@ function stopDragging() {
 function handleKeydown(event: KeyboardEvent) {
   if (props.disabled) return
 
-  const step = Math.max(0.01, props.keyboardStep)
+  const step =
+    Number.isFinite(props.keyboardStep) && props.keyboardStep > 0
+      ? Math.max(0.01, props.keyboardStep)
+      : 1
   const largeStep = step * 10
   let next: number | undefined
 

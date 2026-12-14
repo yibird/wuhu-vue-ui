@@ -1,5 +1,5 @@
 import { clamp } from '@wuhu-vue-ui/core'
-import { computed, nextTick, reactive, ref, type CSSProperties, type Ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch, type CSSProperties, type Ref } from 'vue'
 import type { OrgTreeId, OrgTreeProps, OrgTreeZoomEvent } from '../types'
 import { nodeKey, orgTreeIdKey } from '../utils'
 import type { useOrgTreeIndex } from './useOrgTreeIndex'
@@ -22,7 +22,22 @@ export function useOrgTreeViewport(
   index: OrgTreeIndexApi,
   emitZoom: (event: OrgTreeZoomEvent) => void,
 ) {
-  const scale = ref(clamp(props.defaultScale ?? 1, props.minScale ?? 0.3, props.maxScale ?? 3))
+  function scaleBounds(): [number, number] {
+    const rawMin = props.minScale ?? 0.3
+    const rawMax = props.maxScale ?? 3
+    const min = Number.isFinite(rawMin) && rawMin > 0 ? rawMin : 0.3
+    const max = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 3
+    return min <= max ? [min, max] : [max, min]
+  }
+
+  function initialScale(): number {
+    const raw = props.defaultScale ?? 1
+    const base = Number.isFinite(raw) && raw > 0 ? raw : 1
+    const [min, max] = scaleBounds()
+    return clamp(base, min, max)
+  }
+
+  const scale = ref(initialScale())
   const translate = reactive({
     x: props.defaultOffset?.x ?? 0,
     y: props.defaultOffset?.y ?? 0,
@@ -77,7 +92,8 @@ export function useOrgTreeViewport(
   }
 
   function zoomAt(nextScale: number, clientX?: number, clientY?: number) {
-    const clamped = clamp(nextScale, props.minScale ?? 0.3, props.maxScale ?? 3)
+    const [min, max] = scaleBounds()
+    const clamped = clamp(nextScale, min, max)
     if (Math.abs(clamped - scale.value) < 0.0001) return
 
     const viewport = viewportRef.value
@@ -132,18 +148,31 @@ export function useOrgTreeViewport(
       (width - padding * 2) / contentWidth,
       (height - padding * 2) / contentHeight,
     )
-    scale.value = clamp(next, props.minScale ?? 0.3, props.maxScale ?? 3)
+    const [min, max] = scaleBounds()
+    scale.value = clamp(next, min, max)
     center(false)
     notifyZoom()
   }
 
   function resetView() {
-    scale.value = clamp(props.defaultScale ?? 1, props.minScale ?? 0.3, props.maxScale ?? 3)
+    scale.value = initialScale()
     translate.x = props.defaultOffset?.x ?? 0
     translate.y = props.defaultOffset?.y ?? 0
     if (props.center) center(false)
     notifyZoom()
   }
+
+  watch(
+    () => [props.minScale, props.maxScale] as const,
+    () => {
+      const [min, max] = scaleBounds()
+      const clamped = clamp(scale.value, min, max)
+      if (Math.abs(clamped - scale.value) >= 0.0001) {
+        scale.value = clamped
+        notifyZoom()
+      }
+    },
+  )
 
   function handleWheel(event: WheelEvent) {
     if (!props.scalable || props.disabled || props.wheelZoom === 'none') return

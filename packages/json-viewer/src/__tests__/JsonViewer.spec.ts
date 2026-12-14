@@ -486,4 +486,67 @@ describe('JsonViewer', () => {
 
     wrapper.unmount()
   })
+
+  it('virtualizes large expanded payloads on initial render before ResizeObserver fires', () => {
+    const items = Array.from({ length: 220 }, (_, index) => ({
+      id: index,
+      name: `item-${index}`,
+    }))
+    const wrapper = mount(JsonViewer, {
+      props: { value: { items }, expandDepth: 5, height: 280 },
+    })
+
+    const rendered = wrapper.findAll('.w-json-viewer__row').length
+    expect(rendered).toBeGreaterThan(0)
+    expect(rendered).toBeLessThan(100)
+    expect(wrapper.find('.w-json-viewer__canvas.is-virtual').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('allows collapsing search-expanded containers during search and restores pre-search folds on clear', async () => {
+    const wrapper = mount(JsonViewer, {
+      props: { value: sample, expandDepth: 1 },
+    })
+    const vm = getVm(wrapper)
+
+    vm.search('typescript')
+    await nextTick()
+    expect(wrapper.find('[data-path="$.meta.tags[1]"]').exists()).toBe(true)
+
+    await wrapper.get('[data-path="$.meta"] .w-json-viewer__caret').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-path="$.meta.tags[1]"]').exists()).toBe(false)
+
+    await wrapper.get('[data-path="$.meta"] .w-json-viewer__caret').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-path="$.meta.tags[1]"]').exists()).toBe(true)
+
+    vm.search('')
+    await nextTick()
+    expect(wrapper.find('[data-path="$.meta.tags"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('copies "undefined" for undefined array items', async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(window, 'isSecureContext', {
+      value: true,
+      configurable: true,
+    })
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+
+    const wrapper = mount(JsonViewer, {
+      props: { value: { list: [1, undefined] }, expandDepth: 3 },
+    })
+    const vm = getVm(wrapper)
+
+    const ok = await vm.copy('$.list[1]')
+    await flushPromises()
+    expect(ok).toBe(true)
+    expect(writeText).toHaveBeenLastCalledWith('undefined')
+    wrapper.unmount()
+  })
 })

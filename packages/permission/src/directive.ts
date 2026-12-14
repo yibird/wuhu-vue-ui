@@ -59,7 +59,7 @@ function apply(el: HTMLElement, binding: AppliedBinding) {
     return
   }
 
-  if (!originalDisplay.has(el)) {
+  if (!originalDisplay.has(el) || el.style.display !== 'none') {
     originalDisplay.set(el, el.style.display)
   }
   el.style.display = 'none'
@@ -100,13 +100,15 @@ export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue>
     }
 
     const prev = state.binding.value
+    const nextBinding = { value: binding.value, instance: binding.instance }
+    const allowed = resolveAllowed(nextBinding)
     const unchanged =
       prev.instance === binding.instance &&
       prev.value === binding.value &&
-      (resolveAllowed(prev) || el.style.display === 'none')
+      (allowed ? !originalDisplay.has(el) : el.style.display === 'none')
     if (unchanged) return
 
-    state.binding.value = { value: binding.value, instance: binding.instance }
+    state.binding.value = nextBinding
   },
   beforeUnmount(el) {
     directiveStates.get(el)?.stop()

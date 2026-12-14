@@ -397,4 +397,16 @@ describe('Dock', () => {
 
     wrapper.unmount()
   })
+
+  it('uses a single shared Tooltip instance across all items and handles emoji fallback', () => {
+    const wrapper = mount(Dock, {
+      props: {
+        items: [{ label: '🚀启动' }, { label: '设置' }, { label: '终端' }],
+      },
+    })
+
+    expect(wrapper.findAll('.w-dock__fallback')[0]?.text()).toBe('🚀')
+    expect(wrapper.findAllComponents({ name: 'Tooltip' }).length).toBeLessThanOrEqual(1)
+    wrapper.unmount()
+  })
 })

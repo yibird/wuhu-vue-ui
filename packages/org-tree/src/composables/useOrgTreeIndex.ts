@@ -55,44 +55,50 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
   const indexState = computed(() => {
     void dataVersion.value
     const entries: OrgTreeNodeEntry[] = []
+    const rootEntries: OrgTreeNodeEntry[] = []
     const byKey = new Map<string, OrgTreeNodeEntry>()
     const parentOf = new Map<string, OrgTreeNode | null>()
-    const duplicates = new WeakSet<OrgTreeNode>()
     const seen = new Set<string>()
     const currentKeys = keys.value
 
-    function walk(nodes: OrgTreeNode[], depth: number, parent: OrgTreeNode | null) {
+    function walk(
+      nodes: OrgTreeNode[],
+      depth: number,
+      parent: OrgTreeNode | null,
+      target: OrgTreeNodeEntry[],
+    ) {
       for (const node of nodes) {
         if (!isUsableOrgTreeNode(node, currentKeys)) continue
         const key = nodeKey(node, currentKeys)
-        if (seen.has(key)) {
-          duplicates.add(node)
-          continue
-        }
+        if (seen.has(key)) continue
         seen.add(key)
-        const children = nodeChildren(node, currentKeys)
+        const childEntries: OrgTreeNodeEntry[] = []
         const entry: OrgTreeNodeEntry = {
           node,
           key,
           depth,
           parent,
-          hasChildren: children.length > 0,
+          children: childEntries,
+          hasChildren: false,
         }
         entries.push(entry)
+        target.push(entry)
         byKey.set(key, entry)
         parentOf.set(key, parent)
-        walk(children, depth + 1, node)
+        const rawChildren = nodeChildren(node, currentKeys)
+        if (rawChildren.length > 0) {
+          walk(rawChildren, depth + 1, node, childEntries)
+          entry.hasChildren = childEntries.length > 0
+        }
       }
     }
 
-    walk(rawRootNodes.value, 0, null)
-    return { entries, byKey, parentOf, duplicates }
+    walk(rawRootNodes.value, 0, null, rootEntries)
+    return { entries, rootEntries, byKey, parentOf }
   })
 
   const allEntries = computed(() => indexState.value.entries)
-  const visibleRootNodes = computed(() =>
-    rawRootNodes.value.filter((node) => !indexState.value.duplicates.has(node)),
-  )
+  const visibleRootNodes = computed(() => indexState.value.rootEntries.map((entry) => entry.node))
 
   /* Expansion */
   const internalExpandKeys = shallowRef<Set<string>>(new Set())
@@ -105,7 +111,7 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
   })
 
   let expansionInitialized = false
-  let knownKeys = new Set<string>()
+  let knownBranchKeys = new Set<string>()
   const explicitExpandState = new Map<string, boolean | undefined>()
 
   function serializeExpansion(set: ReadonlySet<string>): OrgTreeId[] {
@@ -128,16 +134,19 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
 
   function reconcileExpansion() {
     const entries = allEntries.value
-    const valid = new Set(entries.map((entry) => entry.key))
+    const currentBranchKeys = new Set<string>()
+    for (const entry of entries) {
+      if (entry.hasChildren) currentBranchKeys.add(entry.key)
+    }
 
     if (expandControlled.value) {
       expansionInitialized = true
-      knownKeys = valid
+      knownBranchKeys = currentBranchKeys
       return
     }
 
     const next = expansionInitialized
-      ? new Set([...internalExpandKeys.value].filter((key) => valid.has(key)))
+      ? new Set([...internalExpandKeys.value].filter((key) => currentBranchKeys.has(key)))
       : new Set<string>()
     const defaultLevel = props.defaultExpandLevel ?? 2
     const defaults = new Set((props.defaultExpandKeys ?? []).map((key) => orgTreeIdKey(key)))
@@ -146,13 +155,9 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
       if (!entry.hasChildren) continue
       const explicit = typeof entry.node.expand === 'boolean' ? entry.node.expand : undefined
 
-      if (!expansionInitialized) {
+      if (!expansionInitialized || !knownBranchKeys.has(entry.key)) {
         if (explicit === true) next.add(entry.key)
         else if (explicit !== false && (defaults.has(entry.key) || entry.depth < defaultLevel)) {
-          next.add(entry.key)
-        }
-      } else if (!knownKeys.has(entry.key)) {
-        if (explicit === true || (explicit !== false && entry.depth < defaultLevel)) {
           next.add(entry.key)
         }
       } else {
@@ -167,10 +172,10 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
     }
 
     for (const key of explicitExpandState.keys()) {
-      if (!valid.has(key)) explicitExpandState.delete(key)
+      if (!currentBranchKeys.has(key)) explicitExpandState.delete(key)
     }
 
-    knownKeys = valid
+    knownBranchKeys = currentBranchKeys
     expansionInitialized = true
     if (!sameKeys(internalExpandKeys.value, next)) internalExpandKeys.value = next
   }
@@ -181,24 +186,20 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
   const visibleState = computed(() => {
     const entries: OrgTreeNodeEntry[] = []
     const indexByKey = new Map<string, number>()
-    const { duplicates, byKey } = indexState.value
     const expanded = expandKeysSet.value
-    const currentKeys = keys.value
+    const collapsable = props.collapsable
 
-    const walk = (nodes: OrgTreeNode[]) => {
-      for (const node of nodes) {
-        if (duplicates.has(node)) continue
-        const entry = byKey.get(nodeKey(node, currentKeys))
-        if (!entry) continue
+    const walk = (nodes: OrgTreeNodeEntry[]) => {
+      for (const entry of nodes) {
         indexByKey.set(entry.key, entries.length)
         entries.push(entry)
-        if (entry.hasChildren && expanded.has(entry.key)) {
-          walk(nodeChildren(node, currentKeys))
+        if (entry.hasChildren && (!collapsable || expanded.has(entry.key))) {
+          walk(entry.children)
         }
       }
     }
 
-    walk(rawRootNodes.value)
+    walk(indexState.value.rootEntries)
     return { entries, indexByKey }
   })
 

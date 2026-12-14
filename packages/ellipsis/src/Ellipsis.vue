@@ -19,7 +19,7 @@ const emit = defineEmits<{
   collapse: []
 }>()
 
-defineSlots<{
+const slots = defineSlots<{
   default?: () => unknown
   action?: (props: EllipsisActionSlotProps) => unknown
   tooltip?: (props: EllipsisTooltipSlotProps) => unknown
@@ -78,9 +78,11 @@ let lastMeasuredText = ''
 function measureOverflow() {
   const element = contentRef.value
   if (!element) return
-  lastMeasuredText = element.textContent ?? ''
-  if (measuredText.value !== lastMeasuredText) {
-    measuredText.value = lastMeasuredText
+  if (slots.default) {
+    lastMeasuredText = element.textContent ?? ''
+    if (measuredText.value !== lastMeasuredText) {
+      measuredText.value = lastMeasuredText
+    }
   }
 
   if (!expanded.value) {
@@ -174,6 +176,7 @@ onMounted(() => {
 })
 
 onUpdated(() => {
+  if (!slots.default) return
   const currentText = contentRef.value?.textContent ?? ''
   if (currentText !== lastMeasuredText) scheduleMeasure()
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { CSSProperties } from 'vue'
-import { useControllableState, useKeyboardNavigation } from '@wuhu-vue-ui/core'
+import { toCssUnit, useControllableState, useKeyboardNavigation } from '@wuhu-vue-ui/core'
 import { Empty } from '@wuhu-vue-ui/empty'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import type { Rect, Virtualizer } from '@tanstack/vue-virtual'
@@ -60,8 +60,8 @@ const { value: selectedValue, setValue: setSelectedValue } =
     onChange: (value) => emit('update:value', value),
   })
 const focusedKey = ref<string | null>(null)
-const scrollRef = ref<HTMLElement>()
-const groupsRef = ref<HTMLElement>()
+const scrollRef = shallowRef<HTMLElement>()
+const groupsRef = shallowRef<HTMLElement>()
 const viewportWidth = ref(0)
 const indicatorRect = ref<{ top: number; height: number } | null>(null)
 const indicatorAnimated = ref(false)
@@ -91,6 +91,16 @@ const emptySlotProps = computed<IconPickerEmptySlotProps>(() => ({
   query: query.value,
 }))
 
+const safeItemHeight = computed(() =>
+  Number.isFinite(props.itemHeight) && props.itemHeight > 0 ? Math.round(props.itemHeight) : 72,
+)
+const safeItemMinWidth = computed(() =>
+  Number.isFinite(props.itemMinWidth) && props.itemMinWidth > 0 ? props.itemMinWidth : 72,
+)
+const safeOverscan = computed(() =>
+  Number.isFinite(props.overscan) && props.overscan >= 0 ? Math.floor(props.overscan) : 4,
+)
+
 const indexedGroups = computed(() =>
   groups.value.map((group) => ({
     group,
@@ -100,12 +110,15 @@ const indexedGroups = computed(() =>
 
 const filteredItems = computed<IconPickerItem[]>(() => {
   const activeGroup = currentGroup.value
+  const keyword = query.value.trim().toLowerCase()
+
+  if (!keyword) {
+    return activeGroup ? activeGroup.items : groups.value.flatMap((group) => group.items)
+  }
+
   const source = activeGroup
     ? indexedGroups.value.filter((entry) => entry.group === activeGroup)
     : indexedGroups.value
-  const keyword = query.value.trim().toLowerCase()
-
-  if (!keyword) return source.flatMap((entry) => entry.group.items)
 
   const result: IconPickerItem[] = []
   for (let g = 0; g < source.length; g += 1) {
@@ -119,13 +132,15 @@ const filteredItems = computed<IconPickerItem[]>(() => {
 })
 
 const columns = computed(() => {
-  if (props.columns && props.columns > 0) return Math.floor(props.columns)
+  if (props.columns && Number.isFinite(props.columns) && props.columns > 0) {
+    return Math.floor(props.columns)
+  }
 
   const width = viewportWidth.value
   if (width <= 0) return 6
 
   const usable = Math.max(0, width - SCROLL_PADDING)
-  return Math.max(1, Math.floor((usable + ROW_GAP) / (props.itemMinWidth + ROW_GAP)))
+  return Math.max(1, Math.floor((usable + ROW_GAP) / (safeItemMinWidth.value + ROW_GAP)))
 })
 
 const rowCount = computed(() => Math.ceil(filteredItems.value.length / columns.value))
@@ -162,29 +177,33 @@ function observeElementRect(
   }
 }
 
-const virtualizerOptions = computed(() => ({
-  count: rowCount.value,
-  getScrollElement: () => scrollRef.value ?? null,
-  estimateSize: () => props.itemHeight + ROW_GAP,
-  overscan: props.overscan,
-  observeElementRect,
-  initialRect: {
-    width: 640,
-    height: typeof props.height === 'number' ? props.height : 420,
-  },
-}))
+const virtualizerOptions = computed(() => {
+  const rowEstimate = safeItemHeight.value + ROW_GAP
+  return {
+    count: rowCount.value,
+    getScrollElement: () => scrollRef.value ?? null,
+    estimateSize: () => rowEstimate,
+    overscan: safeOverscan.value,
+    observeElementRect,
+    initialRect: {
+      width: 640,
+      height:
+        typeof props.height === 'number' && Number.isFinite(props.height) ? props.height : 420,
+    },
+  }
+})
 
 const rowVirtualizer = useVirtualizer(virtualizerOptions)
 const virtualRows = computed(() => rowVirtualizer.value.getVirtualItems())
 const totalSize = computed(() => rowVirtualizer.value.getTotalSize())
 
 const rootStyle = computed<CSSProperties>(() => ({
-  height: typeof props.height === 'number' ? `${props.height}px` : props.height,
+  height: toCssUnit(props.height) ?? '420px',
 }))
 
 function rowStyle(row: { start: number }): CSSProperties {
   return {
-    height: `${props.itemHeight}px`,
+    height: `${safeItemHeight.value}px`,
     gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))`,
     transform: `translateY(${row.start}px)`,
   }
@@ -196,6 +215,7 @@ function rowItems(rowIndex: number): IconPickerItem[] {
 }
 
 function selectGroup(key: string | null) {
+  if (props.disabled) return
   activeGroupKey.value = key
 }
 
@@ -333,8 +353,12 @@ watch(groups, (nextGroups) => {
   }
 })
 
+watch(safeItemHeight, () => {
+  rowVirtualizer.value.measure()
+})
+
 watch(
-  [activeGroupKey, groups],
+  [activeGroupKey, groups, () => props.allLabel, () => props.groupsLabel],
   async () => {
     await nextTick()
     updateGroupIndicator(true)
@@ -350,6 +374,7 @@ onMounted(() => {
 
   const measure = () => {
     viewportWidth.value = element.clientWidth
+    updateGroupIndicator(false)
   }
 
   measure()
@@ -357,6 +382,7 @@ onMounted(() => {
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(measure)
     resizeObserver.observe(element)
+    if (groupsRef.value) resizeObserver.observe(groupsRef.value)
   }
 })
 
@@ -396,9 +422,10 @@ onBeforeUnmount(() => {
           spellcheck="false"
         />
         <button
-          v-if="query"
+          v-if="query && !disabled"
           type="button"
           class="w-icon-picker__search-clear"
+          :disabled="disabled"
           :aria-label="clearSearchLabel"
           @click="query = ''"
         >
@@ -437,6 +464,7 @@ onBeforeUnmount(() => {
             type="button"
             class="w-icon-picker__group"
             :class="{ 'is-active': activeGroupKey === null }"
+            :disabled="disabled"
             :aria-pressed="activeGroupKey === null"
             @click="selectGroup(null)"
           >
@@ -458,6 +486,7 @@ onBeforeUnmount(() => {
             type="button"
             class="w-icon-picker__group"
             :class="{ 'is-active': activeGroupKey === group.key }"
+            :disabled="disabled"
             :aria-pressed="activeGroupKey === group.key"
             @click="selectGroup(group.key)"
           >

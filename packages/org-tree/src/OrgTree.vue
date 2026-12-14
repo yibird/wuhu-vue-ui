@@ -9,6 +9,8 @@ import {
   onMounted,
   provide,
   ref,
+  shallowRef,
+  watch,
   type CSSProperties,
 } from 'vue'
 import OrgTreeNodeComponent from './OrgTreeNode.vue'
@@ -85,8 +87,8 @@ defineSlots<{
   empty?: () => unknown
 }>()
 
-const viewportRef = ref<HTMLElement>()
-const canvasRef = ref<HTMLElement>()
+const viewportRef = shallowRef<HTMLElement>()
+const canvasRef = shallowRef<HTMLElement>()
 const unmounted = ref(false)
 
 const index = useOrgTreeIndex({
@@ -120,6 +122,7 @@ closeMenuBridge = contextMenu.closeMenu
 
 provide(ORG_TREE_CONTEXT_KEY, {
   keys: index.keys,
+  byKey: computed(() => index.indexState.value.byKey),
   expandedKeys: index.expandKeysSet,
   selectedKey: index.selectedKeyString,
   focusKey: index.tabStopKey,
@@ -129,7 +132,6 @@ provide(ORG_TREE_CONTEXT_KEY, {
   collapseLabel: computed(() => props.collapseLabel),
   draggingKey: interaction.draggingKey,
   dropKey: interaction.dropKey,
-  duplicateNodes: computed(() => index.indexState.value.duplicates),
   classes: computed(() => props.classes),
   styles: computed(() => props.styles),
   onToggle: index.toggleNode,
@@ -149,8 +151,34 @@ const rootClasses = computed(() => ({
   'is-empty': index.visibleRootNodes.value.length === 0,
 }))
 
+let mounted = false
+let centeredOnce = false
+
+function scheduleInitialCenter() {
+  if (!mounted || !props.center || index.visibleRootNodes.value.length === 0) return
+  centeredOnce = true
+  void nextTick(() => {
+    if (!unmounted.value) viewport.center(false)
+  })
+}
+
+watch(
+  () => index.visibleRootNodes.value.length,
+  (length) => {
+    if (!centeredOnce && length > 0) scheduleInitialCenter()
+  },
+)
+
+watch(
+  () => props.center,
+  (next) => {
+    if (next) scheduleInitialCenter()
+  },
+)
+
 onMounted(() => {
-  if (props.center) nextTick(() => viewport.center())
+  mounted = true
+  scheduleInitialCenter()
 })
 
 onBeforeUnmount(() => {

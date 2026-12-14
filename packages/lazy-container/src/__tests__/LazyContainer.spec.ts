@@ -131,4 +131,23 @@ describe('LazyContainer', () => {
     expect(observerInstance?.observe).toHaveBeenCalledWith(wrapper.element)
     wrapper.unmount()
   })
+
+  it('preserves visibility without duplicate enter when rootMargin changes while visible', async () => {
+    const wrapper = mount(LazyContainer, {
+      slots: { default: '<div class="loaded">Loaded</div>' },
+    })
+
+    observerInstance!.trigger(true)
+    await nextTick()
+    expect(wrapper.emitted('enter')).toHaveLength(1)
+
+    await wrapper.setProps({ rootMargin: '100px' })
+    observerInstance!.trigger(true)
+    await nextTick()
+    expect(wrapper.emitted('enter')).toHaveLength(1)
+
+    await wrapper.setProps({ once: true })
+    expect(observerInstance!.disconnect).toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })

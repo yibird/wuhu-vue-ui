@@ -226,7 +226,7 @@
     width: max-content;
   }
 
-  &__rows {
+  &__canvas.is-virtual > &__rows {
     will-change: transform;
   }
 
@@ -253,6 +253,16 @@
       }
     }
 
+    &.is-match {
+      background: var(--w-json-viewer-match-row);
+
+      .w-json-viewer__gutter {
+        background:
+          linear-gradient(var(--w-json-viewer-match-row), var(--w-json-viewer-match-row)),
+          var(--w-json-viewer-bg);
+      }
+    }
+
     &.is-selected {
       background: var(--w-json-viewer-row-selected);
       box-shadow: inset 2px 0 0 var(--w-json-viewer-primary);
@@ -261,18 +271,9 @@
         background:
           linear-gradient(var(--w-json-viewer-row-selected), var(--w-json-viewer-row-selected)),
           var(--w-json-viewer-bg);
+        box-shadow: inset 2px 0 0 var(--w-json-viewer-primary);
         color: var(--w-json-viewer-text);
         font-weight: 600;
-      }
-    }
-
-    &.is-match {
-      background: var(--w-json-viewer-match-row);
-
-      .w-json-viewer__gutter {
-        background:
-          linear-gradient(var(--w-json-viewer-match-row), var(--w-json-viewer-match-row)),
-          var(--w-json-viewer-bg);
       }
     }
 
@@ -287,6 +288,7 @@
             var(--w-json-viewer-match-active-row)
           ),
           var(--w-json-viewer-bg);
+        box-shadow: inset 2px 0 0 var(--w-json-viewer-mark-active-bg);
         color: var(--w-json-viewer-text);
         font-weight: 600;
       }

@@ -24,9 +24,10 @@ const pages = shallowRef<string[]>([])
 const pageElements: Array<HTMLElement | null> = []
 let reportedPage = 1
 const loaded = ref(false)
-const scrollRef = ref<HTMLElement>()
+const scrollRef = shallowRef<HTMLElement>()
 const urls = createObjectUrlPool()
 let disposed = false
+let parseToken = 0
 
 const pageSize = computed(() => props.options.office?.pageSize ?? 'a4')
 const pageWidth = computed(() => (pageSize.value === 'letter' ? 816 : 794))
@@ -45,14 +46,16 @@ function decodeRtf(buffer: ArrayBuffer): string {
 }
 
 async function parse(): Promise<void> {
+  const token = ++parseToken
   let parsed = false
+  urls.clear()
   try {
     if (props.source.extension === 'rtf') {
       const [buffer, { parseRtf }] = await Promise.all([
         props.source.getArrayBuffer(),
         import('../core/rtf'),
       ])
-      if (disposed) return
+      if (disposed || token !== parseToken) return
       pages.value = [parseRtf(decodeRtf(buffer))]
       loaded.value = true
       emit('ready', {
@@ -66,9 +69,13 @@ async function parse(): Promise<void> {
         import('../core/zip'),
         import('../core/zip-media'),
       ])
-      if (disposed) return
+      if (disposed || token !== parseToken) return
       const zip = await ZipArchive.open(buffer)
-      const resolveMedia = createZipMediaResolver(zip, urls, () => disposed).resolve
+      const resolveMedia = createZipMediaResolver(
+        zip,
+        urls,
+        () => disposed || token !== parseToken,
+      ).resolve
 
       const isOdt = props.source.extension === 'odt'
       const result = isOdt
@@ -76,7 +83,7 @@ async function parse(): Promise<void> {
         : await (
             await import('../core/docx')
           ).parseDocx(zip, { maxPages: props.options.office?.maxPages }, resolveMedia)
-      if (disposed) return
+      if (disposed || token !== parseToken) return
 
       pages.value = result.pages
       loaded.value = true
@@ -87,14 +94,14 @@ async function parse(): Promise<void> {
       parsed = true
     }
   } catch (cause) {
-    if (disposed) return
+    if (disposed || token !== parseToken) return
     loaded.value = true
     emit('error', toRendererError(props.messages.renderers.docx.parseError, cause))
   }
 
   if (parsed) {
     await nextTick()
-    if (!disposed) {
+    if (!disposed && token === parseToken) {
       reportedPage = props.page
       scrollToPage(props.page)
     }
@@ -180,6 +187,14 @@ watch(
     if (page === reportedPage) return
     reportedPage = page
     scrollToPage(page)
+  },
+)
+
+watch(
+  () => [props.options.office?.maxPages, props.locale] as const,
+  () => {
+    if (props.source.extension === 'rtf') return
+    void parse()
   },
 )
 

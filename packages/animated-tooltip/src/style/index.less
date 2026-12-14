@@ -105,7 +105,7 @@
  * spring-tilting card so the card itself owns the surface, shadow, glow lines,
  * and real-time translateX/rotate transform without a static outer box.
  */
-.w-tooltip__surface:has(> .w-tooltip__content > .w-animated-tooltip__card) {
+.w-tooltip__surface:has(.w-animated-tooltip__card) {
   padding: 0;
   overflow: visible;
   background: transparent;
@@ -214,7 +214,7 @@
    * - Enter: smooth opacity fade-in paired with spring scale (0.6 -> 1) and rise (20px -> 0) on the card.
    * - Exit: smooth fade-out paired with scale-down (1 -> 0.6) and drop (0 -> 20px) on the surface wrapper.
    */
-  .w-tooltip:has(> .w-tooltip__surface > .w-tooltip__content > .w-animated-tooltip__card) {
+  .w-tooltip:has(.w-animated-tooltip__card) {
     --w-animated-tooltip-exit-x: 0px;
     --w-animated-tooltip-exit-y: 20px;
     transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);

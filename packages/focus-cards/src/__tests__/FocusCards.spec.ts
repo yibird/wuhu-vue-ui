@@ -114,4 +114,17 @@ describe('FocusCards', () => {
     ).toBe(true)
     wrapper.unmount()
   })
+
+  it('normalizes invalid numeric props and clamps medium breakpoint columns', () => {
+    const wrapper = mount(FocusCards, {
+      props: { cards, columns: 1, gap: Number.NaN, height: '280' },
+    })
+
+    const style = wrapper.get('.w-focus-cards').attributes('style')
+    expect(style).toContain('--w-focus-cards-columns: 1')
+    expect(style).toContain('--w-focus-cards-columns-md: 1')
+    expect(style).toContain('--w-focus-cards-gap: 20px')
+    expect(style).toContain('--w-focus-cards-height: 280px')
+    wrapper.unmount()
+  })
 })

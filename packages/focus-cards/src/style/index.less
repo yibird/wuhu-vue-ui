@@ -11,33 +11,47 @@
     display: block;
     height: var(--w-focus-cards-height, 320px);
     padding: 0;
+    margin: 0;
     overflow: hidden;
     border: 0;
     border-radius: var(--w-focus-cards-radius);
     background: var(--w-focus-cards-surface);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    appearance: none;
     cursor: pointer;
     isolation: isolate;
+    transition:
+      filter var(--w-focus-cards-duration) var(--w-focus-cards-easing),
+      transform var(--w-focus-cards-duration) var(--w-focus-cards-easing),
+      opacity var(--w-focus-cards-duration) var(--w-focus-cards-easing);
 
     &:focus-visible {
       outline: 2px solid var(--w-focus-cards-focus-color);
       outline-offset: 2px;
     }
+
+    &.is-dimmed {
+      opacity: 0.78;
+      filter: blur(var(--w-focus-cards-blur));
+      transform: scale(var(--w-focus-cards-dim-scale));
+    }
   }
 
-  &__image {
+  &:hover &__card,
+  &:focus-within &__card {
+    will-change: filter, transform, opacity;
+  }
+
+  & &__image {
     display: block;
     width: 100%;
     height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
     object-fit: cover;
-    transition:
-      filter var(--w-focus-cards-duration) var(--w-focus-cards-easing),
-      transform var(--w-focus-cards-duration) var(--w-focus-cards-easing);
-    will-change: filter, transform;
-  }
-
-  &__card.is-dimmed &__image {
-    filter: blur(var(--w-focus-cards-blur));
-    transform: scale(var(--w-focus-cards-dim-scale));
   }
 
   &__overlay {
@@ -63,7 +77,7 @@
 
 @media (max-width: 900px) {
   .w-focus-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--w-focus-cards-columns-md, 2), minmax(0, 1fr));
   }
 }
 
@@ -74,7 +88,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-focus-cards__image {
+  .w-focus-cards__card {
     transition: none;
     will-change: auto;
   }

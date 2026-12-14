@@ -115,14 +115,45 @@ export function useGanttVirtual(options: UseGanttVirtualOptions) {
   const columnVirtualizer = useVirtualizer(columnVirtualizerOptions)
   const virtualColumns = computed(() => columnVirtualizer.value.getVirtualItems())
 
-  // Lazily compute BarLayout + style ONLY for the currently visible virtual rows.
-  const virtualRowViews = computed(() => {
-    const allRows = options.rows.value
+  const rowViewCache = computed(() => {
     const rangeStart = options.range.value.start
     const rangeStartSerial = options.rangeStartSerial.value
     const width = options.dayWidth.value
     const rowHeight = options.rowHeight()
     const taskHeight = options.taskHeight()
+    const cache = new WeakMap<GanttRow, RowView>()
+
+    return (row: GanttRow): RowView => {
+      let view = cache.get(row)
+      if (!view) {
+        const layout = computeBarLayout(
+          row,
+          row.start,
+          row.end,
+          rangeStart,
+          width,
+          rowHeight,
+          taskHeight,
+          rangeStartSerial,
+        )
+        view = {
+          row,
+          layout,
+          style: buildBarStyle(layout, row.color, {
+            textColor: row.task.textColor,
+            progressColor: row.task.progressColor,
+          }),
+        }
+        cache.set(row, view)
+      }
+      return view
+    }
+  })
+
+  // Lazily compute & memoize BarLayout + style ONLY for the currently visible virtual rows.
+  const virtualRowViews = computed(() => {
+    const allRows = options.rows.value
+    const getView = rowViewCache.value
     const items = virtualRows.value
     const result: { item: (typeof items)[number]; view: RowView }[] = []
 
@@ -130,26 +161,9 @@ export function useGanttVirtual(options: UseGanttVirtualOptions) {
       const item = items[index]!
       const row = allRows[item.index]
       if (!row) continue
-      const layout = computeBarLayout(
-        row,
-        row.start,
-        row.end,
-        rangeStart,
-        width,
-        rowHeight,
-        taskHeight,
-        rangeStartSerial,
-      )
       result.push({
         item,
-        view: {
-          row,
-          layout,
-          style: buildBarStyle(layout, row.color, {
-            textColor: row.task.textColor,
-            progressColor: row.task.progressColor,
-          }),
-        },
+        view: getView(row),
       })
     }
 

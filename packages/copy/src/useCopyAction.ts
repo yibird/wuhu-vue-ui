@@ -1,4 +1,4 @@
-import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
 import { useClipboard } from './useClipboard'
 
 export interface UseCopyActionOptions {
@@ -31,7 +31,7 @@ export function useCopyAction(options: UseCopyActionOptions) {
     onError: options.onError,
   })
 
-  const localError = ref<Error | null>(null)
+  const localError = shallowRef<Error | null>(null)
   const resolving = ref(false)
   let disposed = false
   let requestId = 0
@@ -66,13 +66,13 @@ export function useCopyAction(options: UseCopyActionOptions) {
     try {
       resolvedText = getter ? await getter() : undefined
     } catch (cause) {
-      if (disposed || currentRequest !== requestId) return false
+      if (disposed || currentRequest !== requestId || options.isBlocked()) return false
       return fail(cause instanceof Error ? cause : new Error(String(cause)))
     } finally {
       if (currentRequest === requestId) resolving.value = false
     }
 
-    if (disposed || currentRequest !== requestId) return false
+    if (disposed || currentRequest !== requestId || options.isBlocked()) return false
 
     if (typeof resolvedText !== 'string') {
       return fail(new Error('Copy requires a `text` function that returns a string'))

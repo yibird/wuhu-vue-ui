@@ -35,6 +35,12 @@
     box-sizing: border-box;
   }
 
+  &.is-dark {
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.35),
+      0 14px 34px -16px rgba(0, 0, 0, 0.65);
+  }
+
   &.is-pseudo-fullscreen {
     position: fixed;
     inset: 0;
@@ -616,9 +622,7 @@
     border: 1px solid var(--w-file-viewer-border);
     border-radius: 999px;
     background: color-mix(in srgb, var(--w-file-viewer-surface) 92%, transparent);
-    box-shadow:
-      0 2px 6px rgba(15, 23, 42, 0.08),
-      0 10px 24px -10px rgba(15, 23, 42, 0.22);
+    box-shadow: var(--w-file-viewer-page-shadow);
     color: var(--w-file-viewer-text);
     font-size: 12px;
     backdrop-filter: blur(10px);
@@ -665,9 +669,7 @@
     border: 1px solid var(--w-file-viewer-border);
     border-radius: @fv-r-lg;
     background: color-mix(in srgb, var(--w-file-viewer-surface) 94%, transparent);
-    box-shadow:
-      0 2px 6px rgba(15, 23, 42, 0.06),
-      0 16px 36px -14px rgba(15, 23, 42, 0.22);
+    box-shadow: var(--w-file-viewer-page-shadow);
     backdrop-filter: blur(12px);
 
     header {
@@ -867,6 +869,7 @@
   }
 
   &__code {
+    flex: 1 0 auto;
     min-width: max-content;
     padding: 10px 0;
     color: var(--w-file-viewer-code-text);
@@ -897,6 +900,10 @@
 
     &:hover {
       background: var(--w-file-viewer-surface-hover);
+
+      .w-file-viewer__line-number {
+        background: var(--w-file-viewer-surface-hover);
+      }
     }
 
     &:nth-child(n + 60) {
@@ -906,9 +913,13 @@
   }
 
   &__line-number {
+    position: sticky;
+    left: 0;
+    z-index: 1;
     flex: none;
     width: calc(var(--w-file-viewer-code-digits, 3) * 1ch + 24px);
     padding-right: 14px;
+    background: var(--w-file-viewer-code-bg);
     color: var(--w-file-viewer-code-gutter);
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -1363,6 +1374,10 @@
     a {
       color: var(--w-file-viewer-primary);
       text-decoration: underline;
+
+      &:hover {
+        color: var(--w-file-viewer-primary);
+      }
     }
 
     img {
@@ -1376,8 +1391,22 @@
     background: #ffffff;
     color: #1e293b;
 
-    a {
+    a,
+    .w-file-viewer__docx-link {
       color: #1d4ed8;
+
+      &:hover {
+        color: #1e40af;
+      }
+    }
+
+    .w-file-viewer__docx-table td,
+    .w-file-viewer__odf-table td {
+      border-color: #cbd5e1;
+    }
+
+    .w-file-viewer__odf-table {
+      color: #1e293b;
     }
   }
 
@@ -1601,17 +1630,27 @@
       color: var(--w-file-viewer-danger);
     }
 
+    tbody tr:nth-child(n + 40) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 28px;
+    }
+
     a {
       color: var(--w-file-viewer-primary);
       text-decoration: underline;
+
+      &:hover {
+        color: var(--w-file-viewer-primary);
+      }
     }
   }
 
-  &.is-dark &__xlsx-table td,
-  &.is-dark &__odf-paragraph,
-  &.is-dark &__odf-paragraph span,
-  &.is-dark &__odf-table td {
+  &.is-dark &__xlsx-table td:not([style*='background-color']):not(.is-error) {
     color: var(--w-file-viewer-text) !important;
+  }
+
+  &.is-dark &__xlsx-table td[style*='background-color']:not(.is-error) {
+    color: var(--w-cell-color, #0f172a);
   }
 
   // Presentation
@@ -1691,6 +1730,10 @@
 
     a {
       color: var(--w-file-viewer-primary);
+
+      &:hover {
+        color: var(--w-file-viewer-primary);
+      }
     }
   }
 
@@ -1825,7 +1868,8 @@
   &__csv-table {
     width: max-content;
     min-width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     color: var(--w-file-viewer-text);
     font-size: 12px;
 
@@ -1843,14 +1887,35 @@
     th {
       position: sticky;
       top: 0;
-      z-index: 1;
+      z-index: 2;
       background: var(--w-file-viewer-surface-subtle);
       font-weight: 600;
       white-space: nowrap;
     }
 
+    thead th.w-file-viewer__row-number {
+      left: 0;
+      z-index: 3;
+    }
+
+    tbody td.w-file-viewer__row-number {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: var(--w-file-viewer-page-bg);
+    }
+
     tbody tr:nth-child(even) {
       background: var(--w-file-viewer-surface-subtle);
+
+      td.w-file-viewer__row-number {
+        background: var(--w-file-viewer-surface-subtle);
+      }
+    }
+
+    tbody tr:nth-child(n + 40) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 28px;
     }
 
     .is-number {

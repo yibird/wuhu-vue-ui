@@ -3,11 +3,13 @@
 .w-card-stack {
   position: relative;
   max-width: 100%;
+  margin-top: var(--w-card-stack-headroom, 0px);
 
   &__card {
     position: absolute;
     right: 0;
     left: 0;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -24,17 +26,20 @@
       top var(--w-card-stack-duration) var(--w-card-stack-easing),
       transform var(--w-card-stack-duration) var(--w-card-stack-easing),
       opacity var(--w-card-stack-duration) var(--w-card-stack-easing);
-    will-change: transform, top;
+    will-change: transform;
   }
 
   &__content {
+    min-height: 0;
     margin: 0;
+    overflow: hidden;
     font-size: 14px;
     line-height: 1.65;
   }
 
   &__author {
     display: flex;
+    flex: none;
     flex-direction: column;
     gap: 2px;
     margin-top: 16px;

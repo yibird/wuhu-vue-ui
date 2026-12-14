@@ -73,7 +73,8 @@ export function resolveFileViewerMessages(
   overrides?: FileViewerMessagesInput,
 ): FileViewerMessages {
   const base = findLocale(locale) ?? en
-  return overrides ? deepMerge(base, overrides) : cloneValue(base)
+  if (!overrides || Object.keys(overrides).length === 0) return base
+  return deepMerge(base, overrides)
 }
 
 export function hasFileViewerLocale(locale: string): boolean {

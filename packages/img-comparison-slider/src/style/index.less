@@ -29,6 +29,12 @@
     opacity: var(--w-img-comparison-slider-opacity-disabled);
   }
 
+  &:has(> .w-img-comparison-slider__handle:focus-visible) {
+    outline: var(--w-img-comparison-slider-focus-ring-width) solid
+      var(--w-img-comparison-slider-focus-ring-color);
+    outline-offset: var(--w-img-comparison-slider-focus-ring-offset);
+  }
+
   &__layer {
     position: absolute;
     inset: 0;
@@ -39,6 +45,9 @@
       display: block;
       width: 100%;
       height: 100%;
+      max-width: none;
+      max-height: none;
+      margin: 0;
       object-fit: cover;
       pointer-events: none;
       -webkit-user-drag: none;

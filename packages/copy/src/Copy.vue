@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, readonly } from 'vue'
+import { computed } from 'vue'
 import CopyIcon from './CopyIcon.vue'
 import type { CopyProps, CopySlotProps } from './types'
 import { useCopyAction } from './useCopyAction'
@@ -63,7 +63,7 @@ function handleTriggerKeydown(event: KeyboardEvent): void {
 }
 
 defineExpose({
-  copied: readonly(copied),
+  copied,
   loading,
   error,
   isSupported,

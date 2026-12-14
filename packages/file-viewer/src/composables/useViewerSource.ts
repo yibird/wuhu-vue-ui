@@ -65,6 +65,7 @@ export function useViewerSource(options: UseViewerSourceOptions) {
 
   let loadToken = 0
   let sizeToken = 0
+  let sizeAbort: AbortController | undefined
   let pendingDisposals: FileViewerSource[] = []
   let disposeScheduled = false
   let isUnmounting = false
@@ -94,15 +95,24 @@ export function useViewerSource(options: UseViewerSourceOptions) {
     if (typeof window === 'undefined' || current.size !== undefined || current.file) return
     if (!/^https?:\/\//i.test(current.url) || typeof fetch !== 'function') return
 
+    sizeAbort?.abort()
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined
+    sizeAbort = controller
+
     const token = sizeToken
     try {
-      const response = await fetch(current.url, { method: 'HEAD' })
+      const response = await fetch(current.url, {
+        method: 'HEAD',
+        ...(controller ? { signal: controller.signal } : {}),
+      })
       if (token !== sizeToken || !response.ok) return
       const header = response.headers.get('content-length')
       const value = header === null ? Number.NaN : Number.parseInt(header, 10)
       if (Number.isFinite(value) && value >= 0) remoteSize.value = value
     } catch {
-      // Optional metadata: HEAD may be blocked by CORS.
+      // Optional metadata: HEAD may be blocked by CORS or aborted.
+    } finally {
+      if (sizeAbort === controller) sizeAbort = undefined
     }
   }
 
@@ -178,6 +188,8 @@ export function useViewerSource(options: UseViewerSourceOptions) {
   function rebuildSource() {
     loadToken += 1
     sizeToken += 1
+    sizeAbort?.abort()
+    sizeAbort = undefined
     remoteSize.value = undefined
     rendererComponent.value = null
     error.value = null
@@ -269,6 +281,8 @@ export function useViewerSource(options: UseViewerSourceOptions) {
   function cleanup() {
     loadToken += 1
     sizeToken += 1
+    sizeAbort?.abort()
+    sizeAbort = undefined
     isUnmounting = true
     noticeTimeout.stop()
     flushPendingDisposals()

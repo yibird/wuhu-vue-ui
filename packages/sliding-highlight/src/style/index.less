@@ -5,6 +5,12 @@
   isolation: isolate;
 }
 
+:where(ul.w-sliding-highlight) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
 /**
  * 使用 :where() 保持零权重，方便通过 classes.pill 覆盖默认视觉样式。
  */

@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  watch,
-  type CSSProperties,
-} from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch, type CSSProperties } from 'vue'
 import type {
   CardStackEmits,
   CardStackExpose,
@@ -36,17 +28,28 @@ interface StackEntry {
   item: CardStackItem
 }
 
-const rootRef = ref<HTMLElement | null>(null)
+const rootRef = shallowRef<HTMLElement | null>(null)
 const entries = shallowRef<StackEntry[]>([])
 
 let timer: ReturnType<typeof setInterval> | undefined
 let isHovered = false
 let isFocused = false
 let manualPaused = false
+let prefersReducedMotion = false
+let reducedMotionQuery: MediaQueryList | undefined
 let mounted = false
 
-function toCssUnit(value: number | string): string {
-  return typeof value === 'number' ? `${value}px` : value
+function toCssUnit(value: number | string, fallback: string): string {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= 0 ? `${value}px` : fallback
+  }
+  const trimmed = value.trim()
+  if (!trimmed) return fallback
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    const numeric = Number(trimmed)
+    return Number.isFinite(numeric) && numeric >= 0 ? `${numeric}px` : fallback
+  }
+  return trimmed
 }
 
 function buildEntries(items: CardStackItem[]): StackEntry[] {
@@ -56,15 +59,24 @@ function buildEntries(items: CardStackItem[]): StackEntry[] {
   }))
 }
 
+const safeOffset = computed(() => (Number.isFinite(props.offset) ? Math.max(0, props.offset) : 10))
+const safeScaleFactor = computed(() =>
+  Number.isFinite(props.scaleFactor) ? Math.max(0, props.scaleFactor) : 0.06,
+)
+const safeInterval = computed(() =>
+  Number.isFinite(props.interval) ? Math.max(500, props.interval) : 5000,
+)
+
 const rootStyle = computed<CSSProperties>(() => ({
-  width: toCssUnit(props.width),
-  height: toCssUnit(props.height),
+  width: toCssUnit(props.width, '384px'),
+  height: toCssUnit(props.height, '240px'),
+  '--w-card-stack-headroom': `${Math.max(0, entries.value.length - 1) * safeOffset.value}px`,
 }))
 
 function cardStyle(index: number): CSSProperties {
   return {
-    top: `${-index * Math.max(0, props.offset)}px`,
-    transform: `scale(${Math.max(0.4, 1 - index * Math.max(0, props.scaleFactor))})`,
+    top: `${-index * safeOffset.value}px`,
+    transform: `scale(${Math.max(0.4, 1 - index * safeScaleFactor.value)})`,
     zIndex: entries.value.length - index,
   }
 }
@@ -90,6 +102,7 @@ function canAutoplay(): boolean {
     props.autoplay &&
     entries.value.length > 1 &&
     !manualPaused &&
+    !prefersReducedMotion &&
     !(props.pauseOnHover && (isHovered || isFocused))
   )
 }
@@ -104,7 +117,7 @@ function stopTimer() {
 function startTimer() {
   stopTimer()
   if (typeof window === 'undefined' || !canAutoplay()) return
-  timer = setInterval(next, Math.max(500, props.interval))
+  timer = setInterval(next, safeInterval.value)
 }
 
 function pause() {
@@ -139,13 +152,18 @@ function handleFocusOut(event: FocusEvent) {
   startTimer()
 }
 
+function handleReducedMotionChange(event: MediaQueryListEvent) {
+  prefersReducedMotion = event.matches
+  startTimer()
+}
+
 watch(
-  () => props.items,
+  () => [...props.items],
   (items) => {
     entries.value = buildEntries(items)
     startTimer()
   },
-  { immediate: true, deep: false },
+  { immediate: true },
 )
 
 watch(
@@ -157,11 +175,28 @@ watch(
 
 onMounted(() => {
   mounted = true
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    prefersReducedMotion = reducedMotionQuery.matches
+    if (typeof reducedMotionQuery.addEventListener === 'function') {
+      reducedMotionQuery.addEventListener('change', handleReducedMotionChange)
+    } else if (typeof reducedMotionQuery.addListener === 'function') {
+      reducedMotionQuery.addListener(handleReducedMotionChange)
+    }
+  }
   startTimer()
 })
 
 onBeforeUnmount(() => {
   mounted = false
+  if (reducedMotionQuery) {
+    if (typeof reducedMotionQuery.removeEventListener === 'function') {
+      reducedMotionQuery.removeEventListener('change', handleReducedMotionChange)
+    } else if (typeof reducedMotionQuery.removeListener === 'function') {
+      reducedMotionQuery.removeListener(handleReducedMotionChange)
+    }
+    reducedMotionQuery = undefined
+  }
   stopTimer()
 })
 

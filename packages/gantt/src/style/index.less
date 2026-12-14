@@ -97,7 +97,10 @@
 
   &__canvas {
     position: relative;
+    display: flex;
+    flex-direction: column;
     min-width: 100%;
+    min-height: 100%;
   }
 
   /* Header */
@@ -238,7 +241,23 @@
   /* Body */
   &__body {
     position: relative;
+    flex: 1 0 auto;
     min-height: 180px;
+  }
+
+  &__sidebar-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  &__sidebar-backdrop-pane {
+    position: sticky;
+    left: 0;
+    height: 100%;
+    border-right: 1px solid var(--w-gantt-border);
+    background: var(--w-gantt-bg);
   }
 
   &__grid {
@@ -272,7 +291,6 @@
 
   &__rows {
     position: relative;
-    z-index: 5;
     height: 100%;
   }
 
@@ -287,7 +305,7 @@
   &__sidebar {
     position: sticky;
     left: 0;
-    z-index: 4;
+    z-index: 5;
     display: flex;
     align-items: center;
     flex: none;
@@ -301,27 +319,34 @@
     cursor: pointer;
     transition: background-color 110ms cubic-bezier(0.2, 0, 0, 1);
 
-    &:hover {
-      background-color: var(--w-gantt-surface-subtle);
-      background-image: none;
-    }
-
     &:active {
       background-color: color-mix(in srgb, var(--w-gantt-text) 5%, var(--w-gantt-bg));
     }
+  }
+
+  &__row:hover &__sidebar {
+    background-color: color-mix(in srgb, var(--w-gantt-text) 3.5%, var(--w-gantt-bg));
+  }
+
+  &__row:hover &__timeline {
+    background-color: color-mix(in srgb, var(--w-gantt-text) 2.5%, transparent);
   }
 
   &__row.is-group &__sidebar {
     font-weight: 600;
   }
 
-  /* Layer translucent selection over opaque surface so scrolled bars never bleed through. */
+  /* Use opaque color-mix so scrolled bars never bleed through sticky sidebar cells. */
   &__row.is-selected &__sidebar {
-    background-color: var(--w-gantt-bg);
-    background-image: linear-gradient(
-      color-mix(in srgb, var(--w-gantt-accent) 8%, transparent),
-      color-mix(in srgb, var(--w-gantt-accent) 8%, transparent)
-    );
+    background-color: color-mix(in srgb, var(--w-gantt-accent) 8%, var(--w-gantt-bg));
+  }
+
+  &__row.is-selected:hover &__sidebar {
+    background-color: color-mix(in srgb, var(--w-gantt-accent) 11%, var(--w-gantt-bg));
+  }
+
+  &__row.is-selected &__timeline {
+    background-color: color-mix(in srgb, var(--w-gantt-accent) 6%, transparent);
   }
 
   &__sidebar-inner {
@@ -406,7 +431,7 @@
 
   &__row:hover &__task-count,
   &__row.is-selected &__task-count {
-    background: var(--w-gantt-bg);
+    background: color-mix(in srgb, var(--w-gantt-text) 7%, var(--w-gantt-bg));
   }
 
   &__avatar {
@@ -428,7 +453,6 @@
 
   &__timeline {
     position: relative;
-    z-index: 1;
     flex: none;
     height: 100%;
     border-bottom: 1px solid color-mix(in srgb, var(--w-gantt-border) 55%, transparent);
@@ -492,7 +516,7 @@
     }
 
     &.is-dragging {
-      z-index: 6;
+      z-index: 3;
       cursor: grabbing;
       filter: none;
       box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.32);
@@ -749,7 +773,7 @@
 
   &__today-dot {
     position: absolute;
-    top: 0;
+    top: 4px;
     left: 50%;
     width: 8px;
     height: 8px;
@@ -758,14 +782,14 @@
     box-shadow:
       0 0 0 2px var(--w-gantt-bg),
       0 0 0 4px color-mix(in srgb, var(--w-gantt-accent) 20%, transparent);
-    transform: translate(-50%, -50%);
+    transform: translateX(-50%);
   }
 
   /* Empty and loading */
   &__empty {
     position: absolute;
     inset: 0;
-    z-index: 5;
+    z-index: 6;
     display: flex;
     align-items: center;
     justify-content: center;

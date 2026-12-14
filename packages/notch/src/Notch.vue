@@ -6,6 +6,8 @@ import {
   onMounted,
   reactive,
   ref,
+  shallowRef,
+  toRaw,
   watch,
   type CSSProperties,
 } from 'vue'
@@ -28,14 +30,13 @@ const props = withDefaults(defineProps<NotchProps>(), {
 
 const emit = defineEmits<NotchEmits>()
 
-const rootRef = ref<HTMLElement | null>(null)
-const shellRef = ref<HTMLElement | null>(null)
-const panelRef = ref<HTMLElement | null>(null)
+const rootRef = shallowRef<HTMLElement | null>(null)
+const shellRef = shallowRef<HTMLElement | null>(null)
+const panelRef = shallowRef<HTMLElement | null>(null)
 const openId = ref<string | null>(null)
 const selected = reactive<Record<string, string>>({})
 const revealPlaying = ref(props.reveal)
 const isMorphing = ref(false)
-const triggerRefs = new Map<string, HTMLButtonElement>()
 
 /**
  * Exact 1:1 port of Aceternity UI's `motion.div layout` projection:
@@ -330,8 +331,9 @@ const openSelectedOptionId = computed(() =>
 )
 
 watch(
-  () => props.items,
-  (items) => {
+  () => props.items.map((item) => `${item.id}\0${item.defaultValue ?? ''}\0${item.options.length}`),
+  () => {
+    const items = props.items
     const validIds = new Set<string>()
     for (const item of items) {
       validIds.add(item.id)
@@ -342,12 +344,15 @@ watch(
     for (const key of Object.keys(selected)) {
       if (!validIds.has(key)) delete selected[key]
     }
-    if (openId.value !== null && !validIds.has(openId.value)) {
-      clearShellMorph()
-      openId.value = null
+    if (openId.value !== null) {
+      const activeItem = items.find((item) => item.id === openId.value)
+      if (!activeItem || activeItem.options.length === 0) {
+        clearShellMorph()
+        openId.value = null
+      }
     }
   },
-  { immediate: true, deep: false },
+  { immediate: true },
 )
 
 function resolvedOption(item: NotchItem): NotchOption | undefined {
@@ -359,13 +364,16 @@ function showValue(item: NotchItem): boolean {
   return item.showValue ?? props.showSelectedValue
 }
 
-function setTriggerRef(id: string, element: Element | null) {
-  if (element instanceof HTMLButtonElement) triggerRefs.set(id, element)
-  else triggerRefs.delete(id)
-}
-
 function focusTrigger(id: string) {
-  triggerRefs.get(id)?.focus({ preventScroll: true })
+  const root = rootRef.value
+  if (!root) return
+  const triggers = root.querySelectorAll<HTMLButtonElement>('[data-notch-trigger-id]')
+  for (const trigger of triggers) {
+    if (trigger.dataset.notchTriggerId === id) {
+      trigger.focus({ preventScroll: true })
+      return
+    }
+  }
 }
 
 /**
@@ -388,7 +396,7 @@ function focusOpenPanel() {
 
 function open(itemId: string, focusPanel = true) {
   const item = props.items.find((candidate) => candidate.id === itemId)
-  if (!item) return
+  if (!item || item.options.length === 0) return
 
   if (openId.value === itemId) {
     if (focusPanel) focusOpenPanel()
@@ -490,7 +498,6 @@ onBeforeUnmount(() => {
   morphToken += 1
   clearShellMorph()
   syncDismissListeners(false)
-  triggerRefs.clear()
 })
 
 defineExpose<NotchExpose>({
@@ -551,7 +558,7 @@ defineExpose<NotchExpose>({
           >
             <span class="w-notch__option-main">
               <span v-if="option.icon" class="w-notch__icon" aria-hidden="true">
-                <component :is="option.icon" v-if="typeof option.icon !== 'string'" />
+                <component :is="toRaw(option.icon)" v-if="typeof option.icon !== 'string'" />
                 <template v-else>{{ option.icon }}</template>
               </span>
               <span class="w-notch__option-label">{{ option.label }}</span>
@@ -573,7 +580,7 @@ defineExpose<NotchExpose>({
             />
 
             <button
-              :ref="(element) => setTriggerRef(item.id, element as Element | null)"
+              :data-notch-trigger-id="item.id"
               type="button"
               class="w-notch__trigger"
               :class="props.classes?.trigger"
@@ -584,7 +591,7 @@ defineExpose<NotchExpose>({
               @click="toggleGroup(item, $event)"
             >
               <span v-if="item.icon" class="w-notch__icon" aria-hidden="true">
-                <component :is="item.icon" v-if="typeof item.icon !== 'string'" />
+                <component :is="toRaw(item.icon)" v-if="typeof item.icon !== 'string'" />
                 <template v-else>{{ item.icon }}</template>
               </span>
               <span class="w-notch__label">{{ item.label }}</span>

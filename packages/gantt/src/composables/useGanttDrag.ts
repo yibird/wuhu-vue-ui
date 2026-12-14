@@ -1,5 +1,5 @@
 import { usePointerDrag, useRaf } from '@wuhu-vue-ui/core'
-import { onScopeDispose, shallowRef, type ComputedRef, type Ref } from 'vue'
+import { onScopeDispose, shallowRef, watch, type ComputedRef, type Ref } from 'vue'
 import type {
   GanttDragEndEvent,
   GanttDragMode,
@@ -341,6 +341,14 @@ export function useGanttDrag(options: UseGanttDragOptions) {
       previousEnd: row.end,
     })
   }
+
+  watch([options.readonly, options.draggable, options.resizable], ([ro, dr, rs]) => {
+    const state = dragState.value
+    if (!state) return
+    if (ro || (state.mode === 'move' ? !dr : !rs)) {
+      cancelDrag()
+    }
+  })
 
   onScopeDispose(() => {
     cleanupDragListeners(dragState.value?.pointerId ?? 0)

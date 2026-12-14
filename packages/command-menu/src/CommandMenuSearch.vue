@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { shallowRef } from 'vue'
 import { vTooltip } from '@wuhu-vue-ui/tooltip'
 import type { CommandMenuClasses, CommandMenuStyles } from './types'
 
@@ -21,7 +21,7 @@ const emit = defineEmits<{
   compositionend: [value: string]
 }>()
 
-const inputRef = ref<HTMLInputElement>()
+const inputRef = shallowRef<HTMLInputElement>()
 
 function focus() {
   inputRef.value?.focus({ preventScroll: true })
@@ -82,11 +82,12 @@ defineExpose({
     />
 
     <button
-      v-if="query"
+      v-if="query && !disabled"
       type="button"
       class="w-command-menu__clear"
       :class="classes?.clear"
       :style="styles?.clear"
+      :disabled="disabled"
       aria-label="清除搜索"
       v-tooltip="'清除搜索'"
       @mousedown.prevent

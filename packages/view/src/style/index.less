@@ -9,6 +9,8 @@
 .w-view {
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .w-view-full {
@@ -111,6 +113,7 @@
   z-index: 2;
   display: flex;
   align-items: center;
+  transition: transform @collapse @emph;
 }
 
 .w-view-header__trigger {
@@ -119,19 +122,30 @@
   transform: translate(-50%, 50%);
 }
 
+.w-view-header-collapsed .w-view-header__trigger {
+  transform: translate(-50%, 100%);
+}
+
 .w-view-sider__trigger {
   top: 50%;
   right: 0;
   transform: translate(50%, -50%);
 }
 
+.w-view-sider-collapsed-zero .w-view-sider__trigger {
+  transform: translate(100%, -50%);
+}
+
 .w-view-header__trigger-button,
 .w-view-sider__trigger-button {
   display: inline-grid;
   place-items: center;
+  margin: 0;
   padding: 0;
   color: var(--w-view-color-trigger-icon);
+  font: inherit;
   cursor: pointer;
+  appearance: none;
   background: var(--w-view-color-surface);
   border: 1px solid var(--w-view-color-border);
   border-radius: var(--w-view-radius-sm);
@@ -214,6 +228,8 @@
   .w-view-header__body,
   .w-view-sider,
   .w-view-sider__content,
+  .w-view-header__trigger,
+  .w-view-sider__trigger,
   .w-view-header__trigger-button,
   .w-view-sider__trigger-button,
   .w-view-trigger-icon,

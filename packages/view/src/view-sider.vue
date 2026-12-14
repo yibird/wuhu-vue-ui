@@ -1,7 +1,13 @@
 <template>
   <aside
     class="w-view-sider"
-    :class="[{ 'w-view-sider-collapsed': collapsed }, props.classes?.root]"
+    :class="[
+      {
+        'w-view-sider-collapsed': collapsed,
+        'w-view-sider-collapsed-zero': collapsed && isZeroCssSize(props.collapsedWidth),
+      },
+      props.classes?.root,
+    ]"
     :style="[siderStyle, props.styles?.root]"
   >
     <div class="w-view-sider__body" :class="props.classes?.body" :style="props.styles?.body">

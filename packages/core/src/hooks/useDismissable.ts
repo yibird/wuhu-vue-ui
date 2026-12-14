@@ -41,6 +41,7 @@ function ignoredElements(value: Element | Element[] | null | undefined): Element
  */
 export function useDismissable(options: UseDismissableOptions): UseDismissableReturn {
   let active = false
+  let activeCapture = true
 
   const isIgnored = (target: EventTarget | null): boolean => {
     if (!(target instanceof Node)) return false
@@ -69,31 +70,30 @@ export function useDismissable(options: UseDismissableOptions): UseDismissableRe
   function start() {
     if (active || typeof window === 'undefined') return
     active = true
-    const capture = options.capture ?? true
+    activeCapture = options.capture ?? true
 
     if (options.pointer ?? true) {
-      window.addEventListener('pointerdown', handlePointer, capture)
+      window.addEventListener('pointerdown', handlePointer, activeCapture)
     }
     if (options.escape ?? true) {
-      window.addEventListener('keydown', handleKeydown, capture)
+      window.addEventListener('keydown', handleKeydown, activeCapture)
     }
     if (options.resize ?? false) {
-      window.addEventListener('resize', handleResize)
+      window.addEventListener('resize', handleResize, { passive: true })
     }
     if (options.scroll ?? false) {
-      window.addEventListener('scroll', handleScroll, capture)
+      window.addEventListener('scroll', handleScroll, { capture: activeCapture, passive: true })
     }
   }
 
   function stop() {
     if (!active || typeof window === 'undefined') return
     active = false
-    const capture = options.capture ?? true
 
-    window.removeEventListener('pointerdown', handlePointer, capture)
-    window.removeEventListener('keydown', handleKeydown, capture)
+    window.removeEventListener('pointerdown', handlePointer, activeCapture)
+    window.removeEventListener('keydown', handleKeydown, activeCapture)
     window.removeEventListener('resize', handleResize)
-    window.removeEventListener('scroll', handleScroll, capture)
+    window.removeEventListener('scroll', handleScroll, activeCapture)
   }
 
   if (options.enabled !== undefined) {

@@ -1,9 +1,10 @@
 @import './token.less';
 
 .w-gradient-text {
-  display: inline-block;
+  display: inline;
+  padding-block: 0.1em;
   background-repeat: no-repeat;
-  background-position: 0% 50%;
+  background-position: 0% 0%;
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
@@ -21,11 +22,11 @@
 
 @keyframes w-gradient-text-flow {
   from {
-    background-position: 0% 50%;
+    background-position: 0% 0%;
   }
 
   to {
-    background-position: 100% 50%;
+    background-position: 100% 100%;
   }
 }
 
@@ -40,6 +41,7 @@
 @media (prefers-reduced-motion: reduce) {
   .w-gradient-text.is-animated {
     animation: none;
-    background-position: 0% 50%;
+    background-position: 0% 0%;
+    will-change: auto;
   }
 }

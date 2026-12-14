@@ -643,4 +643,31 @@ describe('TiptapEditor', () => {
     wrapper.unmount()
     expect(instance.isDestroyed).toBe(true)
   })
+
+  it('exits fullscreen and restores body overflow when allowFullscreen becomes false', async () => {
+    const wrapper = mountEditor({ allowFullscreen: true })
+    await waitForEditor(wrapper)
+
+    await wrapper.get('[aria-label="全屏"]').trigger('click')
+    expect(wrapper.classes()).toContain('is-fullscreen')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await wrapper.setProps({ allowFullscreen: false })
+    await nextTick()
+    expect(wrapper.classes()).not.toContain('is-fullscreen')
+    expect(document.body.style.overflow).toBe('')
+    wrapper.unmount()
+  })
+
+  it('updates editor placeholder attribute when placeholder prop changes', async () => {
+    const wrapper = mountEditor({ value: '', placeholder: 'Initial hint' })
+    await waitForEditor(wrapper)
+    expect(wrapper.get('.ProseMirror p').attributes('data-placeholder')).toBe('Initial hint')
+
+    await wrapper.setProps({ placeholder: 'Updated hint' })
+    await flushPromises()
+    await nextTick()
+    expect(wrapper.get('.ProseMirror p').attributes('data-placeholder')).toBe('Updated hint')
+    wrapper.unmount()
+  })
 })

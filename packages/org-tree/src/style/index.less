@@ -54,7 +54,7 @@
     align-items: center;
     gap: 16px;
     min-width: max-content;
-    padding: 28px 36px;
+    padding: 36px;
   }
 
   &.is-horizontal &__roots {
@@ -112,7 +112,11 @@
     }
 
     &.is-selected {
-      box-shadow: var(--w-org-tree-shadow-selected);
+      border-color: var(--w-org-tree-accent);
+      background: color-mix(in srgb, var(--w-org-tree-accent) 8%, var(--w-org-tree-card-bg));
+      box-shadow:
+        0 0 0 2px color-mix(in srgb, var(--w-org-tree-accent) 18%, transparent),
+        var(--w-org-tree-shadow-selected);
     }
 
     &.is-disabled {

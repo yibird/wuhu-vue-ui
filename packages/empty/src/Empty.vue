@@ -4,6 +4,7 @@ import type {
   EmptyDescriptionSlotProps,
   EmptyImageSlotProps,
   EmptyProps,
+  EmptySize,
   EmptyTitleSlotProps,
 } from './types'
 
@@ -22,6 +23,9 @@ defineSlots<{
 const gradientId = useId()
 const imageFailed = ref(false)
 
+const resolvedSize = computed<EmptySize>(() =>
+  props.size === 'sm' || props.size === 'lg' ? props.size : 'md',
+)
 const showImage = computed(() => Boolean(props.image) && !imageFailed.value)
 const description = computed(() => props.description ?? '')
 const showDescription = computed(() => Boolean(props.description))
@@ -39,7 +43,7 @@ function handleImageError() {
 </script>
 
 <template>
-  <div class="w-empty" :class="[`is-${size}`, classes?.root]" :style="styles?.root">
+  <div class="w-empty" :class="[`is-${resolvedSize}`, classes?.root]" :style="styles?.root">
     <slot name="image" :title="title">
       <img
         v-if="showImage"
@@ -107,7 +111,12 @@ function handleImageError() {
       </svg>
     </slot>
 
-    <div class="w-empty__title" :class="classes?.title" :style="styles?.title">
+    <div
+      v-if="Boolean(title) || $slots.title"
+      class="w-empty__title"
+      :class="classes?.title"
+      :style="styles?.title"
+    >
       <slot name="title" :title="title">{{ title }}</slot>
     </div>
 

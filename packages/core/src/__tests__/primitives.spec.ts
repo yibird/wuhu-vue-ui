@@ -10,6 +10,10 @@ import { clamp } from '../utils/math'
 import { toCssSize, toCssUnit } from '../utils/style'
 import { clampToViewport } from '../utils/viewport'
 
+function keyEvent(key: string, composing = false): KeyboardEvent {
+  return { key, isComposing: composing, preventDefault: vi.fn() } as unknown as KeyboardEvent
+}
+
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -24,7 +28,9 @@ describe('math / style / viewport utilities', () => {
 
   it('converts numeric sizes and passes strings through', () => {
     expect(toCssUnit(12)).toBe('12px')
+    expect(toCssUnit('240')).toBe('240px')
     expect(toCssUnit('2rem')).toBe('2rem')
+    expect(toCssUnit(Number.NaN)).toBeUndefined()
     expect(toCssUnit(undefined)).toBeUndefined()
     expect(toCssUnit('')).toBeUndefined()
     expect(toCssSize).toBe(toCssUnit)
@@ -95,13 +101,28 @@ describe('useControllableState', () => {
     expect(state.value.value).toBe(100)
     expect(onChange).toHaveBeenLastCalledWith(100)
   })
+
+  it('avoids redundant emits for identical objects or NaN and preserves controlled value on release', () => {
+    const obj = { id: 1 }
+    const onObjChange = vi.fn()
+    const objState = useControllableState({ defaultValue: obj, onChange: onObjChange })
+    objState.setValue(obj)
+    expect(onObjChange).not.toHaveBeenCalled()
+
+    const onNanChange = vi.fn()
+    const nanState = useControllableState({ defaultValue: Number.NaN, onChange: onNanChange })
+    nanState.setValue(Number.NaN)
+    expect(onNanChange).not.toHaveBeenCalled()
+
+    const controlled = ref<number | undefined>(42)
+    const released = useControllableState({ value: controlled, defaultValue: 0 })
+    expect(released.value.value).toBe(42)
+    controlled.value = undefined
+    expect(released.value.value).toBe(42)
+  })
 })
 
 describe('useKeyboardNavigation', () => {
-  function keyEvent(key: string, composing = false): KeyboardEvent {
-    return { key, isComposing: composing, preventDefault: vi.fn() } as unknown as KeyboardEvent
-  }
-
   it('moves linearly, wraps, and activates the current item', () => {
     const items = ['a', 'b', 'c']
     const active = ref<number | null>(null)
@@ -219,6 +240,41 @@ describe('useMediaQuery', () => {
     scope.stop()
     expect(mediaQuery.removeEventListener).toHaveBeenCalled()
     expect(usePrefersReducedMotion).toBeTypeOf('function')
+  })
+
+  it('shares a single matchMedia listener across static scopes and cleans up on last dispose', () => {
+    const listeners = new Set<(event: MediaQueryListEvent) => void>()
+    const mediaQuery = {
+      matches: false,
+      addEventListener: vi.fn((_: string, handler: (event: MediaQueryListEvent) => void) => {
+        listeners.add(handler)
+      }),
+      removeEventListener: vi.fn((_: string, handler: (event: MediaQueryListEvent) => void) => {
+        listeners.delete(handler)
+      }),
+    }
+    const matchMedia = vi.fn(() => mediaQuery)
+    vi.stubGlobal('matchMedia', matchMedia)
+
+    const scopeA = effectScope()
+    const scopeB = effectScope()
+    const a = scopeA.run(() => usePrefersReducedMotion())!
+    const b = scopeB.run(() => usePrefersReducedMotion())!
+
+    expect(matchMedia).toHaveBeenCalledTimes(1)
+    expect(mediaQuery.addEventListener).toHaveBeenCalledTimes(1)
+
+    for (const listener of listeners) {
+      listener({ matches: true } as MediaQueryListEvent)
+    }
+    expect(a.value).toBe(true)
+    expect(b.value).toBe(true)
+
+    scopeA.stop()
+    expect(mediaQuery.removeEventListener).not.toHaveBeenCalled()
+
+    scopeB.stop()
+    expect(mediaQuery.removeEventListener).toHaveBeenCalledTimes(1)
   })
 })
 

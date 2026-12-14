@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRaf } from '@wuhu-vue-ui/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { NumberTickerCharacter, NumberTickerProps } from './types'
 
 const props = withDefaults(defineProps<NumberTickerProps>(), {
@@ -87,10 +87,57 @@ const characters = computed<NumberTickerCharacter[]>(() =>
 
 const accessibleLabel = computed(() => `${props.prefix}${formatNumber(props.value)}${props.suffix}`)
 
-const style = computed(() => ({
-  '--w-number-ticker-duration': `${Math.max(0, props.duration)}ms`,
-  '--w-number-ticker-easing': props.easing,
-}))
+const style = computed(() => {
+  const duration = Number.isFinite(props.duration) ? Math.max(0, props.duration) : 800
+  return {
+    '--w-number-ticker-duration': `${duration}ms`,
+    '--w-number-ticker-easing': props.easing,
+  }
+})
+
+function collectDigitKeys(list: NumberTickerCharacter[]): number[] {
+  const keys: number[] = []
+  for (let index = 0; index < list.length; index += 1) {
+    if (list[index]?.digit !== null) {
+      keys.push(list.length - index)
+    }
+  }
+  return keys
+}
+
+const settledKeys = shallowRef<Set<number>>(new Set(collectDigitKeys(characters.value)))
+
+const settleRaf = useRaf(() => {
+  if (unmounted) return
+  settledKeys.value = new Set(collectDigitKeys(characters.value))
+})
+
+function digitTransform(digit: number, rightKey: number): string {
+  const effectiveDigit = settledKeys.value.has(rightKey) ? digit : 0
+  return `translateY(-${effectiveDigit * 10}%)`
+}
+
+watch(characters, (nextCharacters) => {
+  const keys = collectDigitKeys(nextCharacters)
+  const current = settledKeys.value
+  const retained = new Set<number>()
+  let hasNewDigit = false
+  for (const key of keys) {
+    if (current.has(key)) {
+      retained.add(key)
+    } else {
+      hasNewDigit = true
+    }
+  }
+
+  if (retained.size !== current.size) {
+    settledKeys.value = retained
+  }
+
+  if (hasNewDigit) {
+    settleRaf.schedule()
+  }
+})
 
 watch(
   () => props.value,
@@ -122,6 +169,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unmounted = true
   mountRaf.cancel()
+  settleRaf.cancel()
 })
 
 defineExpose({
@@ -141,7 +189,7 @@ defineExpose({
         <span v-if="character.digit !== null" class="w-number-ticker__digit">
           <span
             class="w-number-ticker__strip"
-            :style="{ transform: `translateY(calc(-${character.digit} * 1.2em))` }"
+            :style="{ transform: digitTransform(character.digit, characters.length - index) }"
           >
             <span v-for="(digit, digitIndex) in digitGlyphs" :key="digitIndex">{{ digit }}</span>
           </span>

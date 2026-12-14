@@ -41,6 +41,10 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
     return Math.min(effectiveMaxWidth(), Math.max(minWidth.value, Math.round(value)))
   }
 
+  width.value = Math.min(maxWidth.value, Math.max(minWidth.value, initialWidth))
+  defaultWidth = width.value
+  originWidth = width.value
+
   function applyWidth(next: number) {
     if (next === width.value) return
     width.value = next
@@ -49,12 +53,25 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
   }
 
   watch(options.sidebarWidth, (next) => {
-    const rounded = Math.round(next)
-    width.value = rounded
-    if (rounded !== lastEmittedWidth) {
-      defaultWidth = rounded
+    const clamped = clampWidth(next)
+    width.value = clamped
+    if (clamped !== lastEmittedWidth) {
+      defaultWidth = clamped
     }
     lastEmittedWidth = null
+  })
+
+  watch([minWidth, maxWidth], () => {
+    const clamped = clampWidth(width.value)
+    if (clamped !== width.value) {
+      width.value = clamped
+    }
+  })
+
+  watch(options.resizable, (resizable) => {
+    if (!resizable && resizing.value) {
+      finishResize(true)
+    }
   })
 
   function cleanupListeners() {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, type CSSProperties } from 'vue'
+import { computed, ref, shallowRef, watch, type CSSProperties } from 'vue'
 import type {
   ImageAccordionEmits,
   ImageAccordionExpose,
@@ -23,7 +23,7 @@ defineSlots<ImageAccordionSlots>()
 /** Extra width the active panel can claim beyond its base flex-grow of 1. */
 const GROWTH = 8
 
-const rootRef = ref<HTMLElement | null>(null)
+const rootRef = shallowRef<HTMLElement | null>(null)
 const activeIndex = ref<number | null>(null)
 const itemRefs: (HTMLButtonElement | null)[] = []
 
@@ -32,8 +32,17 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-function toCssUnit(value: number | string): string {
-  return typeof value === 'number' ? `${value}px` : value
+function toCssUnit(value: number | string, fallback = '300px'): string {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= 0 ? `${value}px` : fallback
+  }
+  const trimmed = value.trim()
+  if (!trimmed) return fallback
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    const numeric = Number(trimmed)
+    return Number.isFinite(numeric) && numeric >= 0 ? `${numeric}px` : fallback
+  }
+  return trimmed
 }
 
 const gap = computed(() => clamp(props.gap, 0, 20))
@@ -127,6 +136,18 @@ function handleKeydown(event: KeyboardEvent, index: number) {
   itemRefs[next]?.focus()
 }
 
+function handlePointerLeave() {
+  const activeEl = typeof document !== 'undefined' ? document.activeElement : null
+  if (activeEl instanceof HTMLButtonElement && rootRef.value?.contains(activeEl)) {
+    const focusedIndex = itemRefs.indexOf(activeEl)
+    if (focusedIndex >= 0) {
+      setActive(focusedIndex)
+      return
+    }
+  }
+  collapse()
+}
+
 function handleFocusOut(event: FocusEvent) {
   const next = event.relatedTarget
   if (next instanceof Node && rootRef.value?.contains(next)) return
@@ -149,7 +170,7 @@ defineExpose<ImageAccordionExpose>({
     :style="[rootStyle, props.styles?.root]"
     role="group"
     aria-label="图片手风琴"
-    @pointerleave="collapse"
+    @pointerleave="handlePointerLeave"
     @focusout="handleFocusOut"
   >
     <button

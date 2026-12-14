@@ -16,6 +16,8 @@ export interface ViewerToolbarProps {
   pageCount: number
   pageInput: string
   zoom: number
+  minZoom: number
+  maxZoom: number
   capabilities: FileViewerCapabilities
   isDark: boolean
   isFullscreen: boolean

@@ -11,7 +11,7 @@ import {
   firstChild,
   firstDescendant,
   parseXml,
-  value,
+  value as xmlValue,
 } from './xml'
 
 export interface XlsxSheet {
@@ -311,8 +311,8 @@ async function readStyles(zip: ZipReaderLike): Promise<Styles> {
         underline: Boolean(firstChild(font, 'u')),
         strike: Boolean(firstChild(font, 'strike')),
         color: colorValue(firstChild(font, 'color')),
-        size: Number.parseFloat(value(firstChild(font, 'sz')) ?? '') || undefined,
-        name: value(firstChild(font, 'name')),
+        size: Number.parseFloat(xmlValue(firstChild(font, 'sz')) ?? '') || undefined,
+        name: xmlValue(firstChild(font, 'name')),
       })
     }
 
@@ -1109,8 +1109,7 @@ export async function parseXlsx(
         date1904,
       )
       sheets.push({ name, ...parsed })
-    } catch (cause) {
-      console.warn(`[file-viewer] Failed to parse sheet "${name}".`, cause)
+    } catch {
       sheets.push({ name, html: '', rowCount: 0, columnCount: 0, truncated: false })
     }
   }

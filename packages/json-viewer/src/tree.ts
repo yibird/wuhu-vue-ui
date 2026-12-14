@@ -565,6 +565,7 @@ export function flattenJsonTree(
   root: JsonTreeNode | null,
   collapsedPaths: Set<string>,
   search?: SearchIndexResult,
+  searchOverrides?: ReadonlyMap<string, boolean>,
 ): { rows: FlatJsonRow[]; matchRowIndices: number[] } {
   const rows: FlatJsonRow[] = []
   const matchRowIndices: number[] = []
@@ -575,8 +576,11 @@ export function flattenJsonTree(
 
   function pushNode(node: JsonTreeNode, hasComma: boolean) {
     const collapsible = Boolean(node.children && node.children.length > 0 && !node.inline)
+    const override = searchOverrides?.get(node.path)
     const isForcedOpen = forceExpanded?.has(node.path) ?? false
-    const expanded = collapsible && (isForcedOpen || !collapsedPaths.has(node.path))
+    const expanded =
+      collapsible &&
+      (override !== undefined ? override : isForcedOpen || !collapsedPaths.has(node.path))
     const matched = matchedPaths?.has(node.path) ?? false
     const rowIndex = rows.length
 

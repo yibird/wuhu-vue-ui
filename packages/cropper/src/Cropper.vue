@@ -46,8 +46,8 @@ defineSlots<{
   default?: (props: CropperSlotProps) => unknown
 }>()
 
-const rootRef = ref<HTMLElement>()
-const sourceRef = ref<HTMLImageElement>()
+const rootRef = shallowRef<HTMLElement>()
+const sourceRef = shallowRef<HTMLImageElement>()
 const ready = ref(false)
 const keyboardActive = ref(false)
 const instanceRef = shallowRef<Cropper | null>(null)
@@ -191,7 +191,7 @@ function applyOptions() {
   const selection = selectionRef.value
   if (selection) {
     selection.initialCoverage = props.initialCoverage
-    selection.aspectRatio = props.aspectRatio ?? Number.NaN
+    setAspectRatio(props.aspectRatio ?? Number.NaN)
     selection.movable = options.movable
     selection.resizable = options.resizable
     selection.zoomable = options.zoomable
@@ -243,16 +243,33 @@ async function initialize(): Promise<void> {
     const image = imageRef.value
     if (!image) return
 
-    await image.$ready()
-    if (token !== initToken) return
-
-    // A newer `src` may have arrived while the image was loading.
-    if (props.src !== initialSrc) {
-      if (!props.src) return
-      const nextSrc = props.src
-      image.src = nextSrc
-      await image.$ready()
-      if (token !== initToken || props.src !== nextSrc) return
+    let loadedSrc = initialSrc
+    while (true) {
+      try {
+        await image.$ready()
+      } catch (cause) {
+        if (token !== initToken) return
+        if (!props.src) {
+          destroy()
+          return
+        }
+        if (props.src !== loadedSrc) {
+          loadedSrc = props.src
+          image.crossorigin = props.crossOrigin
+          image.src = loadedSrc
+          continue
+        }
+        throw cause
+      }
+      if (token !== initToken) return
+      if (!props.src) {
+        destroy()
+        return
+      }
+      if (props.src === loadedSrc) break
+      loadedSrc = props.src
+      image.crossorigin = props.crossOrigin
+      image.src = loadedSrc
     }
 
     initializing = false
@@ -393,24 +410,42 @@ function rotate(degrees: number) {
   imageRef.value?.$rotate((degrees * Math.PI) / 180)
 }
 
+type SelectionWithInit = CropperSelection & {
+  $initSelection?: (center?: boolean, resize?: boolean) => void
+}
+
+function resetImageToInitialFit(image: CropperImage) {
+  // `$resetTransform()` restores the identity matrix, which leaves the image
+  // at its natural size in the top-left corner. Re-apply the initial fit and
+  // centering (what Cropper.js does while the image loads) so the reset state
+  // matches the first rendered frame. Both calls are gated by the interaction
+  // flags, so temporarily enable them and restore the props afterwards.
+  const { translatable, scalable } = image
+  image.translatable = true
+  image.scalable = true
+  try {
+    image.$resetTransform()
+    image.$center(image.initialCenterSize || image.initialFit)
+  } finally {
+    image.translatable = translatable
+    image.scalable = scalable
+  }
+}
+
+function reinitSelection(selection: CropperSelection | null) {
+  if (!selection) return
+  const initSelection = (selection as SelectionWithInit).$initSelection
+  if (typeof initSelection === 'function') {
+    initSelection.call(selection, true, true)
+  } else {
+    selection.$reset()
+  }
+}
+
 function reset() {
   const image = imageRef.value
   if (image) {
-    // `$resetTransform()` restores the identity matrix, which leaves the image
-    // at its natural size in the top-left corner. Re-apply the initial fit and
-    // centering (what Cropper.js does while the image loads) so the reset state
-    // matches the first rendered frame. Both calls are gated by the interaction
-    // flags, so temporarily enable them and restore the props afterwards.
-    const { translatable, scalable } = image
-    image.translatable = true
-    image.scalable = true
-    try {
-      image.$resetTransform()
-      image.$center(image.initialCenterSize || image.initialFit)
-    } finally {
-      image.translatable = translatable
-      image.scalable = scalable
-    }
+    resetImageToInitialFit(image)
   }
 
   // Emits a single `change` event, which is forwarded as `crop`. Do not emit
@@ -458,9 +493,12 @@ watch(
     ready.value = false
 
     try {
+      image.crossorigin = props.crossOrigin
       image.src = src
       await image.$ready()
       if (token !== srcToken) return
+      resetImageToInitialFit(image)
+      reinitSelection(selectionRef.value)
       ready.value = true
       emit('ready', { cropper: instance, image })
       emitCrop()
@@ -480,7 +518,12 @@ watch(
 
 watch(
   () => props.aspectRatio,
-  (ratio) => setAspectRatio(ratio ?? Number.NaN),
+  (ratio) => {
+    setAspectRatio(ratio ?? Number.NaN)
+    if (ready.value) {
+      reinitSelection(selectionRef.value)
+    }
+  },
 )
 
 watch(

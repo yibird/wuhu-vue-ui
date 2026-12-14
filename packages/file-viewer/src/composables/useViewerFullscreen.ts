@@ -32,15 +32,21 @@ export function useViewerFullscreen(options: UseViewerFullscreenOptions) {
     }
   }
 
+  async function exitFullscreen(): Promise<void> {
+    if (typeof document === 'undefined') return
+    if (!isFullscreen.value && document.fullscreenElement !== options.rootRef.value) return
+    if (exitPseudoFullscreen()) return
+    try {
+      await document.exitFullscreen?.()
+    } catch {
+      // Ignore fullscreen exit failures.
+    }
+  }
+
   async function toggleFullscreen(): Promise<void> {
     if (typeof document === 'undefined') return
     if (isFullscreen.value || document.fullscreenElement === options.rootRef.value) {
-      if (exitPseudoFullscreen()) return
-      try {
-        await document.exitFullscreen?.()
-      } catch {
-        // Ignore fullscreen exit failures.
-      }
+      await exitFullscreen()
       return
     }
 
@@ -74,6 +80,7 @@ export function useViewerFullscreen(options: UseViewerFullscreenOptions) {
     isFullscreen,
     pseudoFullscreen,
     toggleFullscreen,
+    exitFullscreen,
     exitPseudoFullscreen,
   }
 }

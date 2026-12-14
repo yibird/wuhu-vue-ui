@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, type CSSProperties } from 'vue'
+import { computed, ref, shallowRef, watch, type CSSProperties } from 'vue'
 import type {
   FocusCardItem,
   FocusCardsEmits,
@@ -19,16 +19,32 @@ const props = withDefaults(defineProps<FocusCardsProps>(), {
 const emit = defineEmits<FocusCardsEmits>()
 defineSlots<FocusCardsSlots>()
 
-const rootRef = ref<HTMLElement | null>(null)
+const rootRef = shallowRef<HTMLElement | null>(null)
 const focusedIndex = ref<number | null>(null)
 
-function toCssUnit(value: number | string): string {
-  return typeof value === 'number' ? `${value}px` : value
+function toCssUnit(value: number | string, fallback = '320px'): string {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= 0 ? `${value}px` : fallback
+  }
+  const trimmed = value.trim()
+  if (!trimmed) return fallback
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    const numeric = Number(trimmed)
+    return Number.isFinite(numeric) && numeric >= 0 ? `${numeric}px` : fallback
+  }
+  return trimmed
 }
 
+const safeColumns = computed(() =>
+  Number.isFinite(props.columns) ? Math.max(1, Math.round(props.columns)) : 3,
+)
+
+const safeGap = computed(() => (Number.isFinite(props.gap) ? Math.max(0, props.gap) : 20))
+
 const gridStyle = computed<CSSProperties>(() => ({
-  '--w-focus-cards-columns': `${Math.max(1, Math.round(props.columns))}`,
-  '--w-focus-cards-gap': `${Math.max(0, props.gap)}px`,
+  '--w-focus-cards-columns': `${safeColumns.value}`,
+  '--w-focus-cards-columns-md': `${Math.min(2, safeColumns.value)}`,
+  '--w-focus-cards-gap': `${safeGap.value}px`,
   '--w-focus-cards-height': toCssUnit(props.height),
 }))
 
@@ -93,7 +109,7 @@ defineExpose<FocusCardsExpose>({
   >
     <button
       v-for="(card, index) in props.cards"
-      :key="card.id ?? card.title"
+      :key="card.id ?? `${card.title}-${index}`"
       type="button"
       class="w-focus-cards__card"
       :class="[props.classes?.card, { 'is-dimmed': isDimmed(index) }]"

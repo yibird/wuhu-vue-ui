@@ -131,6 +131,13 @@ describe('Scrollbar', () => {
     wrap.scrollTop = 300
     await wrapper.get('.w-scrollbar__wrap').trigger('scroll')
     expect(wrapper.emitted('end')).toEqual([['bottom'], ['bottom']])
+
+    // Growing scrollHeight via updatePosition re-arms bottom edge even without scrolling up.
+    Object.defineProperty(wrap, 'scrollHeight', { configurable: true, value: 600 })
+    ;(wrapper.vm as unknown as { updatePosition: () => void }).updatePosition()
+    wrap.scrollTop = 500
+    await wrapper.get('.w-scrollbar__wrap').trigger('scroll')
+    expect(wrapper.emitted('end')).toEqual([['bottom'], ['bottom'], ['bottom']])
     wrapper.unmount()
   })
 

@@ -3,6 +3,16 @@ import type { RippleOptions } from './types'
 
 const DEFAULT_DURATION = 600
 const FALLBACK_DELAY = 100
+const MAX_ACTIVE_WAVES = 8
+
+const activeWavesByElement = new WeakMap<HTMLElement, Set<() => void>>()
+
+function isElementDisabled(element: HTMLElement): boolean {
+  if ('disabled' in element && Boolean((element as HTMLButtonElement).disabled)) {
+    return true
+  }
+  return element.getAttribute('aria-disabled') === 'true'
+}
 
 function resolveDuration(duration?: number): number {
   const value = duration ?? DEFAULT_DURATION
@@ -39,6 +49,7 @@ export function spawnRipple(
 ): RippleHandle | null {
   if (options.disabled || isReducedMotion()) return null
   if (!element || typeof element.ownerDocument === 'undefined') return null
+  if (isElementDisabled(element)) return null
 
   const duration = resolveDuration(options.duration)
   // A zero-duration wave has no visible animation; skip creating any DOM.
@@ -46,8 +57,23 @@ export function spawnRipple(
 
   const doc = element.ownerDocument
   const rect = element.getBoundingClientRect()
-  const width = Number.isFinite(rect.width) ? rect.width : 0
-  const height = Number.isFinite(rect.height) ? rect.height : 0
+  const scaleX = element.offsetWidth > 0 && rect.width > 0 ? rect.width / element.offsetWidth : 1
+  const scaleY =
+    element.offsetHeight > 0 && rect.height > 0 ? rect.height / element.offsetHeight : 1
+  const width =
+    element.clientWidth > 0
+      ? element.clientWidth
+      : Number.isFinite(rect.width)
+        ? rect.width / scaleX
+        : 0
+  const height =
+    element.clientHeight > 0
+      ? element.clientHeight
+      : Number.isFinite(rect.height)
+        ? rect.height / scaleY
+        : 0
+  const scrollLeft = element.scrollLeft || 0
+  const scrollTop = element.scrollTop || 0
   const centered = options.center === true || !event || isKeyboardActivation(event)
 
   let originX = width / 2
@@ -55,19 +81,34 @@ export function spawnRipple(
 
   if (!centered) {
     const pointer = event as MouseEvent
-    originX = Number.isFinite(pointer.clientX) ? pointer.clientX - rect.left : width / 2
-    originY = Number.isFinite(pointer.clientY) ? pointer.clientY - rect.top : height / 2
+    originX = Number.isFinite(pointer.clientX)
+      ? (pointer.clientX - rect.left) / scaleX - (element.clientLeft || 0)
+      : width / 2
+    originY = Number.isFinite(pointer.clientY)
+      ? (pointer.clientY - rect.top) / scaleY - (element.clientTop || 0)
+      : height / 2
   }
 
   const radius = Math.hypot(Math.max(originX, width - originX), Math.max(originY, height - originY))
+
+  let elementSet = activeWavesByElement.get(element)
+  if (!elementSet) {
+    elementSet = new Set()
+    activeWavesByElement.set(element, elementSet)
+  }
+  while (elementSet.size >= MAX_ACTIVE_WAVES) {
+    const oldest = elementSet.values().next().value
+    if (!oldest) break
+    oldest()
+  }
 
   const wave = doc.createElement('span')
   wave.className = 'w-ripple__wave'
   wave.setAttribute('aria-hidden', 'true')
   wave.style.width = `${radius * 2}px`
   wave.style.height = `${radius * 2}px`
-  wave.style.left = `${originX - radius}px`
-  wave.style.top = `${originY - radius}px`
+  wave.style.left = `${originX + scrollLeft - radius}px`
+  wave.style.top = `${originY + scrollTop - radius}px`
   wave.style.setProperty('--w-ripple-color', options.color ?? 'currentColor')
 
   wave.style.setProperty('--w-ripple-duration', `${duration}ms`)
@@ -82,11 +123,16 @@ export function spawnRipple(
       clearTimeout(fallback)
       fallback = undefined
     }
+    elementSet.delete(remove)
+    if (elementSet.size === 0) {
+      activeWavesByElement.delete(element)
+    }
     wave.removeEventListener('animationend', remove)
     wave.remove()
     onDispose?.()
   }
 
+  elementSet.add(remove)
   wave.addEventListener('animationend', remove)
   fallback = setTimeout(remove, duration + FALLBACK_DELAY)
   element.appendChild(wave)

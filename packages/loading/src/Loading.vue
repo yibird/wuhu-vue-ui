@@ -1,18 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  useAttrs,
-  watch,
-  type Component,
-  type CSSProperties,
-} from 'vue'
-import Bars from './components/Bars.vue'
-import Beat from './components/Beat.vue'
-import Pulse from './components/Pulse.vue'
-import Ring from './components/Ring.vue'
-import Spinner from './components/Spinner.vue'
+import { computed, onBeforeUnmount, onMounted, useAttrs, watch, type CSSProperties } from 'vue'
 import { lockBodyScroll, unlockBodyScroll } from './hooks/scrollLock'
 import type { LoadingAnimation, LoadingProps, LoadingSlots } from './types'
 
@@ -43,18 +30,11 @@ defineSlots<LoadingSlots>()
 
 const attrs = useAttrs()
 
-const animations: Record<LoadingAnimation, Component> = {
-  bars: Bars,
-  beat: Beat,
-  pulse: Pulse,
-  ring: Ring,
-  spinner: Spinner,
-}
+const VALID_ANIMATIONS = new Set<LoadingAnimation>(['bars', 'beat', 'pulse', 'ring', 'spinner'])
 
 const resolvedAnimation = computed<LoadingAnimation>(() =>
-  Object.prototype.hasOwnProperty.call(animations, props.animation) ? props.animation : 'ring',
+  VALID_ANIMATIONS.has(props.animation) ? props.animation : 'ring',
 )
-const currentAnimation = computed(() => animations[resolvedAnimation.value] ?? Ring)
 
 const gradientValue = computed<string | undefined>(() => {
   const value = props.gradient
@@ -106,7 +86,16 @@ const teleportTarget = computed(() =>
 const teleportDisabled = computed(() => !props.full || props.teleportTo === false)
 
 function toCssUnit(value: string | number | undefined): string | undefined {
-  return typeof value === 'number' ? `${value}px` : value
+  if (value === undefined || value === '') return undefined
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? `${value}px` : undefined
+  }
+  const trimmed = value.trim()
+  if (!trimmed) return undefined
+  if (/^\d*\.?\d+$/.test(trimmed)) {
+    return Number(trimmed) > 0 ? `${trimmed}px` : undefined
+  }
+  return trimmed
 }
 
 let scrollLocked = false
@@ -174,7 +163,19 @@ defineExpose({
             :style="props.styles?.indicator"
           >
             <slot>
-              <component :is="currentAnimation" />
+              <div v-if="resolvedAnimation === 'bars'" class="w-loading__bars">
+                <span /><span /><span /><span /><span />
+              </div>
+              <div v-else-if="resolvedAnimation === 'beat'" class="w-loading__beat" />
+              <div v-else-if="resolvedAnimation === 'pulse'" class="w-loading__pulse">
+                <span /><span /><span />
+              </div>
+              <div v-else-if="resolvedAnimation === 'spinner'" class="w-loading__spinner">
+                <span /><span />
+              </div>
+              <div v-else class="w-loading__ring">
+                <span />
+              </div>
             </slot>
           </div>
 

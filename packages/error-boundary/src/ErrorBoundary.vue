@@ -2,6 +2,7 @@
 import {
   computed,
   nextTick,
+  onBeforeUnmount,
   onErrorCaptured,
   readonly,
   ref,
@@ -38,6 +39,7 @@ const instance = shallowRef<ComponentPublicInstance | null>(null)
 const renderKey = ref(0)
 const fallbackRef = ref<HTMLElement>()
 const contentRef = ref<HTMLElement>()
+let unmounted = false
 
 const errorMessage = computed(() => {
   const value = error.value
@@ -70,7 +72,9 @@ onErrorCaptured((capturedError, capturedInstance, capturedInfo) => {
     instance: capturedInstance,
   })
 
-  nextTick(() => fallbackRef.value?.focus({ preventScroll: true }))
+  nextTick(() => {
+    if (!unmounted && failed.value) fallbackRef.value?.focus({ preventScroll: true })
+  })
 
   return props.propagate ? undefined : false
 })
@@ -86,7 +90,9 @@ function reset() {
   if (wasFailed) {
     // The focused fallback is removed during the reset; move focus to the
     // recovered content instead of letting it fall back to <body>.
-    nextTick(() => contentRef.value?.focus({ preventScroll: true }))
+    nextTick(() => {
+      if (!unmounted && !failed.value) contentRef.value?.focus({ preventScroll: true })
+    })
   }
 
   emit('reset')
@@ -107,6 +113,10 @@ watch(
   },
   { flush: 'sync' },
 )
+
+onBeforeUnmount(() => {
+  unmounted = true
+})
 
 defineExpose({
   failed: readonly(failed),

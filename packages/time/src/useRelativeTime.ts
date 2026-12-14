@@ -2,6 +2,8 @@ import {
   computed,
   getCurrentInstance,
   getCurrentScope,
+  onActivated,
+  onDeactivated,
   onMounted,
   onScopeDispose,
   ref,
@@ -126,19 +128,36 @@ export function useRelativeTime(options: UseRelativeTimeOptions): UseRelativeTim
     })
   }
 
+  const hasInstance = Boolean(getCurrentInstance())
   const hasScope = Boolean(getCurrentScope())
+  let canTick = !hasInstance
+
   if (hasScope) {
-    watch([() => toValue(options.refreshInterval), resolveNowSource], () => startTimer())
+    watch([() => toValue(options.refreshInterval), resolveNowSource], () => {
+      if (canTick) startTimer()
+    })
   }
 
-  if (getCurrentInstance()) {
-    onMounted(startTimer)
-  } else if (getCurrentScope()) {
+  if (hasInstance) {
+    onMounted(() => {
+      canTick = true
+      startTimer()
+    })
+    onActivated(() => {
+      canTick = true
+      refresh()
+      startTimer()
+    })
+    onDeactivated(() => {
+      canTick = false
+      stopTimer()
+    })
+  } else if (hasScope) {
     // Outside a scope there is nothing that could dispose the timer.
     startTimer()
   }
 
-  if (getCurrentScope()) {
+  if (hasScope) {
     onScopeDispose(stopTimer)
   }
 

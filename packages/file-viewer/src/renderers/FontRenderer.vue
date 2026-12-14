@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { escapeHtml, formatBytes } from '../core/format'
 import { printHtml } from '../core/print'
 import { defaultCapabilities } from '../core/capabilities'
@@ -98,6 +98,13 @@ function print(): boolean {
 }
 
 defineExpose({ print })
+
+watch(
+  () => props.messages.renderers.font.sample,
+  (next, previous) => {
+    if (sample.value === previous) sample.value = next
+  },
+)
 
 onMounted(load)
 onBeforeUnmount(() => {

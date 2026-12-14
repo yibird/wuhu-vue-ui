@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRaf } from '@wuhu-vue-ui/core'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { defaultCapabilities } from '../core/capabilities'
 import { toRendererError } from '../core/errors'
 import { createObjectUrlPool } from '../core/format'
@@ -27,8 +27,9 @@ const slides = shallowRef<Array<PptxSlide | OdfPresentationSlide>>([])
 const width = ref(1280)
 const height = ref(720)
 const loaded = ref(false)
-const viewport = ref<HTMLElement>()
+const viewport = shallowRef<HTMLElement>()
 let disposed = false
+let parseToken = 0
 const viewportSize = ref({ width: 0, height: 0 })
 const objectUrls = createObjectUrlPool()
 let observer: ResizeObserver | undefined
@@ -65,9 +66,16 @@ function measure() {
 const measureRaf = useRaf(measure)
 
 async function parse(): Promise<void> {
+  const token = ++parseToken
+  objectUrls.clear()
   try {
     const zip = await ZipArchive.open(await props.source.getArrayBuffer())
-    const resolveMedia = createZipMediaResolver(zip, objectUrls, () => disposed).resolve
+    if (disposed || token !== parseToken) return
+    const resolveMedia = createZipMediaResolver(
+      zip,
+      objectUrls,
+      () => disposed || token !== parseToken,
+    ).resolve
 
     if (props.source.extension === 'odp') {
       const { parseOdp } = await import('../core/odf')
@@ -75,7 +83,7 @@ async function parse(): Promise<void> {
         maxSlides: props.options.office?.maxPages,
         locale: props.locale,
       })
-      if (disposed) return
+      if (disposed || token !== parseToken) return
       slides.value = result.slides
       width.value = result.width
       height.value = result.height
@@ -86,7 +94,7 @@ async function parse(): Promise<void> {
         { maxSlides: props.options.office?.maxPages, locale: props.locale },
         resolveMedia,
       )
-      if (disposed) return
+      if (disposed || token !== parseToken) return
       slides.value = result.slides
       width.value = result.width
       height.value = result.height
@@ -99,7 +107,7 @@ async function parse(): Promise<void> {
     })
     measure()
   } catch (cause) {
-    if (disposed) return
+    if (disposed || token !== parseToken) return
     loaded.value = true
     emit('error', toRendererError(props.messages.renderers.pptx.parseError, cause))
   }
@@ -120,6 +128,13 @@ function print(): boolean {
 }
 
 defineExpose({ print })
+
+watch(
+  () => [props.options.office?.maxPages, props.locale] as const,
+  () => {
+    void parse()
+  },
+)
 
 onMounted(() => {
   measure()

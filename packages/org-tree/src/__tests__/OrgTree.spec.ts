@@ -640,4 +640,78 @@ describe('OrgTree', () => {
     customWrapper.unmount()
     customHost.remove()
   })
+
+  it('expands a former leaf that gains children and honours defaultExpandKeys on async data arrival', async () => {
+    const wrapper = mountTree({
+      data: [],
+      defaultExpandLevel: 1,
+      defaultExpandKeys: ['late'],
+    })
+
+    await wrapper.setProps({
+      data: [
+        {
+          id: 'root',
+          label: 'Root',
+          children: [{ id: 'late', label: 'Late Leaf' }],
+        },
+      ],
+    })
+    await nextTick()
+    expect(wrapper.find(`[data-org-key="${dataKey('late')}"]`).exists()).toBe(true)
+
+    await wrapper.setProps({
+      data: [
+        {
+          id: 'root',
+          label: 'Root',
+          children: [
+            {
+              id: 'late',
+              label: 'Late Leaf',
+              children: [{ id: 'late-child', label: 'Late Child' }],
+            },
+          ],
+        },
+      ],
+    })
+    await nextTick()
+    expect(wrapper.find(`[data-org-key="${dataKey('late-child')}"]`).exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('clamps scale dynamically when minScale or maxScale props change', async () => {
+    const wrapper = mountTree({ defaultScale: 2, minScale: 0.5, maxScale: 3 })
+    const vm = wrapper.vm as unknown as OrgTreeInstance
+    expect(vm.scale).toBe(2)
+
+    await wrapper.setProps({ maxScale: 1.5 })
+    await nextTick()
+    expect(vm.scale).toBe(1.5)
+    expect(wrapper.emitted('zoom')?.at(-1)?.[0]).toMatchObject({ scale: 1.5 })
+
+    await wrapper.setProps({ minScale: 1.8, maxScale: 2.5 })
+    await nextTick()
+    expect(vm.scale).toBe(1.8)
+    wrapper.unmount()
+  })
+
+  it('cancels active panning when draggable becomes false or disabled becomes true', async () => {
+    const wrapper = mountTree({ draggable: true })
+    const viewport = wrapper.get('.w-org-tree__viewport')
+
+    firePointer(viewport.element, 'pointerdown', { clientX: 100, clientY: 100 })
+    firePointer(window, 'pointermove', { clientX: 120, clientY: 120 })
+    await nextTick()
+    expect(wrapper.classes()).toContain('is-panning')
+
+    await wrapper.setProps({ draggable: false })
+    await nextTick()
+    expect(wrapper.classes()).not.toContain('is-panning')
+
+    const beforeX = (wrapper.vm as unknown as OrgTreeInstance).translate.x
+    firePointer(window, 'pointermove', { clientX: 200, clientY: 200 })
+    expect((wrapper.vm as unknown as OrgTreeInstance).translate.x).toBe(beforeX)
+    wrapper.unmount()
+  })
 })

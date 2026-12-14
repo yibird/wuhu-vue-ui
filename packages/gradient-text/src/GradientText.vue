@@ -39,11 +39,12 @@ const backgroundImage = computed(() => {
 const style = computed(() => {
   const result: Record<string, string> = {
     backgroundImage: backgroundImage.value,
-    backgroundSize: props.animate ? (props.type === 'linear' ? '200% auto' : '200% 200%') : 'auto',
+    backgroundSize: props.animate ? '200% 200%' : 'auto',
   }
 
   if (props.animate) {
-    result.animationDuration = `${Math.max(0, props.duration)}ms`
+    const duration = Number.isFinite(props.duration) ? Math.max(0, props.duration) : 6000
+    result.animationDuration = `${duration}ms`
     result.animationDirection = props.animationDirection
   }
 

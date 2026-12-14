@@ -5,6 +5,7 @@
 
   &__content {
     min-width: 0;
+    outline: none;
   }
 
   &__fallback-container {
@@ -41,19 +42,21 @@
     color: var(--w-error-boundary-color-danger);
 
     svg {
+      display: block;
       width: 24px;
       height: 24px;
     }
   }
 
-  &__title {
+  & .w-error-boundary__title {
     margin: 0;
+    color: var(--w-error-boundary-color-text);
     font-size: var(--w-error-boundary-font-size-lg);
     font-weight: var(--w-error-boundary-font-weight-semibold);
     line-height: var(--w-error-boundary-line-height-tight);
   }
 
-  &__description {
+  & .w-error-boundary__description {
     max-width: 440px;
     margin: 0;
     color: var(--w-error-boundary-color-text-secondary);
@@ -84,7 +87,7 @@
   }
 
   &__reset {
-    margin-top: 4px;
+    margin: 4px 0 0;
     padding: 7px 16px;
     border: 1px solid var(--w-error-boundary-color-primary);
     border-radius: var(--w-error-boundary-radius-sm);

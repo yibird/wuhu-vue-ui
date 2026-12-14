@@ -7,6 +7,8 @@ export function lockBodyScroll() {
 
   if (lockCount === 0) {
     const scrollbarWidth = Math.max(0, window.innerWidth - document.documentElement.clientWidth)
+    const currentPadding =
+      scrollbarWidth > 0 ? Number.parseFloat(getComputedStyle(document.body).paddingRight) || 0 : 0
 
     previousOverflow = document.body.style.overflow
     previousPaddingRight = document.body.style.paddingRight
@@ -15,7 +17,6 @@ export function lockBodyScroll() {
     // Compensate for the disappearing scrollbar so opening the overlay does
     // not shift the page horizontally.
     if (scrollbarWidth > 0) {
-      const currentPadding = Number.parseFloat(getComputedStyle(document.body).paddingRight) || 0
       document.body.style.paddingRight = `${currentPadding + scrollbarWidth}px`
     }
   }

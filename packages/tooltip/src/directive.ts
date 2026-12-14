@@ -68,10 +68,23 @@ function normalize(value: TooltipDirectiveValue): NormalizedOptions | null {
   return {
     content: options.content,
     placement: options.placement ?? 'top',
-    offset: options.offset ?? DEFAULT_OFFSET,
+    offset:
+      options.offset !== undefined && Number.isFinite(options.offset)
+        ? options.offset
+        : DEFAULT_OFFSET,
     arrow: options.arrow ?? true,
-    showDelay: options.showDelay ?? DEFAULT_SHOW_DELAY,
-    hideDelay: options.hideDelay ?? DEFAULT_HIDE_DELAY,
+    showDelay:
+      options.showDelay !== undefined &&
+      Number.isFinite(options.showDelay) &&
+      options.showDelay >= 0
+        ? options.showDelay
+        : DEFAULT_SHOW_DELAY,
+    hideDelay:
+      options.hideDelay !== undefined &&
+      Number.isFinite(options.hideDelay) &&
+      options.hideDelay >= 0
+        ? options.hideDelay
+        : DEFAULT_HIDE_DELAY,
   }
 }
 
@@ -141,9 +154,14 @@ function removeFloating(floating: HTMLDivElement, immediate: boolean) {
 
   floating.classList.add('is-leaving')
   const rawDuration = window.getComputedStyle(floating).transitionDuration
-  const parsedDuration = Number.parseFloat(rawDuration)
-  const durationMs = rawDuration.trim().endsWith('ms') ? parsedDuration : parsedDuration * 1000
-  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+  const durationMs = rawDuration.split(',').reduce((max, token) => {
+    const trimmed = token.trim()
+    const parsed = Number.parseFloat(trimmed)
+    if (!Number.isFinite(parsed) || parsed <= 0) return max
+    const ms = trimmed.endsWith('ms') ? parsed : parsed * 1000
+    return Math.max(max, ms)
+  }, 0)
+  if (durationMs <= 0) {
     floating.remove()
     return
   }

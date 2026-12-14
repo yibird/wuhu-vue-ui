@@ -1,11 +1,11 @@
 import {
   computed,
-  ref,
+  shallowRef,
   toValue,
   watch,
   type ComputedRef,
   type MaybeRefOrGetter,
-  type Ref,
+  type ShallowRef,
 } from 'vue'
 
 export interface UseControllableStateOptions<T> {
@@ -32,8 +32,10 @@ export interface UseControllableStateReturn<T> {
 export function useControllableState<T>(
   options: UseControllableStateOptions<T>,
 ): UseControllableStateReturn<T> {
-  const initial = options.normalize ? options.normalize(options.defaultValue) : options.defaultValue
-  const internal = ref(initial) as Ref<T>
+  const initialControlled = toValue(options.value)
+  const initialSource = initialControlled !== undefined ? initialControlled : options.defaultValue
+  const initial = options.normalize ? options.normalize(initialSource) : initialSource
+  const internal = shallowRef(initial) as ShallowRef<T>
   const isControlled = computed(() => toValue(options.value) !== undefined)
 
   const value = computed<T>(() => {
@@ -44,7 +46,7 @@ export function useControllableState<T>(
 
   function setValue(next: T) {
     const normalized = options.normalize ? options.normalize(next) : next
-    if (normalized === value.value) return
+    if (Object.is(normalized, value.value)) return
 
     if (!isControlled.value) internal.value = normalized
     options.onChange?.(normalized)

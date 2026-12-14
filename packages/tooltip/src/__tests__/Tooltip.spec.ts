@@ -223,4 +223,35 @@ describe('Tooltip', () => {
     expect(wrapper.emitted('update:open')).toEqual([[false]])
     wrapper.unmount()
   })
+
+  it('stays hidden and omits trigger wrapper when anchor is null', async () => {
+    const wrapper = mount(Tooltip, {
+      props: { content: '锚点提示', anchor: null, open: true },
+    })
+
+    await nextTick()
+    expect(wrapper.find('.w-tooltip__trigger').exists()).toBe(false)
+    expect(queryTooltip()).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('does not reopen spontaneously after disabled toggles off', async () => {
+    const wrapper = mount(Tooltip, {
+      props: { content: '禁用重置' },
+      slots: { default: '<button type="button">触发</button>' },
+    })
+
+    await wrapper.get('.w-tooltip__trigger').trigger('pointerenter')
+    await nextTick()
+    expect(queryTooltip()).not.toBeNull()
+
+    await wrapper.setProps({ disabled: true })
+    await nextTick()
+    expect(queryTooltip()).toBeNull()
+
+    await wrapper.setProps({ disabled: false })
+    await nextTick()
+    expect(queryTooltip()).toBeNull()
+    wrapper.unmount()
+  })
 })

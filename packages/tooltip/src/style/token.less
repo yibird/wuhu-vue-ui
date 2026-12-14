@@ -14,6 +14,7 @@
   --w-tooltip-border: rgba(255, 255, 255, 0.08);
 
   /* Typography */
+  --w-tooltip-font-family: inherit;
   --w-tooltip-font-size: 12px;
   --w-tooltip-font-weight: 500;
   --w-tooltip-line-height: 1.5;
@@ -37,13 +38,13 @@
   --w-tooltip-shift-y: 0px;
 }
 
-[data-w-theme='dark'] .w-tooltip,
+[data-w-theme='dark'] .w-tooltip:not([data-w-theme='light']),
 .w-tooltip[data-w-theme='dark'] {
   .w-tooltip-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-tooltip {
+  :root:not([data-w-theme]) .w-tooltip:not([data-w-theme='light']) {
     .w-tooltip-dark-tokens();
   }
 }

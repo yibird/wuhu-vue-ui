@@ -152,7 +152,11 @@ export function formatDateTime(
     try {
       formatter = new Intl.DateTimeFormat(locale, options)
     } catch {
-      formatter = null
+      try {
+        formatter = new Intl.DateTimeFormat(undefined, options)
+      } catch {
+        formatter = null
+      }
     }
     if (dateTimeFormatterCache.size >= FORMATTER_CACHE_LIMIT) evictOldest(dateTimeFormatterCache)
     dateTimeFormatterCache.set(key, formatter)

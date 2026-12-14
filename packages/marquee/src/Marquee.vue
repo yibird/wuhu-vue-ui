@@ -32,13 +32,17 @@ const rootClasses = computed(() => ({
 }))
 
 function toCssTime(value: number | string): string {
-  if (typeof value === 'number') return `${Math.max(0, value)}s`
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? `${Math.max(0, value)}s` : '40s'
+  }
   const trimmed = value.trim()
   return /^\d*\.?\d+$/.test(trimmed) ? `${trimmed}s` : trimmed || '40s'
 }
 
 function toCssLength(value: number | string): string {
-  if (typeof value === 'number') return `${Math.max(0, value)}px`
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? `${Math.max(0, value)}px` : '0px'
+  }
   const trimmed = value.trim()
   return /^\d*\.?\d+$/.test(trimmed) ? `${trimmed}px` : trimmed || '0px'
 }

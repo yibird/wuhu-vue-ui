@@ -124,6 +124,7 @@ export function useResize(
 
   let observer: ResizeObserver | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let pendingRecord: ResizeObserverEntry | null | undefined
   let windowListening = false
   let lastKey = ''
 
@@ -155,7 +156,7 @@ export function useResize(
   }
 
   function applySize(size: UseResizeSize, record: ResizeObserverEntry | null) {
-    if (record) entry.value = record
+    entry.value = record
     width.value = size.width
     height.value = size.height
 
@@ -179,6 +180,7 @@ export function useResize(
       clearTimeout(timer)
       timer = undefined
     }
+    pendingRecord = undefined
 
     if (force) {
       lastKey = ''
@@ -187,14 +189,17 @@ export function useResize(
     }
 
     const wait = toValue(options.debounce) ?? 0
-    if (wait <= 0) {
+    if (!Number.isFinite(wait) || wait <= 0) {
       update(record)
       return
     }
 
+    pendingRecord = record
     timer = setTimeout(() => {
+      const nextRecord = pendingRecord ?? null
       timer = undefined
-      update(record)
+      pendingRecord = undefined
+      update(nextRecord)
     }, wait)
   }
 
@@ -214,6 +219,7 @@ export function useResize(
       clearTimeout(timer)
       timer = undefined
     }
+    pendingRecord = undefined
 
     if (windowListening) {
       window.removeEventListener('resize', handleWindowResize)
@@ -245,6 +251,17 @@ export function useResize(
     immediate: true,
     flush: 'sync',
   })
+
+  if (options.debounce !== undefined && typeof options.debounce !== 'number') {
+    watch(
+      () => toValue(options.debounce),
+      () => {
+        if (timer !== undefined && pendingRecord !== undefined) {
+          schedule(pendingRecord)
+        }
+      },
+    )
+  }
 
   if (getCurrentScope()) {
     onScopeDispose(stop)

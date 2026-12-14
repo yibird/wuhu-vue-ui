@@ -96,60 +96,22 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
     json: true,
   },
   css: {
-    keywords: [
-      'important',
-      'media',
-      'supports',
-      'keyframes',
-      'font-face',
-      'import',
-      'charset',
-      'namespace',
-      'from',
-      'to',
-      'and',
-      'or',
-      'not',
-      'only',
-    ],
-    literals: [
-      'inherit',
-      'initial',
-      'unset',
-      'revert',
-      'none',
-      'auto',
-      'transparent',
-      'currentColor',
-    ],
+    keywords:
+      'important media supports keyframes font-face import charset namespace from to and or not only'.split(
+        ' ',
+      ),
+    literals: 'inherit initial unset revert none auto transparent currentColor'.split(' '),
     lineComments: [],
     blockComments: [['/*', '*/']],
     strings: ["'", '"'],
     css: true,
   },
   scss: {
-    keywords: [
-      'mixin',
-      'include',
-      'extend',
-      'function',
-      'return',
-      'if',
-      'else',
-      'each',
-      'for',
-      'while',
-      'use',
-      'forward',
-      'import',
-      'media',
-      'supports',
-      'at-root',
-      'debug',
-      'warn',
-      'error',
-    ],
-    literals: ['true', 'false', 'null', 'auto', 'none', 'inherit', 'initial', 'unset'],
+    keywords:
+      'mixin include extend function return if else each for while use forward import media supports at-root debug warn error'.split(
+        ' ',
+      ),
+    literals: 'true false null auto none inherit initial unset'.split(' '),
     lineComments: ['//'],
     blockComments: [['/*', '*/']],
     strings: ["'", '"'],
@@ -189,23 +151,10 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'null'],
-    builtins: [
-      'println',
-      'print',
-      'listOf',
-      'mapOf',
-      'setOf',
-      'mutableListOf',
-      'mutableMapOf',
-      'String',
-      'Int',
-      'Long',
-      'Double',
-      'Boolean',
-      'Any',
-      'Unit',
-      'Nothing',
-    ],
+    builtins:
+      'println print listOf mapOf setOf mutableListOf mutableMapOf String Int Long Double Boolean Any Unit Nothing'.split(
+        ' ',
+      ),
     lineComments: ['//'],
     blockComments: [['/*', '*/']],
     strings: ["'", '"'],
@@ -216,18 +165,7 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'null'],
-    builtins: [
-      'Console',
-      'String',
-      'Int32',
-      'List',
-      'Dictionary',
-      'Task',
-      'Exception',
-      'Math',
-      'DateTime',
-      'Guid',
-    ],
+    builtins: 'Console String Int32 List Dictionary Task Exception Math DateTime Guid'.split(' '),
     lineComments: ['//'],
     blockComments: [['/*', '*/']],
     strings: ["'", '"'],
@@ -238,7 +176,7 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'nullptr', 'NULL'],
-    builtins: ['std', 'string', 'vector', 'map', 'set', 'cout', 'cin', 'endl', 'printf', 'size_t'],
+    builtins: 'std string vector map set cout cin endl printf size_t'.split(' '),
     lineComments: ['//'],
     blockComments: [['/*', '*/']],
     strings: ["'", '"'],
@@ -249,19 +187,7 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'NULL'],
-    builtins: [
-      'printf',
-      'scanf',
-      'malloc',
-      'free',
-      'memcpy',
-      'strlen',
-      'size_t',
-      'FILE',
-      'stdin',
-      'stdout',
-      'stderr',
-    ],
+    builtins: 'printf scanf malloc free memcpy strlen size_t FILE stdin stdout stderr'.split(' '),
     lineComments: ['//'],
     blockComments: [['/*', '*/']],
     strings: ["'", '"'],
@@ -272,34 +198,10 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'nil', 'iota'],
-    builtins: [
-      'append',
-      'cap',
-      'close',
-      'complex',
-      'copy',
-      'delete',
-      'imag',
-      'len',
-      'make',
-      'new',
-      'panic',
-      'print',
-      'println',
-      'real',
-      'recover',
-      'string',
-      'int',
-      'int64',
-      'float64',
-      'bool',
-      'byte',
-      'rune',
-      'error',
-      'fmt',
-      'context',
-      'sync',
-    ],
+    builtins:
+      'append cap close complex copy delete imag len make new panic print println real recover string int int64 float64 bool byte rune error fmt context sync'.split(
+        ' ',
+      ),
     lineComments: ['//'],
     blockComments: [['/*', '*/']],
     strings: ["'", '"', '`'],
@@ -310,38 +212,10 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'None', 'Some', 'Ok', 'Err'],
-    builtins: [
-      'Vec',
-      'Option',
-      'Result',
-      'String',
-      'Box',
-      'Rc',
-      'Arc',
-      'HashMap',
-      'HashSet',
-      'println',
-      'print',
-      'format',
-      'vec',
-      'assert',
-      'assert_eq',
-      'panic',
-      'usize',
-      'isize',
-      'u8',
-      'u16',
-      'u32',
-      'u64',
-      'i8',
-      'i16',
-      'i32',
-      'i64',
-      'f32',
-      'f64',
-      'bool',
-      'str',
-    ],
+    builtins:
+      'Vec Option Result String Box Rc Arc HashMap HashSet println print format vec assert assert_eq panic usize isize u8 u16 u32 u64 i8 i16 i32 i64 f32 f64 bool str'.split(
+        ' ',
+      ),
     lineComments: ['//'],
     blockComments: [['/*', '*/']],
     strings: ['"'],
@@ -352,19 +226,7 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'nil'],
-    builtins: [
-      'print',
-      'String',
-      'Int',
-      'Double',
-      'Bool',
-      'Array',
-      'Dictionary',
-      'Set',
-      'Optional',
-      'Result',
-      'Error',
-    ],
+    builtins: 'print String Int Double Bool Array Dictionary Set Optional Result Error'.split(' '),
     lineComments: ['//'],
     blockComments: [['/*', '*/']],
     strings: ['"'],
@@ -375,20 +237,10 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'null', 'TRUE', 'FALSE', 'NULL'],
-    builtins: [
-      'array',
-      'count',
-      'strlen',
-      'str_replace',
-      'explode',
-      'implode',
-      'json_encode',
-      'json_decode',
-      'var_dump',
-      'print_r',
-      'isset',
-      'empty',
-    ],
+    builtins:
+      'array count strlen str_replace explode implode json_encode json_decode var_dump print_r isset empty'.split(
+        ' ',
+      ),
     lineComments: ['//', '#'],
     blockComments: [['/*', '*/']],
     strings: ["'", '"'],
@@ -399,19 +251,7 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false', 'nil', 'self'],
-    builtins: [
-      'puts',
-      'print',
-      'p',
-      'gets',
-      'Array',
-      'Hash',
-      'String',
-      'Integer',
-      'Float',
-      'Symbol',
-      'Range',
-    ],
+    builtins: 'puts print p gets Array Hash String Integer Float Symbol Range'.split(' '),
     lineComments: ['#'],
     strings: ["'", '"'],
   },
@@ -421,23 +261,7 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['true', 'false'],
-    builtins: [
-      'grep',
-      'sed',
-      'awk',
-      'cat',
-      'ls',
-      'mkdir',
-      'rm',
-      'cp',
-      'mv',
-      'curl',
-      'git',
-      'pnpm',
-      'npm',
-      'node',
-      'python',
-    ],
+    builtins: 'grep sed awk cat ls mkdir rm cp mv curl git pnpm npm node python'.split(' '),
     lineComments: ['#'],
     strings: ["'", '"', '`'],
   },
@@ -458,19 +282,8 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
         ' ',
       ),
     literals: ['null', 'true', 'false'],
-    builtins: [
-      'count',
-      'sum',
-      'avg',
-      'min',
-      'max',
-      'coalesce',
-      'cast',
-      'convert',
-      'now',
-      'current_date',
-      'current_timestamp',
-    ],
+    builtins:
+      'count sum avg min max coalesce cast convert now current_date current_timestamp'.split(' '),
     lineComments: ['--'],
     blockComments: [['/*', '*/']],
     strings: ["'", '"', '`'],
@@ -510,22 +323,10 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
     caseInsensitive: true,
   },
   makefile: {
-    keywords: [
-      'include',
-      'define',
-      'endef',
-      'ifdef',
-      'ifndef',
-      'ifeq',
-      'ifneq',
-      'else',
-      'endif',
-      'export',
-      'unexport',
-      'override',
-      'private',
-      'vpath',
-    ],
+    keywords:
+      'include define endef ifdef ifndef ifeq ifneq else endif export unexport override private vpath'.split(
+        ' ',
+      ),
     lineComments: ['#'],
     strings: ["'", '"'],
   },
@@ -743,26 +544,34 @@ function isSpecialPlainBoundary(code: number): boolean {
   )
 }
 
+interface CompiledLanguageSets {
+  keywords: Set<string>
+  literals: Set<string>
+  builtins: Set<string>
+}
+
+const compiledLanguageCache = new WeakMap<LanguageDefinition, CompiledLanguageSets>()
+
+function getCompiledLanguageSets(definition: LanguageDefinition): CompiledLanguageSets {
+  let compiled = compiledLanguageCache.get(definition)
+  if (!compiled) {
+    const normalize = (word: string) => (definition.caseInsensitive ? word.toLowerCase() : word)
+    compiled = {
+      keywords: new Set((definition.keywords ?? []).map(normalize)),
+      literals: new Set((definition.literals ?? []).map(normalize)),
+      builtins: new Set((definition.builtins ?? []).map(normalize)),
+    }
+    compiledLanguageCache.set(definition, compiled)
+  }
+  return compiled
+}
+
 function tokenizeGeneric(source: string, definition: LanguageDefinition): CodeToken[] {
   const tokens: CodeToken[] = []
   const lineComments = definition.lineComments ?? []
   const blockComments = definition.blockComments ?? []
   const strings = definition.strings ?? ["'", '"']
-  const keywords = new Set(
-    (definition.keywords ?? []).map((word) =>
-      definition.caseInsensitive ? word.toLowerCase() : word,
-    ),
-  )
-  const literals = new Set(
-    (definition.literals ?? []).map((word) =>
-      definition.caseInsensitive ? word.toLowerCase() : word,
-    ),
-  )
-  const builtins = new Set(
-    (definition.builtins ?? []).map((word) =>
-      definition.caseInsensitive ? word.toLowerCase() : word,
-    ),
-  )
+  const { keywords, literals, builtins } = getCompiledLanguageSets(definition)
 
   const sourceLength = source.length
 

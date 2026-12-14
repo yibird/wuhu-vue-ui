@@ -323,4 +323,31 @@ describe('vPermission', () => {
 
     expect(target.style.display).toBe('grid')
   })
+
+  it('re-evaluates when a bound array is mutated in place while hidden', async () => {
+    const required = ref(['missing'])
+    const tick = ref(0)
+
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          setPermissions(['read'])
+          return () =>
+            withDirectives(h('div', { class: 'mutated-target', 'data-tick': tick.value }, '内容'), [
+              [vPermission, required.value],
+            ])
+        },
+      }),
+    )
+
+    const target = wrapper.get('.mutated-target').element as HTMLElement
+    expect(target.style.display).toBe('none')
+
+    required.value.splice(0, 1, 'read')
+    tick.value += 1
+    await nextTick()
+    expect(target.style.display).not.toBe('none')
+
+    wrapper.unmount()
+  })
 })

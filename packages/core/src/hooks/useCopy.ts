@@ -1,5 +1,7 @@
-import { computed, getCurrentScope, onScopeDispose, readonly, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, readonly, ref, shallowRef } from 'vue'
 import { copyText } from '../utils/copy'
+
+const MAX_COPY_DURATION = 2_147_483_647
 
 export interface UseCopyOptions {
   /** How long `copied` stays true, in milliseconds or as a getter. Defaults to 1800. */
@@ -16,7 +18,7 @@ export interface UseCopyOptions {
 export function useCopy(options: UseCopyOptions = {}) {
   const copied = ref(false)
   const loading = ref(false)
-  const error = ref<Error | null>(null)
+  const error = shallowRef<Error | null>(null)
 
   const isSupported = computed(() => {
     if (typeof navigator === 'undefined' || typeof document === 'undefined') return false
@@ -65,13 +67,17 @@ export function useCopy(options: UseCopyOptions = {}) {
       if (disposed || requestId !== generation) return false
 
       copied.value = true
-      const duration =
+      const rawDuration =
         typeof options.duration === 'function' ? options.duration() : options.duration
+      const delay =
+        rawDuration === undefined || !Number.isFinite(rawDuration)
+          ? 1800
+          : Math.min(Math.max(0, rawDuration), MAX_COPY_DURATION)
       timer = setTimeout(() => {
         timer = undefined
         if (disposed || requestId !== generation) return
         copied.value = false
-      }, duration ?? 1800)
+      }, delay)
 
       try {
         options.onSuccess?.(text)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { detectCodeLanguage } from '../core/code'
 import { escapeHtml, formatBytes } from '../core/format'
 import { formatJson } from '../core/json'
@@ -67,12 +67,24 @@ const preparedText = computed(() => {
   return rawText.value
 })
 
-const allLines = computed(() => preparedText.value.split(/\r?\n/))
-const lineTruncated = computed(() => allLines.value.length > lineLimit.value)
-const visibleText = computed(() => {
-  if (!lineTruncated.value) return preparedText.value
-  return allLines.value.slice(0, lineLimit.value).join('\n')
+const visibleSlice = computed(() => {
+  const text = preparedText.value
+  const limit = lineLimit.value
+  if (!Number.isFinite(limit) || limit <= 0) {
+    return { text, truncated: false }
+  }
+  let newlines = 0
+  let index = -1
+  while (newlines < limit) {
+    index = text.indexOf('\n', index + 1)
+    if (index === -1) return { text, truncated: false }
+    newlines += 1
+  }
+  const end = index > 0 && text.charCodeAt(index - 1) === 13 ? index - 1 : index
+  return { text: text.slice(0, end), truncated: true }
 })
+const lineTruncated = computed(() => visibleSlice.value.truncated)
+const visibleText = computed(() => visibleSlice.value.text)
 const cannotPreview = computed(() => loaded.value && preparedText.value.length === 0)
 
 const sizeNotice = computed(() => {
@@ -99,6 +111,20 @@ function print(): boolean {
 }
 
 defineExpose({ print })
+
+watch(
+  () => props.options.text?.wrap,
+  (next) => {
+    if (next !== undefined) wrap.value = next
+  },
+)
+
+watch(
+  () => props.options.text?.lineNumbers,
+  (next) => {
+    if (next !== undefined) lineNumbers.value = next
+  },
+)
 
 onMounted(loadText)
 </script>

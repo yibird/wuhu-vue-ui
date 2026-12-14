@@ -67,7 +67,12 @@ function normalizePosition(position: LensPosition): LensPosition {
   }
 }
 
-function clampToBounds(position: LensPosition, bounds: DOMRect | null): LensPosition {
+interface BoxSize {
+  width: number
+  height: number
+}
+
+function clampToBounds(position: LensPosition, bounds: BoxSize | null): LensPosition {
   const normalized = normalizePosition(position)
   if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
     return normalized
@@ -92,6 +97,7 @@ export function useLens(options: UseLensOptions): UseLensReturn {
   let cachedRect: DOMRect | null = null
   let resizeObserver: ResizeObserver | undefined
   let trackingGeometry = false
+  let pointerInside = false
 
   const isDisabled = computed(() => Boolean(toValue(options.disabled)))
   const isStatic = computed(() => Boolean(toValue(options.isStatic)))
@@ -167,16 +173,38 @@ export function useLens(options: UseLensOptions): UseLensReturn {
     }
   }
 
+  function getLocalMetrics(bounds: DOMRect) {
+    const el = options.containerRef.value
+    if (!el) {
+      return {
+        width: bounds.width,
+        height: bounds.height,
+        scaleX: 1,
+        scaleY: 1,
+        clientLeft: 0,
+        clientTop: 0,
+      }
+    }
+    const scaleX = el.offsetWidth > 0 && bounds.width > 0 ? bounds.width / el.offsetWidth : 1
+    const scaleY = el.offsetHeight > 0 && bounds.height > 0 ? bounds.height / el.offsetHeight : 1
+    const clientLeft = el.clientLeft || 0
+    const clientTop = el.clientTop || 0
+    const width = el.clientWidth > 0 ? el.clientWidth : bounds.width / scaleX
+    const height = el.clientHeight > 0 ? el.clientHeight : bounds.height / scaleY
+    return { width, height, scaleX, scaleY, clientLeft, clientTop }
+  }
+
   function updateFromPointer(event: PointerEvent, forceMeasure = false) {
     const bounds = measureBounds(forceMeasure)
     if (!bounds || bounds.width <= 0 || bounds.height <= 0) return
 
+    const local = getLocalMetrics(bounds)
     const next = clampToBounds(
       {
-        x: event.clientX - bounds.left,
-        y: event.clientY - bounds.top,
+        x: (event.clientX - bounds.left) / local.scaleX - local.clientLeft,
+        y: (event.clientY - bounds.top) / local.scaleY - local.clientTop,
       },
-      bounds,
+      local,
     )
     commitPosition(next)
   }
@@ -194,7 +222,8 @@ export function useLens(options: UseLensOptions): UseLensReturn {
       const bounds = measureBounds(true)
       const fallback = toValue(options.position) ?? toValue(options.defaultPosition)
       if (!fallback && bounds && bounds.width > 0 && bounds.height > 0) {
-        commitPosition({ x: bounds.width / 2, y: bounds.height / 2 })
+        const local = getLocalMetrics(bounds)
+        commitPosition({ x: local.width / 2, y: local.height / 2 })
       }
     }
     if (!isStatic.value) {
@@ -203,19 +232,23 @@ export function useLens(options: UseLensOptions): UseLensReturn {
   }
 
   function hide() {
-    const wasHovering = isHovering.value
+    const wasHovering = isHovering.value || pointerInside
+    pointerInside = false
     isKeyboardActive.value = false
     isDismissed.value = true
     stopGeometryTracking()
     invalidateRect()
     if (wasHovering) {
-      setHovering(false)
+      if (isHovering.value) {
+        setHovering(false)
+      }
       options.onLeave?.()
     }
   }
 
   function handlePointerEnter(event: PointerEvent) {
     if (isDisabled.value || isStatic.value) return
+    pointerInside = true
     isDismissed.value = false
     isKeyboardActive.value = false
     startGeometryTracking()
@@ -230,20 +263,27 @@ export function useLens(options: UseLensOptions): UseLensReturn {
   function handlePointerMove(event: PointerEvent) {
     if (isDisabled.value || isStatic.value) return
     updateFromPointer(event, false)
-    if (!isHovering.value) {
+    if (!pointerInside) {
+      pointerInside = true
       isDismissed.value = false
       startGeometryTracking()
-      setHovering(true)
-      options.onEnter?.(position.value)
+      if (!isHovering.value) {
+        setHovering(true)
+        options.onEnter?.(position.value)
+      }
     }
   }
 
   function handlePointerLeave() {
     if (isDisabled.value || isStatic.value) return
+    const wasInside = pointerInside
+    pointerInside = false
     stopGeometryTracking()
     invalidateRect()
-    if (isHovering.value) {
-      setHovering(false)
+    if (isHovering.value || wasInside) {
+      if (isHovering.value) {
+        setHovering(false)
+      }
       options.onLeave?.()
     }
   }
@@ -302,6 +342,7 @@ export function useLens(options: UseLensOptions): UseLensReturn {
 
     event.preventDefault()
     const bounds = measureBounds(true)
+    const local = bounds ? getLocalMetrics(bounds) : null
     const wasActive = isActive.value
 
     isDismissed.value = false
@@ -311,13 +352,13 @@ export function useLens(options: UseLensOptions): UseLensReturn {
       !wasActive &&
       toValue(options.position) === undefined &&
       toValue(options.defaultPosition) === undefined &&
-      bounds &&
-      bounds.width > 0 &&
-      bounds.height > 0
-        ? { x: bounds.width / 2, y: bounds.height / 2 }
+      local &&
+      local.width > 0 &&
+      local.height > 0
+        ? { x: local.width / 2, y: local.height / 2 }
         : position.value
 
-    commitPosition(clampToBounds({ x: base.x + dx, y: base.y + dy }, bounds))
+    commitPosition(clampToBounds({ x: base.x + dx, y: base.y + dy }, local))
   }
 
   function handleBlur() {
@@ -350,22 +391,32 @@ export function useLens(options: UseLensOptions): UseLensReturn {
 
   watch(isDisabled, (disabled) => {
     if (!disabled) return
+    const wasHovering = isHovering.value || pointerInside
+    pointerInside = false
     stopGeometryTracking()
     invalidateRect()
     isKeyboardActive.value = false
-    if (isHovering.value) {
-      setHovering(false)
+    if (wasHovering) {
+      if (isHovering.value) {
+        setHovering(false)
+      }
       options.onLeave?.()
     }
   })
 
   watch(isStatic, (staticMode) => {
     if (!staticMode) return
+    const wasHovering = isHovering.value || pointerInside
+    pointerInside = false
     stopGeometryTracking()
+    invalidateRect()
     isDismissed.value = false
     isKeyboardActive.value = false
-    if (isHovering.value) {
-      setHovering(false)
+    if (wasHovering) {
+      if (isHovering.value) {
+        setHovering(false)
+      }
+      options.onLeave?.()
     }
   })
 

@@ -179,7 +179,7 @@
     align-items: center;
     border-radius: var(--w-tiptap-editor-radius-sm, 6px);
 
-    &:hover {
+    &:hover:has(> :not(:disabled)) {
       background: var(--w-tiptap-editor-tool-hover, #eef2f6);
     }
   }
@@ -205,6 +205,11 @@
     &.is-open:not(:disabled) {
       color: var(--w-tiptap-editor-text, #0f172a);
       background: var(--w-tiptap-editor-tool-hover, #eef2f6);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--w-tiptap-editor-focus-color, #5a54f9);
+      outline-offset: 1px;
     }
 
     &:disabled {
@@ -266,7 +271,8 @@
 
   &__color-glyph {
     padding-bottom: 1px;
-    border-bottom: 2px solid var(--w-tiptap-editor-current-color, #0f172a);
+    border-bottom: 2px solid
+      var(--w-tiptap-editor-current-color, var(--w-tiptap-editor-text, #0f172a));
   }
 
   /* In-flow sub-toolbar bar (never floats over or hides editor text). */
@@ -361,11 +367,11 @@
     &.is-primary {
       border-color: transparent;
       background: var(--w-tiptap-editor-color-primary, #5a54f9);
-      color: #ffffff;
+      color: var(--w-tiptap-editor-on-primary, #ffffff);
 
       &:hover:not(:disabled) {
         background: var(--w-tiptap-editor-color-primary-hover, #4943e8);
-        color: #ffffff;
+        color: var(--w-tiptap-editor-on-primary, #ffffff);
       }
     }
 
@@ -392,19 +398,32 @@
 
   &__body {
     position: relative;
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
 
     &.is-preview {
       display: grid;
       grid-template-columns: var(--w-tiptap-editor-split, 50%) 1px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
     }
   }
 
   &__editor,
   &__preview {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
     min-width: 0;
     min-height: 0;
+
+    > div {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
+    }
   }
 
   &__preview {
@@ -523,6 +542,7 @@
 
   &__prosemirror {
     box-sizing: border-box;
+    flex: 1 1 auto;
     min-height: var(--w-tiptap-editor-min-height, 160px);
     max-height: var(--w-tiptap-editor-max-height, 520px);
     padding: 14px 16px;
@@ -618,6 +638,10 @@
       color: var(--w-tiptap-editor-link, #5a54f9);
       text-decoration: underline;
       text-underline-offset: 2px;
+
+      &:hover {
+        color: var(--w-tiptap-editor-color-primary-hover, #4943e8);
+      }
     }
 
     img {
@@ -666,6 +690,7 @@
 
       &:hover {
         border-color: var(--w-tiptap-editor-focus-color, #5a54f9);
+        color: var(--w-tiptap-editor-text, #0f172a);
       }
     }
 
@@ -674,6 +699,11 @@
       color: inherit;
       background: var(--w-tiptap-editor-highlight, #fef08a);
       border-radius: 2px;
+    }
+
+    mark[data-color],
+    mark[style*='background'] {
+      color: #0f172a;
     }
 
     .tableWrapper {
@@ -849,6 +879,11 @@
     background: var(--w-tiptap-editor-tool-hover, #eef2f6);
   }
 
+  &:focus-visible {
+    outline: 2px solid var(--w-tiptap-editor-focus-color, #5a54f9);
+    outline-offset: -2px;
+  }
+
   &.is-selected {
     background: var(--w-tiptap-editor-tool-active, rgba(90, 84, 249, 0.1));
     color: var(--w-tiptap-editor-tool-active-text, #5a54f9);
@@ -903,7 +938,7 @@
   width: 22px;
   height: 22px;
   padding: 0;
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  border: 1px solid color-mix(in srgb, var(--w-tiptap-editor-text, #0f172a) 18%, transparent);
   border-radius: 5px;
   cursor: pointer;
   transition:
@@ -917,6 +952,11 @@
 
   &:hover {
     transform: scale(1.1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--w-tiptap-editor-focus-color, #5a54f9);
+    outline-offset: 2px;
   }
 
   &.is-selected {
@@ -949,6 +989,11 @@
   &:hover {
     background: var(--w-tiptap-editor-tool-hover, #eef2f6);
     color: var(--w-tiptap-editor-text, #0f172a);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--w-tiptap-editor-focus-color, #5a54f9);
+    outline-offset: 1px;
   }
 }
 

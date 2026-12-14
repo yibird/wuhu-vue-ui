@@ -52,8 +52,8 @@ const DEFAULT_ROW_HEIGHT = 28
 const VIRTUAL_THRESHOLD = 120
 const OVERSCAN = 14
 
-const bodyRef = ref<HTMLElement | null>(null)
-const searchInputRef = ref<HTMLInputElement | null>(null)
+const bodyRef = shallowRef<HTMLElement | null>(null)
+const searchInputRef = shallowRef<HTMLInputElement | null>(null)
 const rowHeight = ref(DEFAULT_ROW_HEIGHT)
 
 /** Reads the rendered row height so virtual scrolling follows custom font sizes. */
@@ -92,6 +92,7 @@ const documentData = computed(() => buildJsonTree(props.value, props.sortKeys))
 const collapsedPaths = shallowRef<Set<string>>(
   collectInitialCollapsed(documentData.value.root, props.expandDepth),
 )
+const searchToggledPaths = shallowRef<Map<string, boolean>>(new Map())
 const expandedStrings = shallowRef<Set<string>>(new Set())
 const selectedPath = ref<string | null>(null)
 
@@ -136,6 +137,7 @@ watch(
   () => props.expandDepth,
   (depth) => {
     collapsedPaths.value = collectInitialCollapsed(documentData.value.root, depth)
+    if (searchToggledPaths.value.size > 0) searchToggledPaths.value = new Map()
   },
 )
 
@@ -147,7 +149,12 @@ const searchIndex = computed(() => {
 })
 
 const flattened = computed(() =>
-  flattenJsonTree(documentData.value.root, collapsedPaths.value, searchIndex.value),
+  flattenJsonTree(
+    documentData.value.root,
+    collapsedPaths.value,
+    searchIndex.value,
+    trimmedQuery.value ? searchToggledPaths.value : undefined,
+  ),
 )
 
 const rows = computed(() => flattened.value.rows)
@@ -162,6 +169,8 @@ const rawMatchLineIndices = computed<number[]>(() => {
   }
   return indices
 })
+
+const rawMatchLineSet = computed(() => new Set(rawMatchLineIndices.value))
 
 const matchIndices = computed(() =>
   documentData.value.mode === 'raw' ? rawMatchLineIndices.value : flattened.value.matchRowIndices,
@@ -181,12 +190,11 @@ watch(
   },
 )
 
-const isSearchEmpty = computed(
-  () =>
-    trimmedQuery.value.length > 0 &&
-    documentData.value.mode !== 'empty' &&
-    matchIndices.value.length === 0,
-)
+const isSearchEmpty = computed(() => {
+  if (!trimmedQuery.value || documentData.value.mode === 'empty') return false
+  if (documentData.value.mode === 'raw') return rawMatchLineIndices.value.length === 0
+  return (searchIndex.value?.matchedPaths.size ?? 0) === 0
+})
 
 const totalLineCount = computed(() =>
   documentData.value.mode === 'raw' ? documentData.value.rawLines.length : rows.value.length,
@@ -205,12 +213,27 @@ useResize(bodyRef, {
   },
 })
 
+const fallbackViewportHeight = computed(() => {
+  if (typeof props.height === 'number' && Number.isFinite(props.height) && props.height > 0) {
+    return props.height
+  }
+  if (typeof props.height === 'string') {
+    const match = /^\s*(\d+(?:\.\d+)?)\s*px\s*$/i.exec(props.height)
+    if (match) return Number.parseFloat(match[1]!)
+  }
+  return 320
+})
+
+const effectiveViewportHeight = computed(() =>
+  viewportHeight.value > 0 ? viewportHeight.value : fallbackViewportHeight.value,
+)
+
 const isVirtualized = computed(
   () =>
     !props.wordWrap &&
     documentData.value.mode === 'tree' &&
     rows.value.length > VIRTUAL_THRESHOLD &&
-    viewportHeight.value > 0,
+    effectiveViewportHeight.value > 0,
 )
 
 const virtualRange = computed(() => {
@@ -220,7 +243,7 @@ const virtualRange = computed(() => {
     return { start: 0, end: total, offsetY: 0, totalHeight: total * rh }
   }
   const start = Math.max(0, Math.floor(scrollTop.value / rh) - OVERSCAN)
-  const visibleCount = Math.ceil(viewportHeight.value / rh)
+  const visibleCount = Math.ceil(effectiveViewportHeight.value / rh)
   const end = Math.min(total, start + visibleCount + OVERSCAN * 2)
   return {
     start,
@@ -320,6 +343,16 @@ function togglePath(path: string) {
   const node = documentData.value.nodeMap.get(path)
   if (!node || node.inline || !node.children || node.children.length === 0) return
 
+  if (trimmedQuery.value && searchIndex.value?.forceExpandedPaths.has(path)) {
+    const currentExpanded = searchToggledPaths.value.get(path) ?? true
+    const nextExpanded = !currentExpanded
+    const nextOverrides = new Map(searchToggledPaths.value)
+    nextOverrides.set(path, nextExpanded)
+    searchToggledPaths.value = nextOverrides
+    emit('toggle', { path, expanded: nextExpanded })
+    return
+  }
+
   const next = new Set(collapsedPaths.value)
   let expanded: boolean
   if (next.has(path)) {
@@ -334,6 +367,7 @@ function togglePath(path: string) {
 }
 
 function expandAll(depth = Number.POSITIVE_INFINITY) {
+  if (searchToggledPaths.value.size > 0) searchToggledPaths.value = new Map()
   if (!Number.isFinite(depth)) {
     collapsedPaths.value = new Set()
     return
@@ -342,6 +376,7 @@ function expandAll(depth = Number.POSITIVE_INFINITY) {
 }
 
 function collapseAll(depth = 1) {
+  if (searchToggledPaths.value.size > 0) searchToggledPaths.value = new Map()
   collapsedPaths.value = collectInitialCollapsed(documentData.value.root, depth)
 }
 
@@ -450,6 +485,7 @@ function handleSearchKeydown(event: KeyboardEvent) {
 
 watch(trimmedQuery, (query) => {
   activeMatchIdx.value = 0
+  if (searchToggledPaths.value.size > 0) searchToggledPaths.value = new Map()
   if (!query) return
   if (matchIndices.value.length > 0) {
     liveAnnouncement.value = `找到 ${matchIndices.value.length} 处匹配`
@@ -479,9 +515,11 @@ async function copy(path?: string): Promise<boolean> {
     const node = documentData.value.nodeMap.get(path)
     if (!node) return false
     text =
-      node.type === 'string' && node.stringValue !== undefined
-        ? node.stringValue
-        : formatJsonValue(node.rawValue, clampedIndent.value)
+      node.type === 'undefined'
+        ? 'undefined'
+        : node.type === 'string' && node.stringValue !== undefined
+          ? node.stringValue
+          : formatJsonValue(node.rawValue, clampedIndent.value)
   }
 
   try {
@@ -897,7 +935,7 @@ defineExpose<JsonViewerExpose>({
           class="w-json-viewer__row is-raw"
           :class="[
             {
-              'is-match': trimmedQuery && rawMatchLineIndices.includes(lineIndex),
+              'is-match': trimmedQuery && rawMatchLineSet.has(lineIndex),
               'is-active-match': activeMatchRowIndex === lineIndex,
             },
             props.classes?.row,
@@ -915,7 +953,8 @@ defineExpose<JsonViewerExpose>({
             {{ lineIndex + 1 }}
           </span>
           <span class="w-json-viewer__code">
-            <template v-for="(part, partIndex) in highlightText(line)" :key="partIndex">
+            <template v-if="!trimmedQuery">{{ line }}</template>
+            <template v-else v-for="(part, partIndex) in highlightText(line)" :key="partIndex">
               <mark v-if="part.highlighted" class="w-json-viewer__mark">{{ part.text }}</mark>
               <template v-else>{{ part.text }}</template>
             </template>
@@ -927,6 +966,7 @@ defineExpose<JsonViewerExpose>({
       <div
         v-else
         class="w-json-viewer__canvas"
+        :class="{ 'is-virtual': isVirtualized }"
         :style="isVirtualized ? { height: `${virtualRange.totalHeight}px` } : undefined"
       >
         <div
@@ -1017,7 +1057,9 @@ defineExpose<JsonViewerExpose>({
                   }}</span>
                   <span v-else class="w-json-viewer__key">
                     <template v-if="quotedKeys">"</template>
+                    <template v-if="!trimmedQuery">{{ String(row.node.key) }}</template>
                     <template
+                      v-else
                       v-for="(part, partIndex) in highlightText(String(row.node.key))"
                       :key="partIndex"
                     >
@@ -1044,7 +1086,9 @@ defineExpose<JsonViewerExpose>({
                         :class="`w-json-viewer__value--${item.type}`"
                         :data-path="item.path"
                       >
+                        <template v-if="!trimmedQuery">{{ item.displayValue }}</template>
                         <template
+                          v-else
                           v-for="(part, partIndex) in highlightText(item.displayValue)"
                           :key="partIndex"
                         >
@@ -1094,7 +1138,9 @@ defineExpose<JsonViewerExpose>({
                     class="w-json-viewer__value"
                     :class="`w-json-viewer__value--${row.node.type}`"
                   >
+                    <template v-if="!trimmedQuery">{{ formatDisplayedString(row.node) }}</template>
                     <template
+                      v-else
                       v-for="(part, partIndex) in highlightText(formatDisplayedString(row.node))"
                       :key="partIndex"
                     >

@@ -16,7 +16,7 @@
     border-color var(--w-code-editor-duration-fast) var(--w-code-editor-easing-standard),
     box-shadow var(--w-code-editor-duration-fast) var(--w-code-editor-easing-standard);
 
-  &:focus-within {
+  &:focus-within:not(.is-disabled) {
     border-color: color-mix(
       in srgb,
       var(--w-code-editor-color-primary) 40%,
@@ -28,6 +28,10 @@
   &.is-disabled {
     cursor: not-allowed;
     opacity: var(--w-code-editor-opacity-disabled);
+
+    .w-code-editor__container {
+      pointer-events: none;
+    }
   }
 
   &__container {

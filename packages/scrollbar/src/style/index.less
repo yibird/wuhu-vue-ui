@@ -32,6 +32,10 @@
     z-index: 1;
     border-radius: var(--w-scrollbar-radius-full);
 
+    &:not(.is-scrollable) {
+      pointer-events: none;
+    }
+
     &.is-vertical {
       top: 2px;
       width: var(--w-scrollbar-scrollbar-size);

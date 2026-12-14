@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, type ComponentPublicInstance, type VNode } from 'vue'
+import { computed, type VNode } from 'vue'
 import type {
   ContextMenuActionItem,
   ContextMenuClasses,
@@ -18,11 +18,6 @@ const props = defineProps<{
   activeIndex: number | null
   openSubmenuKey: ContextMenuKey | null
   getItemId: (level: number, item: ContextMenuActionItem) => string
-  registerItemRef: (
-    level: number,
-    key: ContextMenuKey,
-    el: Element | ComponentPublicInstance | null,
-  ) => void
   classes?: ContextMenuClasses
   styles?: ContextMenuStyles
 }>()
@@ -82,7 +77,6 @@ function onClick(item: ContextMenuActionItem, event: MouseEvent) {
     <button
       v-else
       :id="getItemId(level, item)"
-      :ref="(el) => registerItemRef(level, item.key, el)"
       type="button"
       class="w-context-menu__item"
       :class="[

@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { usePointerDrag, useTimeoutFn } from '@wuhu-vue-ui/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+  type CSSProperties,
+} from 'vue'
 import type {
   SliderCaptchaFailEvent,
   SliderCaptchaProps,
@@ -34,8 +43,8 @@ const emit = defineEmits<{
 const HANDLE_SIZE = 44
 const RESET_DELAY = 700
 
-const canvasRef = ref<HTMLCanvasElement>()
-const pieceRef = ref<HTMLCanvasElement>()
+const canvasRef = shallowRef<HTMLCanvasElement>()
+const pieceRef = shallowRef<HTMLCanvasElement>()
 
 const loading = ref(true)
 const ready = ref(false)
@@ -55,28 +64,38 @@ let dragStartX = 0
 let dragStartOffset = 0
 const failedSources = new Set<string>()
 
+const safeWidth = computed(() =>
+  Number.isFinite(props.width) ? Math.max(1, Math.round(props.width)) : 320,
+)
+const safeHeight = computed(() =>
+  Number.isFinite(props.height) ? Math.max(1, Math.round(props.height)) : 160,
+)
+const safePieceSize = computed(() =>
+  Number.isFinite(props.pieceSize) ? Math.max(1, props.pieceSize) : 48,
+)
+
 const actualPieceSize = computed(() => {
   const size = Math.min(
-    props.pieceSize,
-    Math.max(24, props.width * 0.4),
-    Math.max(24, props.height * 0.55),
+    safePieceSize.value,
+    Math.max(24, safeWidth.value * 0.4),
+    Math.max(24, safeHeight.value * 0.55),
   )
   return Math.max(24, Math.round(size))
 })
 
 const knob = computed(() => Math.max(6, Math.round(actualPieceSize.value * 0.18)))
 const pieceTotal = computed(() => actualPieceSize.value + knob.value * 2)
-const maxOffset = computed(() => Math.max(0, props.width - HANDLE_SIZE))
+const maxOffset = computed(() => Math.max(0, safeWidth.value - HANDLE_SIZE))
 // Keep the piece away from the image edges at rest while preserving alignment
 // with the cutout when the offset matches the target.
 const pieceInset = computed(() => Math.max(8, Math.round(knob.value * 1.4)))
 const handleOffset = computed(() => (solved.value ? maxOffset.value : offset.value))
 const rootStyle = computed<CSSProperties>(() => ({
-  width: `${props.width}px`,
+  width: `${safeWidth.value}px`,
   // Single source of truth for the handle / track height shared with CSS.
   '--w-slider-captcha-handle-size': `${HANDLE_SIZE}px`,
 }))
-const imageStyle = computed<CSSProperties>(() => ({ height: `${props.height}px` }))
+const imageStyle = computed<CSSProperties>(() => ({ height: `${safeHeight.value}px` }))
 const pieceStyle = computed<CSSProperties>(() => ({
   transform: `translate3d(${offset.value - knob.value + pieceInset.value}px, ${target.value.y - knob.value}px, 0)`,
 }))
@@ -160,8 +179,8 @@ function setupCanvas(canvas: HTMLCanvasElement, width: number, height: number) {
 }
 
 function drawArtwork(ctx: CanvasRenderingContext2D) {
-  const width = props.width
-  const height = props.height
+  const width = safeWidth.value
+  const height = safeHeight.value
 
   if (image) {
     const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight)
@@ -205,61 +224,50 @@ function render() {
   const piece = pieceRef.value
   if (!canvas || !piece) return
 
-  const width = props.width
-  const height = props.height
+  const width = safeWidth.value
+  const height = safeHeight.value
   const size = actualPieceSize.value
   const pad = knob.value
 
-  const background = document.createElement('canvas')
-  try {
-    const backgroundCtx = setupCanvas(background, width, height)
-    if (!backgroundCtx) return
-    drawArtwork(backgroundCtx)
+  const ctx = setupCanvas(canvas, width, height)
+  if (!ctx) return
+  drawArtwork(ctx)
 
-    const ctx = setupCanvas(canvas, width, height)
-    if (!ctx) return
-    ctx.drawImage(background, 0, 0, width, height)
+  const cutoutX = target.value.x + pieceInset.value
+  const pieceCtx = setupCanvas(piece, pieceTotal.value, pieceTotal.value)
+  if (!pieceCtx) return
 
-    const cutoutX = target.value.x + pieceInset.value
-    createPuzzlePath(ctx, cutoutX, target.value.y, size)
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)'
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'
-    ctx.lineWidth = 1.5
-    ctx.stroke()
+  pieceCtx.save()
+  createPuzzlePath(pieceCtx, pad, pad, size)
+  pieceCtx.clip()
+  pieceCtx.drawImage(canvas, pad - cutoutX, pad - target.value.y, width, height)
+  pieceCtx.restore()
 
-    const pieceCtx = setupCanvas(piece, pieceTotal.value, pieceTotal.value)
-    if (!pieceCtx) return
+  createPuzzlePath(pieceCtx, pad, pad, size)
+  pieceCtx.strokeStyle = 'rgba(255, 255, 255, 0.82)'
+  pieceCtx.lineWidth = 1.5
+  pieceCtx.stroke()
 
-    pieceCtx.save()
-    createPuzzlePath(pieceCtx, pad, pad, size)
-    pieceCtx.clip()
-    pieceCtx.drawImage(background, pad - cutoutX, pad - target.value.y, width, height)
-    pieceCtx.restore()
+  createPuzzlePath(ctx, cutoutX, target.value.y, size)
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.48)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'
+  ctx.lineWidth = 1.5
+  ctx.stroke()
 
-    createPuzzlePath(pieceCtx, pad, pad, size)
-    pieceCtx.strokeStyle = 'rgba(255, 255, 255, 0.82)'
-    pieceCtx.lineWidth = 1.5
-    pieceCtx.stroke()
-
-    ready.value = true
-  } finally {
-    background.width = 0
-    background.height = 0
-  }
+  ready.value = true
 }
 
 function pickTarget() {
+  const width = safeWidth.value
+  const height = safeHeight.value
   const pad = knob.value
   const size = actualPieceSize.value
-  const maxX = Math.max(
-    0,
-    Math.min(maxOffset.value, props.width - size - pad - 8 - pieceInset.value),
-  )
-  const minX = Math.min(Math.round(props.width * 0.42), maxX)
+  const maxX = Math.max(0, Math.min(maxOffset.value, width - size - pad - 8 - pieceInset.value))
+  const minX = Math.min(Math.round(width * 0.42), maxX)
   // Keep the cutout below the top-right refresh button.
-  const minY = Math.min(44, Math.max(8, props.height - size - 8))
-  const maxY = Math.max(minY, props.height - size - 8)
+  const minY = Math.min(44, Math.max(8, height - size - 8))
+  const maxY = Math.max(minY, height - size - 8)
 
   target.value = {
     x: Math.round(minX + Math.random() * (maxX - minX)),
@@ -487,9 +495,11 @@ function reset() {
 }
 
 watch(
-  () => props.src,
+  () => [Array.isArray(props.src) ? props.src.join('\0') : props.src, props.crossOrigin],
   () => {
     failedSources.clear()
+    loadedSrc = ''
+    image = null
     if (mounted) prepare(false)
   },
 )

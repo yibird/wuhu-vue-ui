@@ -222,6 +222,12 @@ describe('Lens', () => {
     expect(wrapper.emitted('update:hovering')).toEqual([[true]])
     expect(wrapper.classes()).not.toContain('is-active')
 
+    // Subsequent pointermove while still inside should not spam update:hovering or enter
+    dispatchPointer(rootEl, 'pointermove', { clientX: 160, clientY: 160 })
+    await nextTick()
+    expect(wrapper.emitted('update:hovering')).toEqual([[true]])
+    expect(wrapper.emitted('enter')).toHaveLength(1)
+
     await wrapper.setProps({ hovering: true })
     expect(wrapper.classes()).toContain('is-active')
 

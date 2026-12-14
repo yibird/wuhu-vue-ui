@@ -841,4 +841,47 @@ describe('Gantt', () => {
     expect(wrapper.find('.w-gantt__resizer').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('hides the sidebar divider when there are no tasks and clamps initial sidebarWidth', () => {
+    const empty = mountGantt({ tasks: [] })
+    expect(empty.find('.w-gantt__resizer').exists()).toBe(false)
+    empty.unmount()
+
+    const clamped = mountGantt({
+      sidebarWidth: 999,
+      minSidebarWidth: 160,
+      maxSidebarWidth: 320,
+    })
+    expect(clamped.find('.w-gantt__resizer').attributes('aria-valuenow')).toBe('320')
+    expect(clamped.find('.w-gantt__corner').attributes('style')).toContain('width: 320px')
+    clamped.unmount()
+  })
+
+  it('collapses groups when defaultExpandAll changes from true to false while respecting explicit collapsed=false', async () => {
+    const nestedTasks: GanttTask[] = [
+      {
+        id: 'g1',
+        name: 'Group 1',
+        start: '2026-10-01',
+        end: '2026-10-05',
+        children: [{ id: 'c1', name: 'Child 1', start: '2026-10-01', end: '2026-10-02' }],
+      },
+      {
+        id: 'g2',
+        name: 'Group 2',
+        start: '2026-10-01',
+        end: '2026-10-05',
+        collapsed: false,
+        children: [{ id: 'c2', name: 'Child 2', start: '2026-10-03', end: '2026-10-04' }],
+      },
+    ]
+    const wrapper = mountGantt({ tasks: nestedTasks, defaultExpandAll: true })
+    expect(wrapper.findAll('.w-gantt__row')).toHaveLength(4)
+
+    await wrapper.setProps({ defaultExpandAll: false })
+    await nextTick()
+    const names = wrapper.findAll('.w-gantt__task-name').map((el) => el.text())
+    expect(names).toEqual(['Group 1', 'Group 2', 'Child 2'])
+    wrapper.unmount()
+  })
 })

@@ -60,9 +60,16 @@ export function useViewerNavigation(options: UseViewerNavigationOptions) {
     else syncPageInput()
   }
 
+  function zoomBounds(): [number, number] {
+    const rawMin = props.minZoom ?? 0.25
+    const rawMax = props.maxZoom ?? 4
+    const min = Number.isFinite(rawMin) && rawMin > 0 ? rawMin : 0.25
+    const max = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 4
+    return min <= max ? [min, max] : [max, min]
+  }
+
   function setZoom(next: number, notify = true) {
-    const min = props.minZoom ?? 0.25
-    const max = props.maxZoom ?? 4
+    const [min, max] = zoomBounds()
     const value = clamp(Math.round(next * 100) / 100, min, max)
     if (value === zoom.value) return
     zoom.value = value
@@ -105,11 +112,8 @@ export function useViewerNavigation(options: UseViewerNavigationOptions) {
     pageCount.value = 0
     page.value = Math.max(1, props.page ?? props.initialPage ?? 1)
     syncPageInput()
-    zoom.value = clamp(
-      props.zoom ?? props.initialZoom ?? 1,
-      props.minZoom ?? 0.25,
-      props.maxZoom ?? 4,
-    )
+    const [min, max] = zoomBounds()
+    zoom.value = clamp(props.zoom ?? props.initialZoom ?? 1, min, max)
     rotation.value = normalizeRotation(props.rotation ?? props.initialRotation ?? 0)
   }
 
@@ -199,8 +203,21 @@ export function useViewerNavigation(options: UseViewerNavigationOptions) {
     () => props.zoom,
     (value) => {
       if (value === undefined) return
-      const next = clamp(value, props.minZoom ?? 0.25, props.maxZoom ?? 4)
+      const [min, max] = zoomBounds()
+      const next = clamp(value, min, max)
       if (next !== zoom.value) zoom.value = next
+    },
+  )
+
+  watch(
+    () => [props.minZoom, props.maxZoom] as const,
+    () => {
+      const [min, max] = zoomBounds()
+      const next = clamp(zoom.value, min, max)
+      if (next !== zoom.value) {
+        zoom.value = next
+        options.onUpdateZoom(next)
+      }
     },
   )
 

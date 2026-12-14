@@ -1,4 +1,4 @@
-import { computed, markRaw, nextTick, onScopeDispose, ref, type ComputedRef } from 'vue'
+import { computed, markRaw, nextTick, onScopeDispose, ref, watch, type ComputedRef } from 'vue'
 import type { ContextMenuActionItem, ContextMenuItem, ContextMenuKey } from './types'
 import {
   computeSubmenuPlacement,
@@ -60,7 +60,7 @@ export interface UseContextMenuTreeOptions {
   rootItems: ComputedRef<ContextMenuItem[]>
   baseId: string
   getSubmenuElement: (depth: number) => HTMLElement | undefined
-  getItemElement: (level: number, key: ContextMenuKey) => HTMLElement | undefined
+  getItemElement: (level: number, itemId: string) => HTMLElement | undefined
   onSelectLeaf: (item: ContextMenuActionItem) => void
 }
 
@@ -173,7 +173,7 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
 
     const rect =
       triggerEl?.getBoundingClientRect() ??
-      options.getItemElement(level, item.key)?.getBoundingClientRect() ??
+      options.getItemElement(level, itemId(level, item))?.getBoundingClientRect() ??
       createEmptyRect()
 
     const initial = computeSubmenuPlacement(rect, {
@@ -270,6 +270,12 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
 
     setActiveIndex(level, next)
     if (submenus.value.length > level) closeSubmenusFrom(level)
+    const nextItem = enabled[next]
+    if (nextItem) {
+      options.getItemElement(level, itemId(level, nextItem))?.scrollIntoView?.({
+        block: 'nearest',
+      })
+    }
   }
 
   function handleKeydown(event: KeyboardEvent): boolean {
@@ -300,7 +306,12 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
       case 'ArrowRight':
         if (currentItem && hasSubmenu(currentItem)) {
           event.preventDefault()
-          openSubmenu(level, currentItem, options.getItemElement(level, currentItem.key), true)
+          openSubmenu(
+            level,
+            currentItem,
+            options.getItemElement(level, itemId(level, currentItem)),
+            true,
+          )
           return true
         }
         return false
@@ -315,7 +326,11 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
       case ' ':
         if (currentItem) {
           event.preventDefault()
-          activateItem(level, currentItem, options.getItemElement(level, currentItem.key))
+          activateItem(
+            level,
+            currentItem,
+            options.getItemElement(level, itemId(level, currentItem)),
+          )
           return true
         }
         return false
@@ -323,6 +338,39 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
         return false
     }
   }
+
+  watch(options.rootItems, (nextRoot) => {
+    const rootEnabled = getEnabledItems(nextRoot)
+    if (rootActiveIndex.value !== null && rootActiveIndex.value >= rootEnabled.length) {
+      rootActiveIndex.value = rootEnabled.length > 0 ? rootEnabled.length - 1 : null
+    }
+
+    if (submenus.value.length === 0) return
+
+    let parentItems: ContextMenuItem[] = nextRoot
+    const reconciled: SubmenuLevel[] = []
+    for (const level of submenus.value) {
+      const match = getActionItems(parentItems).find(
+        (item) => item.key === level.parentKey && !item.disabled && hasSubmenu(item),
+      )
+      if (!match || !match.children) break
+      const childEnabled = getEnabledItems(match.children)
+      const nextActive =
+        level.activeIndex !== null && level.activeIndex >= childEnabled.length
+          ? childEnabled.length > 0
+            ? childEnabled.length - 1
+            : null
+          : level.activeIndex
+      reconciled.push({
+        ...level,
+        label: match.label,
+        items: markRaw(match.children),
+        activeIndex: nextActive,
+      })
+      parentItems = match.children
+    }
+    submenus.value = reconciled
+  })
 
   onScopeDispose(clearHoverTimers)
 

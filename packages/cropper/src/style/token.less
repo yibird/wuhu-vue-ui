@@ -33,6 +33,7 @@
   --w-cropper-color-text: #e2e8f0;
   --w-cropper-color-interactive-active: rgba(226, 232, 240, 0.12);
   --w-cropper-color-text-tertiary: #94a3b8;
+  --w-cropper-shadow-md: 0 2px 6px rgba(2, 6, 23, 0.45), 0 10px 28px -10px rgba(2, 6, 23, 0.72);
 }
 
 [data-w-theme='dark'] .w-cropper {
@@ -40,7 +41,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']) .w-cropper {
+  :root:not([data-w-theme='light']) .w-cropper:not([data-w-theme='light']) {
     .w-cropper-dark-tokens();
   }
 }

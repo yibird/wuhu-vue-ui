@@ -1,5 +1,5 @@
 import { usePointerDrag } from '@wuhu-vue-ui/core'
-import { ref, type Ref } from 'vue'
+import { ref, watch, type Ref } from 'vue'
 import type { OrgTreeNodeEntry } from '../context'
 import type {
   OrgTreeDragEndEvent,
@@ -441,6 +441,20 @@ export function useOrgTreeInteraction(
       ?.getAttribute('data-org-key')
     if (key) index.focusedKey.value = key
   }
+
+  watch(
+    () => [props.disabled, props.draggable, props.nodeDraggable] as const,
+    ([disabled, draggable, nodeDraggable]) => {
+      if (!pointerState) return
+      if (
+        disabled ||
+        (pointerState.mode === 'pan' && !draggable) ||
+        (pointerState.mode === 'node' && !nodeDraggable)
+      ) {
+        cancelInteraction()
+      }
+    },
+  )
 
   function cleanup() {
     dragRequest += 1

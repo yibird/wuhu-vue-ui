@@ -8,6 +8,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowRef,
   watch,
   type VNode,
 } from 'vue'
@@ -54,7 +55,7 @@ const slots = defineSlots<{
   cursor?: (props: TypingAnimationSlotProps) => unknown
 }>()
 
-const rootRef = ref<HTMLElement | null>(null)
+const rootRef = shallowRef<HTMLElement | null>(null)
 const isMounted = ref(false)
 const isInView = ref(false)
 const slotText = ref('')
@@ -155,6 +156,16 @@ const slotProps = computed<TypingAnimationSlotProps>(() => ({
   isCursorVisible: isCursorVisible.value,
 }))
 
+const captureSlotProps: TypingAnimationSlotProps = Object.freeze({
+  displayText: '',
+  currentWord: '',
+  wordIndex: 0,
+  phase: 'idle',
+  isComplete: false,
+  isPaused: false,
+  isCursorVisible: false,
+})
+
 const rootClasses = computed(() => [
   'w-typing-animation',
   `is-${phase.value}`,
@@ -199,19 +210,23 @@ function setupObserver() {
     return
   }
 
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        isInView.value = true
-        disconnectObserver()
-      }
-    },
-    {
-      rootMargin: props.viewportMargin,
-      threshold: 0,
-    },
-  )
-  observer.observe(rootRef.value)
+  try {
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          isInView.value = true
+          disconnectObserver()
+        }
+      },
+      {
+        rootMargin: props.viewportMargin,
+        threshold: 0,
+      },
+    )
+    observer.observe(rootRef.value)
+  } catch {
+    isInView.value = true
+  }
 }
 
 watch(
@@ -219,6 +234,15 @@ watch(
   () => {
     setupObserver()
   },
+)
+
+watch(
+  rootRef,
+  (nextRoot, prevRoot) => {
+    if (!prevRoot || !nextRoot || nextRoot === prevRoot) return
+    setupObserver()
+  },
+  { flush: 'post' },
 )
 
 onMounted(() => {
@@ -254,7 +278,7 @@ defineExpose<TypingAnimationExpose>({
 <template>
   <component :is="as" ref="rootRef" :class="rootClasses" :style="styles?.root">
     <SlotTextCapture v-if="!hasPropSource">
-      <slot v-bind="slotProps" />
+      <slot v-bind="captureSlotProps" />
     </SlotTextCapture>
     <span :class="textClasses" :style="styles?.text">
       <slot v-if="hasCustomDefaultSlot" v-bind="slotProps" />

@@ -114,4 +114,14 @@ describe('Empty', () => {
     expect(wrapper.get('.w-empty__extra').classes()).toContain('custom-extra')
     wrapper.unmount()
   })
+
+  it('omits empty title node and falls back to md on invalid size', () => {
+    const wrapper = mount(Empty, {
+      props: { title: '', size: 'unknown' as unknown as 'md' },
+    })
+
+    expect(wrapper.classes()).toContain('is-md')
+    expect(wrapper.find('.w-empty__title').exists()).toBe(false)
+    wrapper.unmount()
+  })
 })

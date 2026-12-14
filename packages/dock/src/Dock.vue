@@ -36,7 +36,23 @@ let pointerPosition: { x: number; y: number } | null = null
 
 const items = computed(() => props.items ?? [])
 const isHorizontal = computed(() => props.position === 'bottom' || props.position === 'top')
-const maxScale = computed(() => Math.max(1, props.maxScale))
+const safeBaseSize = computed(() =>
+  Number.isFinite(props.baseSize) && props.baseSize > 0 ? props.baseSize : 48,
+)
+const safeGap = computed(() => (Number.isFinite(props.gap) && props.gap >= 0 ? props.gap : 8))
+const maxScale = computed(() =>
+  Number.isFinite(props.maxScale) ? Math.max(1, props.maxScale) : 1.6,
+)
+
+const activeItem = computed<DockItem | null>(() => {
+  const index = activeIndex.value
+  const item = index >= 0 ? items.value[index] : undefined
+  return item && !item.disabled && !item.separator ? item : null
+})
+
+const activeAnchor = computed<HTMLElement | null>(() =>
+  activeItem.value ? (itemRefs[activeIndex.value] ?? null) : null,
+)
 
 /** Tooltips sit on the far side of the dock from the magnified item tile. */
 const tooltipPlacement = computed<TooltipPlacement>(() => {
@@ -52,13 +68,9 @@ const tooltipPlacement = computed<TooltipPlacement>(() => {
   }
 })
 
-const tooltipOffset = computed(
-  () => (props.magnification ? props.baseSize * (maxScale.value - 1) : 0) + 12,
-)
-
 const rootStyle = computed<Record<string, string>>(() => ({
-  '--w-dock-size': `${props.baseSize}px`,
-  '--w-dock-gap': `${props.gap}px`,
+  '--w-dock-size': `${safeBaseSize.value}px`,
+  '--w-dock-gap': `${safeGap.value}px`,
   '--w-dock-max-scale': `${maxScale.value}`,
 }))
 
@@ -71,7 +83,7 @@ function computeTargetScales(): number[] {
   const horizontal = isHorizontal.value
   const cursor = horizontal ? pointer.x : pointer.y
   // Influence radius gives nearby siblings a soft organic wave as the cursor glides.
-  const radius = Math.max(props.baseSize * 2.75, 1)
+  const radius = Math.max(safeBaseSize.value * 2.75, 1)
 
   return items.value.map((item, index) => {
     if (item.separator || item.disabled) return 1
@@ -97,6 +109,13 @@ const spring = useDockSpring({
 
 const scales = spring.scales
 
+const tooltipOffset = computed(
+  () =>
+    (props.magnification && activeIndex.value >= 0
+      ? safeBaseSize.value * (scaleFor(activeIndex.value) - 1)
+      : 0) + 12,
+)
+
 function isActive(index: number): boolean {
   return activeIndex.value === index
 }
@@ -117,8 +136,12 @@ function itemStyle(index: number): Record<string, string> {
  * same spring value so they expand and contract in lockstep.
  */
 function itemWrapStyle(index: number): Record<string, string> {
-  const size = `${props.baseSize * scaleFor(index)}px`
+  const size = `${safeBaseSize.value * scaleFor(index)}px`
   return isHorizontal.value ? { width: size } : { height: size }
+}
+
+function fallbackInitial(label: string): string {
+  return Array.from(label)[0] ?? ''
 }
 
 function imageSource(item: DockItem): string | undefined {
@@ -130,7 +153,11 @@ function componentIcon(item: DockItem): DockItem['icon'] {
 }
 
 function setItemRef(el: Element | ComponentPublicInstance | null, index: number) {
-  itemRefs[index] = el instanceof HTMLElement ? el : null
+  if (el instanceof HTMLElement) {
+    itemRefs[index] = el
+  } else if (index < items.value.length) {
+    itemRefs[index] = null
+  }
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -182,23 +209,31 @@ function activate(item: DockItem | undefined, index: number, event: Event) {
  * only the array reference misses in-place `push`/`splice`/`sort`.
  */
 const itemsSignature = computed(() =>
-  items.value.map((item) => item.id ?? (item.separator ? '|' : item.label)).join('\u0000'),
+  items.value
+    .map((item) => `${item.id ?? (item.separator ? '|' : item.label)}:${item.disabled ? 1 : 0}`)
+    .join('\u0000'),
 )
 
 watch(
   [
     itemsSignature,
     () => props.position,
-    () => props.baseSize,
-    () => props.gap,
+    safeBaseSize,
+    safeGap,
+    maxScale,
     () => props.magnification,
   ],
   () => {
     const len = items.value.length
     itemRefs.length = len
-    if (hoverIndex.value >= len) hoverIndex.value = -1
-    if (focusIndex.value >= len) focusIndex.value = -1
+    if (hoverIndex.value >= len || items.value[hoverIndex.value]?.disabled) hoverIndex.value = -1
+    if (focusIndex.value >= len || items.value[focusIndex.value]?.disabled) focusIndex.value = -1
     spring.resize(len)
+    if (hovering.value && pointerPosition !== null && props.magnification) {
+      spring.wake()
+    } else if (!props.magnification) {
+      spring.reset()
+    }
   },
   { immediate: true },
 )
@@ -250,25 +285,25 @@ onBeforeUnmount(() => {
                     class="w-dock__svg"
                   />
                   <span v-else class="w-dock__fallback" aria-hidden="true">
-                    {{ item.label.charAt(0) }}
+                    {{ fallbackInitial(item.label) }}
                   </span>
                 </slot>
               </span>
             </slot>
           </span>
         </button>
-
-        <Tooltip
-          :open="isActive(index) && !item.disabled"
-          :anchor="itemRefs[index] ?? null"
-          :placement="tooltipPlacement"
-          :offset="tooltipOffset"
-        >
-          <template #content>
-            <slot name="tooltip" :item="item">{{ item.label }}</slot>
-          </template>
-        </Tooltip>
       </li>
     </template>
+
+    <Tooltip
+      :open="activeItem !== null"
+      :anchor="activeAnchor"
+      :placement="tooltipPlacement"
+      :offset="tooltipOffset"
+    >
+      <template #content>
+        <slot v-if="activeItem" name="tooltip" :item="activeItem">{{ activeItem.label }}</slot>
+      </template>
+    </Tooltip>
   </ul>
 </template>

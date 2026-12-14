@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeAll, describe, expect, it, vi } from 'vite-plus/test'
-import { defineComponent, h, nextTick, onMounted } from 'vue'
+import { defineComponent, h, markRaw, nextTick, onMounted } from 'vue'
 import {
   FileViewer,
   fileViewerDarkTheme,
@@ -31,21 +31,23 @@ async function waitForText(text: string, wrapper: ReturnType<typeof mount>, time
 }
 
 function createPrintRenderer(printResult: boolean, zoom = false) {
-  return defineComponent({
-    name: 'TestPrintRenderer',
-    props: { source: { type: Object, required: true } },
-    emits: ['ready'],
-    setup(_props, { emit, expose }) {
-      onMounted(() => {
-        emit('ready', {
-          pageCount: 0,
-          capabilities: { zoom, rotate: false, paged: false, print: true },
+  return markRaw(
+    defineComponent({
+      name: 'TestPrintRenderer',
+      props: { source: { type: Object, required: true } },
+      emits: ['ready'],
+      setup(_props, { emit, expose }) {
+        onMounted(() => {
+          emit('ready', {
+            pageCount: 0,
+            capabilities: { zoom, rotate: false, paged: false, print: true },
+          })
         })
-      })
-      expose({ print: () => printResult })
-      return () => h('div', { class: 'test-print-renderer' }, 'Test renderer')
-    },
-  })
+        expose({ print: () => printResult })
+        return () => h('div', { class: 'test-print-renderer' }, 'Test renderer')
+      },
+    }),
+  )
 }
 
 async function mountWithRenderer(renderer: ReturnType<typeof createPrintRenderer>) {
@@ -373,6 +375,58 @@ describe('FileViewer', () => {
     await nextTick()
     expect(el.scrollLeft).toBe(10)
     expect(el.scrollTop).toBe(10)
+    wrapper.unmount()
+  })
+
+  it('reacts to runtime data-w-theme mutations when theme is auto', async () => {
+    document.documentElement.setAttribute('data-w-theme', 'light')
+    const wrapper = mount(FileViewer, { props: { theme: 'auto' } })
+    await flushPromises()
+    expect(wrapper.classes()).toContain('is-light')
+
+    document.documentElement.setAttribute('data-w-theme', 'dark')
+    await flushPromises()
+    await nextTick()
+    expect(wrapper.classes()).toContain('is-dark')
+
+    wrapper.unmount()
+    document.documentElement.removeAttribute('data-w-theme')
+  })
+
+  it('clamps zoom on minZoom/maxZoom changes and disables toolbar zoom buttons at bounds', async () => {
+    const file = new File(['zoom'], 'zoom.txt', { type: 'text/plain' })
+    const wrapper = mount(FileViewer, {
+      props: {
+        file,
+        renderers: { text: createPrintRenderer(true, true) },
+        initialZoom: 2,
+        minZoom: 0.5,
+        maxZoom: 3,
+      },
+    })
+    await waitForText('Test renderer', wrapper)
+
+    await wrapper.setProps({ maxZoom: 1.5 })
+    await nextTick()
+    expect(wrapper.find('.w-file-viewer__zoom-value').text()).toBe('150%')
+    expect(wrapper.find('button[aria-label="Zoom in"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.setProps({ minZoom: 1.5 })
+    await nextTick()
+    expect(wrapper.find('button[aria-label="Zoom out"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('exits fullscreen when allowFullscreen changes to false', async () => {
+    const wrapper = mount(FileViewer, { props: { allowFullscreen: true } })
+    await wrapper.find('button[aria-label="Enter fullscreen"]').trigger('click')
+    await nextTick()
+    expect(wrapper.classes()).toContain('is-fullscreen')
+
+    await wrapper.setProps({ allowFullscreen: false })
+    await flushPromises()
+    await nextTick()
+    expect(wrapper.classes()).not.toContain('is-fullscreen')
     wrapper.unmount()
   })
 })

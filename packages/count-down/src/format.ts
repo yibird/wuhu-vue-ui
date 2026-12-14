@@ -8,12 +8,29 @@ export const MILLISECONDS_PER_SECOND = 1_000
  * `SSS` tokens. Unknown characters are kept as-is.
  */
 export function formatCountdown(remaining: number, format = 'HH:mm:ss'): string {
-  const total = Math.max(0, Math.floor(Number.isFinite(remaining) ? remaining : 0))
-  const days = Math.floor(total / MILLISECONDS_PER_DAY)
-  const hours = Math.floor(total / MILLISECONDS_PER_HOUR) % 24
-  const minutes = Math.floor(total / MILLISECONDS_PER_MINUTE) % 60
-  const seconds = Math.floor(total / MILLISECONDS_PER_SECOND) % 60
-  const milliseconds = total % MILLISECONDS_PER_SECOND
+  let rest = Math.max(0, Math.floor(Number.isFinite(remaining) ? remaining : 0))
+  let days = 0
+  let hours = 0
+  let minutes = 0
+  let seconds = 0
+
+  if (format.includes('DD')) {
+    days = Math.floor(rest / MILLISECONDS_PER_DAY)
+    rest %= MILLISECONDS_PER_DAY
+  }
+  if (format.includes('HH')) {
+    hours = Math.floor(rest / MILLISECONDS_PER_HOUR)
+    rest %= MILLISECONDS_PER_HOUR
+  }
+  if (format.includes('mm')) {
+    minutes = Math.floor(rest / MILLISECONDS_PER_MINUTE)
+    rest %= MILLISECONDS_PER_MINUTE
+  }
+  if (format.includes('ss')) {
+    seconds = Math.floor(rest / MILLISECONDS_PER_SECOND)
+    rest %= MILLISECONDS_PER_SECOND
+  }
+  const milliseconds = rest
 
   const values: Record<string, string> = {
     DD: String(days).padStart(2, '0'),

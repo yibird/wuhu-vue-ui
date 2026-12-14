@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePrefersReducedMotion } from '@wuhu-vue-ui/core'
 import { Tooltip } from '@wuhu-vue-ui/tooltip'
-import { computed, reactive, ref, shallowReactive, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowReactive, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import type {
   AnimatedTooltipEmits,
@@ -28,8 +28,8 @@ defineSlots<AnimatedTooltipSlots>()
 
 const itemRefs = shallowReactive<(HTMLElement | null)[]>([])
 const failedImages = reactive<Record<string, boolean>>({})
-const hoverIndex = ref(-1)
-const focusIndex = ref(-1)
+const hoverId = ref<AnimatedTooltipItem['id'] | null>(null)
+const focusId = ref<AnimatedTooltipItem['id'] | null>(null)
 /**
  * Snapshot each item's last spring transform so a leaving tooltip keeps its
  * exact tilt & position while another avatar immediately starts a new spring.
@@ -39,13 +39,28 @@ const frozenTransforms = new Map<AnimatedTooltipItem['id'], string>()
 
 const prefersReducedMotion = usePrefersReducedMotion()
 let pointerFocusing = false
+let cachedTriggerRect: { id: AnimatedTooltipItem['id']; rect: DOMRect } | null = null
+let listeningViewport = false
 
 const items = computed(() => props.items ?? [])
+
+function findActiveIndexById(id: AnimatedTooltipItem['id'] | null): number {
+  if (id === null) return -1
+  return items.value.findIndex((item) => item.id === id && !item.disabled)
+}
+
+const hoverIndex = computed(() => findActiveIndexById(hoverId.value))
+const focusIndex = computed(() => findActiveIndexById(focusId.value))
 const activeIndex = computed(() => (hoverIndex.value >= 0 ? hoverIndex.value : focusIndex.value))
 
+const safeSize = computed(() => (Number.isFinite(props.size) ? Math.max(24, props.size) : 56))
+const safeOverlap = computed(() =>
+  Number.isFinite(props.overlap) ? Math.max(0, props.overlap) : 16,
+)
+
 const rootStyle = computed<Record<string, string>>(() => ({
-  '--w-animated-tooltip-size': `${Math.max(24, props.size)}px`,
-  '--w-animated-tooltip-overlap': `${Math.max(0, props.overlap)}px`,
+  '--w-animated-tooltip-size': `${safeSize.value}px`,
+  '--w-animated-tooltip-overlap': `${safeOverlap.value}px`,
 }))
 
 const enterOffsetY = computed(() => {
@@ -55,8 +70,8 @@ const enterOffsetY = computed(() => {
 })
 
 const spring = useAnimatedTooltipSpring({
-  maxTranslateX: () => props.maxTranslateX,
-  maxRotate: () => props.maxRotate,
+  maxTranslateX: () => (Number.isFinite(props.maxTranslateX) ? props.maxTranslateX : 20),
+  maxRotate: () => (Number.isFinite(props.maxRotate) ? props.maxRotate : 18),
   reducedMotion: () => prefersReducedMotion.value,
 })
 
@@ -87,12 +102,36 @@ watch(items, (nextItems) => {
   for (const id of frozenTransforms.keys()) {
     if (!validIds.has(id)) frozenTransforms.delete(id)
   }
-  if (hoverIndex.value >= nextItems.length || nextItems[hoverIndex.value]?.disabled) {
-    hoverIndex.value = -1
+  if (hoverId.value !== null && findActiveIndexById(hoverId.value) < 0) {
+    hoverId.value = null
+    invalidateTriggerRect()
+    syncViewportTracking(false)
   }
-  if (focusIndex.value >= nextItems.length || nextItems[focusIndex.value]?.disabled) {
-    focusIndex.value = -1
+  if (focusId.value !== null && findActiveIndexById(focusId.value) < 0) {
+    focusId.value = null
   }
+})
+
+function invalidateTriggerRect() {
+  cachedTriggerRect = null
+}
+
+function syncViewportTracking(active: boolean) {
+  if (typeof window === 'undefined') return
+  if (active && !listeningViewport) {
+    listeningViewport = true
+    window.addEventListener('scroll', invalidateTriggerRect, { capture: true, passive: true })
+    window.addEventListener('resize', invalidateTriggerRect, { passive: true })
+  } else if (!active && listeningViewport) {
+    listeningViewport = false
+    window.removeEventListener('scroll', invalidateTriggerRect, true)
+    window.removeEventListener('resize', invalidateTriggerRect)
+  }
+}
+
+onBeforeUnmount(() => {
+  syncViewportTracking(false)
+  invalidateTriggerRect()
 })
 
 function setItemRef(el: Element | ComponentPublicInstance | null, index: number) {
@@ -122,15 +161,26 @@ function initialsOf(name: string): string {
   if (!trimmed) return '?'
   const parts = trimmed.split(/\s+/)
   if (parts.length >= 2) {
-    return `${parts[0]?.charAt(0) ?? ''}${parts[1]?.charAt(0) ?? ''}`.toUpperCase()
+    const first = Array.from(parts[0] ?? '')[0] ?? ''
+    const second = Array.from(parts[1] ?? '')[0] ?? ''
+    return `${first}${second}`.toUpperCase()
   }
-  return trimmed.slice(0, 2).toUpperCase()
+  return Array.from(trimmed).slice(0, 2).join('').toUpperCase()
 }
 
-function pointerOffsetNormalized(event: PointerEvent, index: number): number {
+function pointerOffsetNormalized(
+  event: PointerEvent,
+  item: AnimatedTooltipItem,
+  index: number,
+  forceMeasure = false,
+): number {
   const element = itemRefs[index]
   if (!element) return 0
-  const rect = element.getBoundingClientRect()
+  let rect = !forceMeasure && cachedTriggerRect?.id === item.id ? cachedTriggerRect.rect : null
+  if (!rect) {
+    rect = element.getBoundingClientRect()
+    cachedTriggerRect = { id: item.id, rect }
+  }
   const halfWidth = rect.width / 2
   if (halfWidth <= 0) return 0
   return (event.clientX - (rect.left + halfWidth)) / halfWidth
@@ -138,23 +188,28 @@ function pointerOffsetNormalized(event: PointerEvent, index: number): number {
 
 function handlePointerEnter(item: AnimatedTooltipItem, index: number, event: PointerEvent) {
   if (item.disabled) return
-  hoverIndex.value = index
-  spring.enter(pointerOffsetNormalized(event, index), enterOffsetY.value)
+  hoverId.value = item.id
+  syncViewportTracking(true)
+  spring.enter(pointerOffsetNormalized(event, item, index, true), enterOffsetY.value)
 }
 
 function handlePointerMove(item: AnimatedTooltipItem, index: number, event: PointerEvent) {
   if (item.disabled) return
-  if (hoverIndex.value !== index) {
-    hoverIndex.value = index
-    spring.enter(pointerOffsetNormalized(event, index), enterOffsetY.value)
+  if (hoverId.value !== item.id) {
+    hoverId.value = item.id
+    syncViewportTracking(true)
+    spring.enter(pointerOffsetNormalized(event, item, index, true), enterOffsetY.value)
     return
   }
-  spring.track(pointerOffsetNormalized(event, index))
+  spring.track(pointerOffsetNormalized(event, item, index, false))
 }
 
-function handlePointerLeave(index: number) {
-  if (hoverIndex.value === index) {
-    hoverIndex.value = -1
+function handlePointerLeave(item: AnimatedTooltipItem) {
+  pointerFocusing = false
+  if (hoverId.value === item.id) {
+    hoverId.value = null
+    invalidateTriggerRect()
+    syncViewportTracking(false)
   }
   if (focusIndex.value >= 0) {
     spring.recenter()
@@ -166,10 +221,12 @@ function handlePointerDown() {
 }
 
 function handlePointerUp() {
-  pointerFocusing = false
+  queueMicrotask(() => {
+    pointerFocusing = false
+  })
 }
 
-function handleFocus(item: AnimatedTooltipItem, index: number, event: FocusEvent) {
+function handleFocus(item: AnimatedTooltipItem, event: FocusEvent) {
   if (item.disabled) return
   const fromPointer = pointerFocusing
   pointerFocusing = false
@@ -186,21 +243,27 @@ function handleFocus(item: AnimatedTooltipItem, index: number, event: FocusEvent
     }
   }
 
-  focusIndex.value = index
+  focusId.value = item.id
   spring.enter(0, enterOffsetY.value)
 }
 
-function handleBlur(index: number) {
+function handleBlur(item: AnimatedTooltipItem) {
   pointerFocusing = false
-  if (focusIndex.value === index) {
-    focusIndex.value = -1
+  if (focusId.value === item.id) {
+    focusId.value = null
   }
 }
 
-function handleTooltipOpenChange(open: boolean, index: number) {
-  if (!open && activeIndex.value === index) {
-    hoverIndex.value = -1
-    focusIndex.value = -1
+function handleTooltipOpenChange(open: boolean, item: AnimatedTooltipItem) {
+  if (!open) {
+    if (hoverId.value === item.id) {
+      hoverId.value = null
+      invalidateTriggerRect()
+      syncViewportTracking(false)
+    }
+    if (focusId.value === item.id) {
+      focusId.value = null
+    }
   }
 }
 
@@ -232,12 +295,12 @@ function cardStyle(item: AnimatedTooltipItem, index: number): Record<string, str
         :aria-label="item.designation ? `${item.name} - ${item.designation}` : item.name"
         @pointerenter="handlePointerEnter(item, index, $event)"
         @pointermove="handlePointerMove(item, index, $event)"
-        @pointerleave="handlePointerLeave(index)"
+        @pointerleave="handlePointerLeave(item)"
         @pointerdown="handlePointerDown"
         @pointerup="handlePointerUp"
         @pointercancel="handlePointerUp"
-        @focus="handleFocus(item, index, $event)"
-        @blur="handleBlur(index)"
+        @focus="handleFocus(item, $event)"
+        @blur="handleBlur(item)"
         @click="handleSelect(item, $event)"
       >
         <slot name="avatar" :item="item" :index="index" :active="isActive(index)">
@@ -262,7 +325,7 @@ function cardStyle(item: AnimatedTooltipItem, index: number): Record<string, str
         :offset="offset"
         :arrow="false"
         :teleport-to="teleportTo"
-        @update:open="handleTooltipOpenChange($event, index)"
+        @update:open="handleTooltipOpenChange($event, item)"
       >
         <template #content>
           <div

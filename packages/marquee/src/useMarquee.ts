@@ -42,7 +42,7 @@ export function useMarquee(rootRef: Ref<HTMLElement | null>, options: UseMarquee
     const gap = trackStyle
       ? Number.parseFloat(vertical ? trackStyle.rowGap : trackStyle.columnGap) || 0
       : 0
-    const needed = Math.ceil(containerSize / (copySize + gap)) + 1
+    const needed = Math.ceil((containerSize + gap) / (copySize + gap)) + 1
     const minimum = normalizeRepeat(options.repeat())
     const next = Math.max(minimum, Math.min(needed, MAX_AUTO_COPIES))
     if (next !== copies.value) copies.value = next
@@ -74,7 +74,7 @@ export function useMarquee(rootRef: Ref<HTMLElement | null>, options: UseMarquee
 
   watch(options.repeat, (value) => {
     const minimum = normalizeRepeat(value)
-    if (copies.value < minimum) copies.value = minimum
+    copies.value = minimum
     scheduleMeasure()
   })
   watch([options.vertical, options.gap], scheduleMeasure)

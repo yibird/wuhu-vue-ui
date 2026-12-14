@@ -919,8 +919,7 @@ export async function parsePptx(
 
       html += '</div>'
       slides.push({ html, title })
-    } catch (cause) {
-      console.warn(`[file-viewer] Failed to parse slide ${slidePath}.`, cause)
+    } catch {
       slides.push({
         html: `<div class="w-file-viewer__pptx-slide-inner" style="position:relative;width:${width}px;height:${height}px;background:#ffffff;"></div>`,
       })

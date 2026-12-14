@@ -80,8 +80,8 @@ const emit = defineEmits<{
   error: [error: Error]
 }>()
 
-const canvasRef = ref<HTMLCanvasElement>()
-const textLayerRef = ref<HTMLDivElement>()
+const canvasRef = shallowRef<HTMLCanvasElement>()
+const textLayerRef = shallowRef<HTMLDivElement>()
 const pdfDocument = shallowRef<PdfDocument | undefined>()
 const pdfjsModule = shallowRef<PdfjsModule | undefined>()
 const pageCount = ref(0)
@@ -310,6 +310,8 @@ async function renderPage(): Promise<void> {
 
     if (module && props.options.pdf?.textLayer !== false) {
       await renderTextLayer(page, viewport, module, token)
+    } else if (textLayerRef.value) {
+      textLayerRef.value.innerHTML = ''
     }
   } catch (cause) {
     const name =
@@ -334,7 +336,7 @@ function print(): boolean {
 defineExpose({ print })
 
 watch(
-  () => [props.page, props.zoom, props.rotation] as const,
+  () => [props.page, props.zoom, props.rotation, props.options.pdf?.textLayer] as const,
   () => {
     if (pdfDocument.value) void renderPage()
   },

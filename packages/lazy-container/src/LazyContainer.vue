@@ -78,6 +78,16 @@ function disconnect() {
   observer = undefined
 }
 
+function normalizeThreshold(value: number | number[]): number | number[] {
+  if (Array.isArray(value)) {
+    const clamped = value
+      .filter((item) => Number.isFinite(item))
+      .map((item) => Math.min(1, Math.max(0, item)))
+    return clamped.length > 0 ? clamped : 0
+  }
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
+}
+
 function observe() {
   disconnect()
 
@@ -88,18 +98,16 @@ function observe() {
     return
   }
 
-  // A fresh observation has not reported visibility yet: keep hasEntered (the
-  // content already rendered) but reset the transient visibility state so the
-  // first real intersection after re-enabling emits `enter`, and a first
-  // non-intersecting entry does not emit a spurious `leave`.
-  isVisible.value = false
-
-  observer = new IntersectionObserver(handleIntersection, {
-    root: props.root as Element | Document | null,
-    rootMargin: props.rootMargin,
-    threshold: props.threshold,
-  })
-  observer.observe(rootRef.value)
+  try {
+    observer = new IntersectionObserver(handleIntersection, {
+      root: props.root as Element | Document | null,
+      rootMargin: props.rootMargin,
+      threshold: normalizeThreshold(props.threshold),
+    })
+    observer.observe(rootRef.value)
+  } catch {
+    markVisible()
+  }
 }
 
 /** Compare threshold arrays by value so a new but equal array is a no-op. */
@@ -109,12 +117,21 @@ function serializeThreshold(value: number | number[]): string {
 
 const thresholdKey = computed(() => serializeThreshold(props.threshold))
 
-// `once` is read inside handleIntersection, so it does not need to rebuild the
-// observer when it changes.
 watch([() => props.root, () => props.rootMargin, thresholdKey], () => {
   if (props.once && hasEntered.value) return
   observe()
 })
+
+watch(
+  () => props.once,
+  (once) => {
+    if (once) {
+      if (hasEntered.value) disconnect()
+    } else if (!observer && rootRef.value) {
+      observe()
+    }
+  },
+)
 
 onMounted(() => {
   observe()

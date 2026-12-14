@@ -6,7 +6,6 @@ import {
   onBeforeUnmount,
   onMounted,
   onUpdated,
-  reactive,
   ref,
   shallowReadonly,
   useAttrs,
@@ -71,6 +70,7 @@ const attrsForRender = computed(() =>
  * runtime-written values untouched.
  */
 let declaredStyleValues: Record<string, string> = {}
+let hasDeclaredStyle = false
 
 /**
  * Converts a camelCase style key to its CSS spelling, including vendor
@@ -87,7 +87,7 @@ let lastStyleString: string | null = null
 let lastParsedStyleString: Record<string, string> = {}
 
 function parseStyleString(value: string): Record<string, string> {
-  if (value === lastStyleString) return { ...lastParsedStyleString }
+  if (value === lastStyleString) return lastParsedStyleString
   if (!styleScratch) styleScratch = document.createElement('div').style
   styleScratch.cssText = value
   const result: Record<string, string> = {}
@@ -100,7 +100,7 @@ function parseStyleString(value: string): Record<string, string> {
 
   lastStyleString = value
   lastParsedStyleString = result
-  return { ...result }
+  return result
 }
 
 const UNITLESS_PROPERTIES = new Set([
@@ -177,6 +177,7 @@ function removeStyleValue(element: HTMLElement, key: string) {
 }
 
 function applyDeclaredStyle() {
+  if (attrs.style == null && !hasDeclaredStyle) return
   const nextValues = readDeclaredStyleValues(attrs.style)
   const previous = declaredStyleValues
 
@@ -191,6 +192,7 @@ function applyDeclaredStyle() {
   if (!changed) return
 
   declaredStyleValues = nextValues
+  hasDeclaredStyle = Object.keys(nextValues).length > 0
   const element = rootRef.value
   if (!element) return
 
@@ -207,14 +209,31 @@ function applyDeclaredStyle() {
 onUpdated(applyDeclaredStyle)
 watch(() => attrs.style, applyDeclaredStyle, { deep: true })
 
-const size = reactive({ width: 0, height: 0 })
+function createContentRect(widthValue: number, heightValue: number): DOMRectReadOnly {
+  if (typeof DOMRectReadOnly === 'function') {
+    return new DOMRectReadOnly(0, 0, widthValue, heightValue)
+  }
+  return {
+    x: 0,
+    y: 0,
+    width: widthValue,
+    height: heightValue,
+    top: 0,
+    right: widthValue,
+    bottom: heightValue,
+    left: 0,
+    toJSON() {
+      return this
+    },
+  } as DOMRectReadOnly
+}
 
 function createPayload(
   record: ResizeObserverEntry | null,
   measuredSize: { width: number; height: number },
 ): ResizeContainerResizeEvent {
   const contentRect =
-    record?.contentRect ?? new DOMRectReadOnly(0, 0, measuredSize.width, measuredSize.height)
+    record?.contentRect ?? createContentRect(measuredSize.width, measuredSize.height)
 
   return {
     ...measuredSize,
@@ -227,25 +246,24 @@ function createPayload(
 }
 
 let lastPayload: ResizeContainerResizeEvent | null = null
+const initialImmediate = props.immediate
 
 const { width, height, entry, start, stop, measure } = useResize(rootRef, {
   box: () => props.box,
   debounce: () => props.debounce,
-  immediate: props.immediate,
+  immediate: initialImmediate,
   onResize: (measuredSize, record) => {
     if (!rootRef.value) return
 
     const payload = createPayload(record, measuredSize)
     lastPayload = payload
-    size.width = payload.width
-    size.height = payload.height
     emit('resize', payload)
   },
 })
 
 const slotProps = computed<ResizeContainerSlotProps>(() => ({
-  width: size.width,
-  height: size.height,
+  width: width.value,
+  height: height.value,
   entry: entry.value,
 }))
 
@@ -253,6 +271,17 @@ watch(
   () => props.immediate,
   (value) => {
     if (value) {
+      nextTick(() => {
+        measure()
+      })
+    }
+  },
+)
+
+watch(
+  () => props.box,
+  () => {
+    if (props.immediate && !initialImmediate) {
       nextTick(() => {
         measure()
       })
@@ -279,7 +308,7 @@ onBeforeUnmount(() => {
 function getSize(): ResizeContainerSize {
   lastPayload = null
   measure()
-  return lastPayload ?? { width: size.width, height: size.height, entry: entry.value }
+  return lastPayload ?? { width: width.value, height: height.value, entry: entry.value }
 }
 
 interface ResizeContainerExpose {

@@ -310,4 +310,21 @@ describe('RadialMenu', () => {
 
     wrapper.unmount()
   })
+
+  it('initializes controlled open=true with defaultActiveKey and renders circular hit target', async () => {
+    const wrapper = mount(RadialMenu, {
+      props: {
+        items: sampleItems,
+        open: true,
+        defaultActiveKey: 'color',
+        teleportTo: false,
+      },
+    })
+
+    await nextTick()
+    expect(wrapper.find('.w-radial-menu.is-floating').exists()).toBe(true)
+    expect(wrapper.find('.w-radial-menu__hit').exists()).toBe(true)
+    expect(wrapper.find('.w-radial-menu__hub-title').text()).toBe('颜色')
+    wrapper.unmount()
+  })
 })

@@ -236,6 +236,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   unmounted = true
+  if (popover.value !== null) {
+    emit('popover-change', false)
+  }
   for (const cleanup of Array.from(printCleanups)) cleanup()
   props.editor.off('transaction', refresh)
   props.editor.off('selectionUpdate', refresh)
@@ -627,21 +630,57 @@ function printContent() {
   frameDocument.close()
 
   let fallbackTimer: ReturnType<typeof setTimeout> | undefined
+  let imgTimer: ReturnType<typeof setTimeout> | undefined
+  let cleaned = false
+  let printed = false
+
   const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
     if (fallbackTimer !== undefined) {
       clearTimeout(fallbackTimer)
       fallbackTimer = undefined
+    }
+    if (imgTimer !== undefined) {
+      clearTimeout(imgTimer)
+      imgTimer = undefined
     }
     frameWindow.removeEventListener('afterprint', cleanup)
     printCleanups.delete(cleanup)
     iframe.remove()
   }
+
+  const triggerPrint = () => {
+    if (cleaned || printed) return
+    printed = true
+    if (imgTimer !== undefined) {
+      clearTimeout(imgTimer)
+      imgTimer = undefined
+    }
+    fallbackTimer = setTimeout(cleanup, 60_000)
+    frameWindow.focus()
+    frameWindow.print()
+  }
+
   printCleanups.add(cleanup)
   frameWindow.addEventListener('afterprint', cleanup, { once: true })
-  fallbackTimer = setTimeout(cleanup, 1000)
 
-  frameWindow.focus()
-  frameWindow.print()
+  const pendingImages = Array.from(frameDocument.images).filter((img) => !img.complete)
+  if (pendingImages.length === 0) {
+    triggerPrint()
+    return
+  }
+
+  let remaining = pendingImages.length
+  const onImageSettled = () => {
+    remaining -= 1
+    if (remaining <= 0) triggerPrint()
+  }
+  for (const img of pendingImages) {
+    img.addEventListener('load', onImageSettled, { once: true })
+    img.addEventListener('error', onImageSettled, { once: true })
+  }
+  imgTimer = setTimeout(triggerPrint, 2000)
 }
 
 const PRINT_STYLES = `
@@ -1172,7 +1211,9 @@ const tabbableId = computed(() => {
           >
             <span
               class="w-tiptap-editor__glyph w-tiptap-editor__color-glyph"
-              :style="{ '--w-tiptap-editor-current-color': currentColor }"
+              :style="
+                snapshot.color ? { '--w-tiptap-editor-current-color': snapshot.color } : undefined
+              "
               aria-hidden="true"
             >
               {{ item.text }}

@@ -273,7 +273,27 @@ function updateBar() {
     sizeWidth.value = ''
   }
 
-  if (cursorInside) syncBarVisibility()
+  const canScrollY = wrap.scrollHeight > wrap.clientHeight
+  const canScrollX = wrap.scrollWidth > wrap.clientWidth
+  if (!canScrollY || wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight - 1) {
+    endState.bottom = false
+  }
+  if (!canScrollY || wrap.scrollTop > 0) {
+    endState.top = false
+  }
+  if (!canScrollX || wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 1) {
+    endState.right = false
+  }
+  if (!canScrollX || wrap.scrollLeft > 0) {
+    endState.left = false
+  }
+
+  if (cursorInside) {
+    syncBarVisibility()
+  } else {
+    if (!sizeWidth.value) visibleX.value = false
+    if (!sizeHeight.value) visibleY.value = false
+  }
 }
 
 function syncBarVisibility() {
@@ -364,15 +384,14 @@ function setScrollLeft(value: number) {
 }
 
 function handleTrackMouseDown(axis: 'X' | 'Y', event: MouseEvent) {
+  if (event.ctrlKey || event.button !== 0) return
   const wrap = wrapRef.value
   const bar = barElement(axis)
   const thumb = thumbElement(axis)
   if (!wrap || !bar || !thumb) return
 
   const info = barInfo(axis)
-  const offset = Math.abs(
-    (event.target as HTMLElement).getBoundingClientRect()[info.direction] - event[info.client],
-  )
+  const offset = Math.abs(bar.getBoundingClientRect()[info.direction] - event[info.client])
   const thumbHalf = thumb[info.offset] / 2
   const offsetRatio =
     bar[info.offset] ** 2 / wrap[info.scrollSize] / ratio(axis) / thumb[info.offset]
@@ -498,8 +517,16 @@ function startResizeObservers() {
     resizeObserver = new ResizeObserver(updatePosition)
     // One observer can watch both nodes; the scrollbar depends on the viewport
     // and the content size, and either can change independently.
-    if (viewRef.value) resizeObserver.observe(viewRef.value)
-    if (wrapRef.value) resizeObserver.observe(wrapRef.value)
+    const observeNode = (node: Element | undefined) => {
+      if (!node || !resizeObserver) return
+      try {
+        resizeObserver.observe(node, { box: 'border-box' })
+      } catch {
+        resizeObserver.observe(node)
+      }
+    }
+    observeNode(viewRef.value)
+    observeNode(wrapRef.value)
   } else {
     // Only fall back to window resize when ResizeObserver is unavailable.
     window.addEventListener('resize', updatePosition)
@@ -582,11 +609,12 @@ defineExpose({
     <div
       ref="horizontalBarRef"
       class="w-scrollbar__bar is-horizontal"
+      :class="{ 'is-scrollable': Boolean(sizeWidth) }"
       aria-hidden="true"
       @mousedown="handleTrackMouseDown('X', $event)"
     >
       <div
-        v-show="props.always || visibleX"
+        v-show="(props.always && Boolean(sizeWidth)) || visibleX"
         ref="horizontalThumbRef"
         class="w-scrollbar__thumb"
         aria-hidden="true"
@@ -600,11 +628,12 @@ defineExpose({
     <div
       ref="verticalBarRef"
       class="w-scrollbar__bar is-vertical"
+      :class="{ 'is-scrollable': Boolean(sizeHeight) }"
       aria-hidden="true"
       @mousedown="handleTrackMouseDown('Y', $event)"
     >
       <div
-        v-show="props.always || visibleY"
+        v-show="(props.always && Boolean(sizeHeight)) || visibleY"
         ref="verticalThumbRef"
         class="w-scrollbar__thumb"
         aria-hidden="true"

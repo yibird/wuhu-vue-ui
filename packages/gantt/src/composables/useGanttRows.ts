@@ -90,12 +90,22 @@ export function useGanttRows(options: UseGanttRowsOptions) {
   watch(collapsedSignature, syncCollapsedState, { immediate: true })
 
   watch(options.defaultExpandAll, (expandAll) => {
-    if (!expandAll) return
     const next = new Set(collapsedKeys.value)
     const all = resolution.value.all
     for (let index = 0; index < all.length; index += 1) {
       const resolved = all[index]!
-      if (resolved.hasChildren) next.delete(resolved.key)
+      if (!resolved.hasChildren) continue
+      const explicit =
+        typeof resolved.task.collapsed === 'boolean' ? resolved.task.collapsed : undefined
+      if (explicit === true) {
+        next.add(resolved.key)
+      } else if (explicit === false) {
+        next.delete(resolved.key)
+      } else if (expandAll) {
+        next.delete(resolved.key)
+      } else {
+        next.add(resolved.key)
+      }
     }
     collapsedKeys.value = next
   })

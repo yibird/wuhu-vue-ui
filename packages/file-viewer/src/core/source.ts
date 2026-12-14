@@ -56,26 +56,35 @@ export function createFileViewerSource(
 
   const url = objectUrl || src
   let blobPromise: Promise<Blob> | undefined
+  let abortController: AbortController | undefined
   let disposed = false
 
   function getBlob(): Promise<Blob> {
     if (blob) return Promise.resolve(blob)
     if (!src) return Promise.reject(new Error('No file source was provided.'))
-    blobPromise ??= fetch(src)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Failed to fetch the file (${response.status} ${response.statusText}).`)
-        }
-        return response.blob()
-      })
-      .catch((error: unknown) => {
-        blobPromise = undefined
-        throw new Error(
-          `Failed to fetch the file. Check the URL and CORS policy. ${
-            error instanceof Error ? error.message : ''
-          }`.trim(),
-        )
-      })
+    if (disposed) return Promise.reject(new Error('File source has been disposed.'))
+    if (!blobPromise) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined
+      abortController = controller
+      blobPromise = fetch(src, controller ? { signal: controller.signal } : undefined)
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(`Failed to fetch the file (${response.status} ${response.statusText}).`)
+          }
+          return response.blob()
+        })
+        .catch((error: unknown) => {
+          blobPromise = undefined
+          throw new Error(
+            `Failed to fetch the file. Check the URL and CORS policy. ${
+              error instanceof Error ? error.message : ''
+            }`.trim(),
+          )
+        })
+        .finally(() => {
+          if (abortController === controller) abortController = undefined
+        })
+    }
     return blobPromise
   }
 
@@ -97,6 +106,8 @@ export function createFileViewerSource(
     dispose() {
       if (disposed) return
       disposed = true
+      abortController?.abort()
+      abortController = undefined
       if (isObjectUrl && objectUrl && typeof URL !== 'undefined') {
         URL.revokeObjectURL(objectUrl)
       }

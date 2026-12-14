@@ -282,4 +282,33 @@ describe('AnimatedTooltip', () => {
     expect(wrapper.findAll('.w-animated-tooltip__item')).toHaveLength(0)
     wrapper.unmount()
   })
+
+  it('tracks active item by id across reorders and handles emoji initials safely', async () => {
+    const wrapper = mount(AnimatedTooltip, {
+      props: {
+        items: [
+          { id: 'a', name: '🚀星际' },
+          { id: 'b', name: '林知遥' },
+        ],
+      },
+    })
+
+    expect(wrapper.findAll('.w-animated-tooltip__fallback')[0]?.text()).toBe('🚀星')
+
+    await wrapper.findAll('.w-animated-tooltip__trigger')[0]?.trigger('pointerenter')
+    await nextTick()
+    expect(document.body.querySelector('.w-animated-tooltip__name')?.textContent).toBe('🚀星际')
+
+    await wrapper.setProps({
+      items: [
+        { id: 'b', name: '林知遥' },
+        { id: 'a', name: '🚀星际' },
+      ],
+    })
+    await nextTick()
+    expect(wrapper.findAll('.w-animated-tooltip__item')[1]?.classes()).toContain('is-active')
+    expect(document.body.querySelector('.w-animated-tooltip__name')?.textContent).toBe('🚀星际')
+
+    wrapper.unmount()
+  })
 })

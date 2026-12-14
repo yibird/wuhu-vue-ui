@@ -21,7 +21,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']) .w-sliding-highlight {
+  :root:not([data-w-theme]) .w-sliding-highlight:not([data-w-theme='light']) {
     .w-sliding-highlight-dark-tokens();
   }
 }

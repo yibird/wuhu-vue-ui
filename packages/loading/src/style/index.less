@@ -107,14 +107,14 @@
     &::before,
     &::after {
       position: absolute;
-      left: 0;
+      left: 14%;
       content: '';
     }
 
     &::before {
-      top: calc(var(--w-loading-size) + 10px);
-      width: var(--w-loading-size);
-      height: 6px;
+      bottom: 0;
+      width: 72%;
+      height: calc(var(--w-loading-size) * 0.14);
       border-radius: 50%;
       background: color-mix(in srgb, var(--w-loading-primary) 20%, transparent);
       transform-origin: center;
@@ -123,8 +123,8 @@
 
     &::after {
       top: 0;
-      width: 100%;
-      height: 100%;
+      width: 72%;
+      height: 72%;
       border-radius: var(--w-loading-radius);
       background:
         linear-gradient(135deg, rgba(255, 255, 255, 0.24), transparent 45%),
@@ -196,8 +196,8 @@
   /* spinner */
   &__spinner {
     position: relative;
-    width: 100%;
-    height: 100%;
+    width: 84%;
+    height: 84%;
     border: 1px solid color-mix(in srgb, var(--w-loading-primary) 16%, transparent);
     border-radius: 50%;
     animation: w-loading-spin var(--w-loading-spinner-duration, 1100ms) linear infinite;
@@ -212,13 +212,13 @@
 
     span {
       position: absolute;
-      width: calc(var(--w-loading-size) * 0.25);
-      height: calc(var(--w-loading-size) * 0.25);
+      width: calc(var(--w-loading-size) * 0.2);
+      height: calc(var(--w-loading-size) * 0.2);
       border-radius: 50%;
       background: var(--w-loading-primary);
 
       &:first-child {
-        top: calc(var(--w-loading-size) * -0.125);
+        top: calc(var(--w-loading-size) * -0.08);
         left: 50%;
         transform: translateX(-50%);
       }
@@ -226,8 +226,8 @@
       &:last-child {
         right: 12%;
         bottom: 12%;
-        width: calc(var(--w-loading-size) * 0.175);
-        height: calc(var(--w-loading-size) * 0.175);
+        width: calc(var(--w-loading-size) * 0.15);
+        height: calc(var(--w-loading-size) * 0.15);
         opacity: 0.56;
       }
     }
@@ -263,16 +263,16 @@
   }
 
   25% {
-    transform: translateY(8px) rotate(22.5deg);
+    transform: translateY(calc(var(--w-loading-size) * 0.08)) rotate(22.5deg);
   }
 
   50% {
     border-bottom-right-radius: 50%;
-    transform: translateY(16px) scale(1, 0.9) rotate(45deg);
+    transform: translateY(calc(var(--w-loading-size) * 0.16)) scale(1, 0.9) rotate(45deg);
   }
 
   75% {
-    transform: translateY(8px) rotate(67.5deg);
+    transform: translateY(calc(var(--w-loading-size) * 0.08)) rotate(67.5deg);
   }
 
   100% {

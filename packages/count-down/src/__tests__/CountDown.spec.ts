@@ -46,6 +46,12 @@ describe('formatCountdown', () => {
   it('keeps unknown tokens untouched', () => {
     expect(formatCountdown(65_000, '剩余 mm 分 ss 秒')).toBe('剩余 01 分 05 秒')
   })
+
+  it('rolls omitted higher units into the largest displayed unit', () => {
+    expect(formatCountdown(90_000_000, 'HH:mm:ss')).toBe('25:00:00')
+    expect(formatCountdown(3_900_000, 'mm:ss')).toBe('65:00')
+    expect(formatCountdown(90_000, 'ss')).toBe('90')
+  })
 })
 
 describe('CountDown', () => {
@@ -337,5 +343,20 @@ describe('CountDown', () => {
     wrapper.unmount()
 
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('starts when autoStart toggles from false to true after mount', async () => {
+    const wrapper = mount(CountDown, { props: { duration: 3_000, autoStart: false } })
+    const vm = getVm(wrapper)
+
+    expect(vm.running).toBe(false)
+    await wrapper.setProps({ autoStart: true })
+    expect(vm.running).toBe(true)
+
+    vi.advanceTimersByTime(1_000)
+    await nextTick()
+    expect(vm.remaining).toBe(2_000)
+
+    wrapper.unmount()
   })
 })

@@ -13,7 +13,7 @@ import {
   hasChild,
   isOn,
   parseXml,
-  value,
+  value as xmlValue,
 } from './xml'
 
 export interface DocxParseOptions {
@@ -146,17 +146,17 @@ function readRunStyle(rPr: Element | undefined): RunStyle {
   if (italic !== undefined) style.italic = italic
 
   const underlineElement = firstChild(rPr, 'u')
-  if (underlineElement) style.underline = (value(underlineElement) ?? 'single') !== 'none'
+  if (underlineElement) style.underline = (xmlValue(underlineElement) ?? 'single') !== 'none'
 
   const strikeElement = firstChild(rPr, 'strike')
   if (strikeElement) style.strike = isOn(strikeElement)
   if (hasChild(rPr, 'dstrike')) style.strike = true
 
-  const color = value(firstChild(rPr, 'color'))
+  const color = xmlValue(firstChild(rPr, 'color'))
   if (color && /^[0-9a-f]{6}$/i.test(color)) style.color = `#${color}`
   if (color?.toLowerCase() === 'auto') style.color = undefined
 
-  const size = value(firstChild(rPr, 'sz'))
+  const size = xmlValue(firstChild(rPr, 'sz'))
   if (size) {
     const parsed = Number.parseInt(size, 10)
     if (Number.isFinite(parsed)) style.size = parsed
@@ -172,10 +172,10 @@ function readRunStyle(rPr: Element | undefined): RunStyle {
     if (font) style.font = font
   }
 
-  const highlight = value(firstChild(rPr, 'highlight'))
+  const highlight = xmlValue(firstChild(rPr, 'highlight'))
   if (highlight) style.highlight = HIGHLIGHTS[highlight] ?? undefined
 
-  const vertical = value(firstChild(rPr, 'vertAlign'))
+  const vertical = xmlValue(firstChild(rPr, 'vertAlign'))
   if (vertical === 'superscript' || vertical === 'subscript') style.verticalAlign = vertical
 
   if (hasChild(rPr, 'smallCaps')) style.smallCaps = isOn(firstChild(rPr, 'smallCaps'))
@@ -194,8 +194,8 @@ function readParagraphStyle(pPr: Element | undefined): ParagraphStyle {
   const style: ParagraphStyle = { run: {} }
   if (!pPr) return style
 
-  style.styleId = value(firstChild(pPr, 'pStyle'))
-  style.alignment = value(firstChild(pPr, 'jc'))
+  style.styleId = xmlValue(firstChild(pPr, 'pStyle'))
+  style.alignment = xmlValue(firstChild(pPr, 'jc'))
 
   const spacing = firstChild(pPr, 'spacing')
   if (spacing) {
@@ -213,7 +213,7 @@ function readParagraphStyle(pPr: Element | undefined): ParagraphStyle {
     style.hanging = readNumber(attribute(indent, 'hanging'))
   }
 
-  const outline = value(firstChild(pPr, 'outlineLvl'))
+  const outline = xmlValue(firstChild(pPr, 'outlineLvl'))
   if (outline) {
     const parsed = Number.parseInt(outline, 10)
     if (Number.isFinite(parsed)) style.outlineLevel = parsed
@@ -228,8 +228,8 @@ function readParagraphStyle(pPr: Element | undefined): ParagraphStyle {
 
   const numPr = firstChild(pPr, 'numPr')
   if (numPr) {
-    const numId = value(firstChild(numPr, 'numId'))
-    const level = value(firstChild(numPr, 'ilvl'))
+    const numId = xmlValue(firstChild(numPr, 'numId'))
+    const level = xmlValue(firstChild(numPr, 'ilvl'))
     if (numId && numId !== '0') {
       style.numbering = { numId, level: level ? Number.parseInt(level, 10) || 0 : 0 }
     }
@@ -271,8 +271,8 @@ function readStyleElement(element: Element): RawStyle {
   return {
     id: attribute(element, 'styleId') ?? '',
     type: attribute(element, 'type') ?? 'paragraph',
-    name: value(firstChild(element, 'name')),
-    basedOn: value(firstChild(element, 'basedOn')),
+    name: xmlValue(firstChild(element, 'name')),
+    basedOn: xmlValue(firstChild(element, 'basedOn')),
     run: readRunStyle(firstChild(element, 'rPr')),
     paragraph: readParagraphStyle(firstChild(element, 'pPr')),
   }
@@ -372,10 +372,10 @@ async function readNumbering(zip: ZipReaderLike): Promise<NumberingDefinition> {
       const map = new Map<number, NumberingLevel>()
       for (const level of children(abstract, 'lvl')) {
         const index = Number.parseInt(attribute(level, 'ilvl') ?? '0', 10) || 0
-        const start = Number.parseInt(value(firstChild(level, 'start')) ?? '1', 10) || 1
+        const start = Number.parseInt(xmlValue(firstChild(level, 'start')) ?? '1', 10) || 1
         map.set(index, {
-          format: value(firstChild(level, 'numFmt')),
-          text: value(firstChild(level, 'lvlText')),
+          format: xmlValue(firstChild(level, 'numFmt')),
+          text: xmlValue(firstChild(level, 'lvlText')),
           start,
         })
       }
@@ -384,7 +384,7 @@ async function readNumbering(zip: ZipReaderLike): Promise<NumberingDefinition> {
 
     for (const num of descendants(document, 'num')) {
       const numId = attribute(num, 'numId')
-      const abstractId = value(firstChild(num, 'abstractNumId'))
+      const abstractId = xmlValue(firstChild(num, 'abstractNumId'))
       if (!numId || !abstractId) continue
       numToAbstract.set(numId, abstractId)
       const levelMap = abstractLevels.get(abstractId)
@@ -532,7 +532,7 @@ function resolveRunStyle(
   paragraphStyle: ParagraphStyle,
 ): RunStyle {
   const rPr = firstChild(run, 'rPr')
-  const characterStyleId = value(firstChild(rPr ?? run, 'rStyle'))
+  const characterStyleId = xmlValue(firstChild(rPr ?? run, 'rStyle'))
   const characterStyle = characterStyleId
     ? context.styles.styles.get(characterStyleId)?.run
     : undefined
@@ -832,7 +832,7 @@ function cellStyle(cell: Element): string {
     declarations.push(`background-color:#${fill}`)
   }
 
-  const vertical = value(firstChild(properties, 'vAlign'))
+  const vertical = xmlValue(firstChild(properties, 'vAlign'))
   if (vertical) {
     declarations.push(
       `vertical-align:${vertical === 'center' ? 'middle' : vertical === 'bottom' ? 'bottom' : 'top'}`,
@@ -851,12 +851,13 @@ function collectTableRows(table: Element): CellInfo[][] {
     let col = 0
     for (const cellElement of children(rowElement, 'tc')) {
       const tcPr = firstChild(cellElement, 'tcPr')
-      const spanValue = tcPr ? value(firstChild(tcPr, 'gridSpan')) : undefined
+      const spanValue = tcPr ? xmlValue(firstChild(tcPr, 'gridSpan')) : undefined
       const colspan = Math.max(1, Number.parseInt(spanValue ?? '1', 10) || 1)
       const mergeElement = tcPr ? firstChild(tcPr, 'vMerge') : undefined
       let verticalMerge: CellInfo['verticalMerge']
       if (mergeElement) {
-        verticalMerge = (value(mergeElement) ?? 'continue') === 'restart' ? 'restart' : 'continue'
+        verticalMerge =
+          (xmlValue(mergeElement) ?? 'continue') === 'restart' ? 'restart' : 'continue'
       }
       cells.push({
         element: cellElement,

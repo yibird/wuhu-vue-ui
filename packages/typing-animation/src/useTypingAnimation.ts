@@ -263,7 +263,13 @@ export function useTypingAnimation(options: UseTypingAnimationOptions): UseTypin
       return
     }
 
-    if (isPaused.value || phase.value === 'complete') return
+    if (isPaused.value) {
+      if (!toValue(options.paused)) {
+        resume()
+      }
+      return
+    }
+    if (phase.value === 'complete') return
 
     if (phase.value === 'idle') {
       if (effectiveDelay.value > 0 && !hasStarted) {
@@ -349,16 +355,35 @@ export function useTypingAnimation(options: UseTypingAnimationOptions): UseTypin
   })
 
   watch(isLoop, (loopEnabled) => {
+    if (reducedMotion.value) {
+      if (isActive.value) {
+        applyReducedMotionStatic()
+      }
+      return
+    }
     if (
       loopEnabled &&
       phase.value === 'complete' &&
       isActive.value &&
       !isPaused.value &&
-      !reducedMotion.value &&
       wordList.value.length > 0
     ) {
       setPhase('pausing')
       schedule(step, effectivePauseDelay.value)
+    } else if (
+      !loopEnabled &&
+      phase.value === 'pausing' &&
+      wordIndex.value >= wordList.value.length - 1
+    ) {
+      clearTimer()
+      setPhase('complete')
+      options.onComplete?.()
+    }
+  })
+
+  watch([effectiveTypeSpeed, effectiveDeleteSpeed, effectivePauseDelay], () => {
+    if (timer !== undefined && phase.value !== 'idle') {
+      start()
     }
   })
 

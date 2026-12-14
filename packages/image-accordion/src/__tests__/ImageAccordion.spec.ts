@@ -116,4 +116,23 @@ describe('ImageAccordion', () => {
     expect(wrapper.findAll('.custom-panel')).toHaveLength(5)
     wrapper.unmount()
   })
+
+  it('normalizes bare numeric height strings and preserves keyboard focus on pointerleave', async () => {
+    const wrapper = mount(ImageAccordion, {
+      props: { items, height: '240' },
+      attachTo: document.body,
+    })
+
+    expect(wrapper.get('.w-image-accordion').attributes('style')).toContain(
+      '--w-image-accordion-height: 240px',
+    )
+
+    const panel = wrapper.findAll('.w-image-accordion__item')[1]!
+    ;(panel.element as HTMLButtonElement).focus()
+    await panel.trigger('focus')
+    await wrapper.get('.w-image-accordion').trigger('pointerleave')
+    expect(panel.classes()).toContain('is-active')
+
+    wrapper.unmount()
+  })
 })

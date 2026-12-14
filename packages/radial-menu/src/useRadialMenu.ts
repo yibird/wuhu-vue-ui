@@ -195,7 +195,7 @@ export function useRadialMenu(
     activeSubIndex.value = -1
   }
 
-  if (props.inline) {
+  if (props.inline || props.open === true) {
     syncDefaultActive()
   }
 
@@ -320,8 +320,9 @@ export function useRadialMenu(
     const popped = drillStack.value[drillStack.value.length - 1]!
     drillDirection.value = 'back'
     drillStack.value = drillStack.value.slice(0, -1)
+    const candidate = currentItems.value[popped.returnPrimaryIndex]
     const restoredIndex =
-      popped.returnPrimaryIndex >= 0 && popped.returnPrimaryIndex < currentItems.value.length
+      popped.returnPrimaryIndex >= 0 && candidate && !candidate.disabled
         ? popped.returnPrimaryIndex
         : -1
     setActive(restoredIndex, -1)
@@ -349,11 +350,22 @@ export function useRadialMenu(
     if (event.type === 'contextmenu') {
       event.preventDefault()
     }
-    open({ x: event.clientX, y: event.clientY })
+    let x = event.clientX
+    let y = event.clientY
+    if (x === 0 && y === 0 && event.currentTarget instanceof HTMLElement) {
+      const rect = event.currentTarget.getBoundingClientRect()
+      if (rect.width > 0 || rect.height > 0) {
+        x = rect.left + rect.width / 2
+        y = rect.top + rect.height / 2
+      }
+    }
+    open({ x, y })
   }
 
   if (props.x !== undefined || props.y !== undefined) {
     position.value = clampPosition(props.x ?? 0, props.y ?? 0)
+  } else if (!props.inline && props.open === true && typeof window !== 'undefined') {
+    position.value = clampPosition(window.innerWidth / 2, window.innerHeight / 2)
   }
 
   function resetOpenState() {
@@ -431,14 +443,47 @@ export function useRadialMenu(
     }
   }
 
-  function handleWheelPointerMove(event: PointerEvent) {
-    const el = wheelRef.value
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    if (rect.width === 0 || rect.height === 0) return
+  let cachedWheelCenter: { cx: number; cy: number } | null = null
+  let listeningRectInvalidation = false
 
-    const dx = event.clientX - (rect.left + rect.width / 2)
-    const dy = event.clientY - (rect.top + rect.height / 2)
+  function invalidateWheelCenter() {
+    cachedWheelCenter = null
+  }
+
+  function syncRectInvalidation(active: boolean) {
+    if (typeof window === 'undefined') return
+    if (active && !listeningRectInvalidation) {
+      listeningRectInvalidation = true
+      window.addEventListener('scroll', invalidateWheelCenter, { capture: true, passive: true })
+      window.addEventListener('resize', invalidateWheelCenter, { passive: true })
+    } else if (!active && listeningRectInvalidation) {
+      listeningRectInvalidation = false
+      window.removeEventListener('scroll', invalidateWheelCenter, true)
+      window.removeEventListener('resize', invalidateWheelCenter)
+    }
+  }
+
+  function readWheelCenter(force = false): { cx: number; cy: number } | null {
+    if (!force && cachedWheelCenter) return cachedWheelCenter
+    const el = wheelRef.value
+    if (!el) return null
+    const rect = el.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return null
+    cachedWheelCenter = { cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 }
+    return cachedWheelCenter
+  }
+
+  function handleWheelPointerEnter() {
+    syncRectInvalidation(true)
+    readWheelCenter(true)
+  }
+
+  function handleWheelPointerMove(event: PointerEvent) {
+    const centerPt = readWheelCenter(false)
+    if (!centerPt) return
+
+    const dx = event.clientX - centerPt.cx
+    const dy = event.clientY - centerPt.cy
     const hit = hitTestRadialPoint(dx, dy, hubRadius.value, primarySectors.value, subRing.value)
 
     if (hit.zone === 'hub') {
@@ -479,6 +524,8 @@ export function useRadialMenu(
   }
 
   function handleWheelPointerLeave() {
+    invalidateWheelCenter()
+    syncRectInvalidation(false)
     if (activeSubIndex.value !== -1) {
       setActive(activeIndex.value, -1)
     }
@@ -602,22 +649,30 @@ export function useRadialMenu(
     },
   )
 
+  watch([position, canvasSize], invalidateWheelCenter)
+
+  watch(maxRadius, () => {
+    if (!props.inline && openState.value) {
+      position.value = clampPosition(position.value.x, position.value.y)
+    }
+  })
+
   watch(
     () => props.open,
     (next, prev) => {
       if (props.inline) return
       if (next && !prev) {
-        if (props.x !== undefined || props.y !== undefined) {
-          const fallbackX =
-            position.value.x || (typeof window !== 'undefined' ? window.innerWidth / 2 : 0)
-          const fallbackY =
-            position.value.y || (typeof window !== 'undefined' ? window.innerHeight / 2 : 0)
-          position.value = clampPosition(props.x ?? fallbackX, props.y ?? fallbackY)
-        }
+        const fallbackX =
+          position.value.x || (typeof window !== 'undefined' ? window.innerWidth / 2 : 0)
+        const fallbackY =
+          position.value.y || (typeof window !== 'undefined' ? window.innerHeight / 2 : 0)
+        position.value = clampPosition(props.x ?? fallbackX, props.y ?? fallbackY)
         if (props.defaultActiveKey !== undefined) {
           syncDefaultActive()
         }
       } else if (next === false && prev === true) {
+        invalidateWheelCenter()
+        syncRectInvalidation(false)
         resetOpenState()
         emit('close')
       }
@@ -664,13 +719,18 @@ export function useRadialMenu(
     },
   )
 
-  onScopeDispose(stopKeyListener)
+  onScopeDispose(() => {
+    stopKeyListener()
+    syncRectInvalidation(false)
+    invalidateWheelCenter()
+  })
 
   return {
     isVisible,
     position,
     canvasSize,
     center,
+    primaryOuterRadius,
     resolvedHubSize,
     currentItems,
     primarySectors,
@@ -696,6 +756,7 @@ export function useRadialMenu(
     handleHubClick,
     selectPrimary,
     selectSub,
+    handleWheelPointerEnter,
     handleWheelPointerMove,
     handleWheelPointerLeave,
     handleSectorEnter,

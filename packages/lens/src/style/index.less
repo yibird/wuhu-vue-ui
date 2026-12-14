@@ -46,14 +46,26 @@
   &__content {
     position: relative;
     z-index: 1;
+    display: flow-root;
     width: 100%;
     height: 100%;
   }
 
-  :where(&__content > img, &__zoom > img) {
+  & &__content > img {
     display: block;
     width: 100%;
+    max-width: none;
     height: auto;
+    margin: 0;
+  }
+
+  & &__zoom > img {
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    object-fit: cover;
   }
 
   &__layer {
@@ -97,6 +109,9 @@
     height: 100%;
     transform: scale(var(--w-lens-zoom, 1.3));
     transform-origin: var(--w-lens-x, 50%) var(--w-lens-y, 50%);
+  }
+
+  &.is-active &__zoom {
     will-change: transform;
   }
 
@@ -120,7 +135,6 @@
     pointer-events: none;
     translate: calc(var(--w-lens-x, 0px) - 50%) calc(var(--w-lens-y, 0px) - 50%);
     scale: 0.58;
-    will-change: translate, scale, opacity;
 
     @media (prefers-reduced-motion: no-preference) {
       transition:
@@ -132,5 +146,6 @@
   &.is-active &__ring {
     opacity: 1;
     scale: 1;
+    will-change: translate, scale, opacity;
   }
 }

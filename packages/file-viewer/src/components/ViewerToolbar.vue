@@ -32,6 +32,8 @@ defineSlots<{
 }>()
 
 const zoomPercent = computed(() => `${Math.round(props.zoom * 100)}%`)
+const lowZoom = computed(() => Math.min(props.minZoom, props.maxZoom))
+const highZoom = computed(() => Math.max(props.minZoom, props.maxZoom))
 const hasPageControls = computed(() => props.capabilities.paged && props.pageCount > 1)
 
 function updatePageInput(event: Event) {
@@ -119,6 +121,7 @@ function commitPage() {
           <button
             type="button"
             class="w-file-viewer__icon-button"
+            :disabled="zoom <= lowZoom"
             v-tooltip="messages.zoomOut"
             :aria-label="messages.zoomOut"
             @click="emit('zoomOut')"
@@ -137,6 +140,7 @@ function commitPage() {
           <button
             type="button"
             class="w-file-viewer__icon-button"
+            :disabled="zoom >= highZoom"
             v-tooltip="messages.zoomIn"
             :aria-label="messages.zoomIn"
             @click="emit('zoomIn')"

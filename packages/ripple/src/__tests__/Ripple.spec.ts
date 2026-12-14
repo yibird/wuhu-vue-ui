@@ -323,4 +323,23 @@ describe('useRipple', () => {
 
     element.remove()
   })
+
+  it('ignores disabled hosts and caps concurrent waves at 8', () => {
+    const { createRipple } = useRipple()
+    const disabledBtn = document.createElement('button')
+    disabledBtn.disabled = true
+    mockRect(disabledBtn)
+    document.body.appendChild(disabledBtn)
+    expect(createRipple(disabledBtn)).toBeNull()
+    disabledBtn.remove()
+
+    const activeBtn = document.createElement('button')
+    mockRect(activeBtn)
+    document.body.appendChild(activeBtn)
+    for (let i = 0; i < 12; i += 1) {
+      createRipple(activeBtn, undefined, { duration: 1000 })
+    }
+    expect(activeBtn.querySelectorAll('.w-ripple__wave')).toHaveLength(8)
+    activeBtn.remove()
+  })
 })

@@ -32,6 +32,15 @@ watch(
     instance.commands.setContent(content, { emitUpdate: false })
   },
 )
+
+watch(
+  () => props.label,
+  (label) => {
+    const instance = editor.value
+    if (!instance || instance.isDestroyed) return
+    instance.view.dom.setAttribute('aria-label', label)
+  },
+)
 </script>
 
 <template>

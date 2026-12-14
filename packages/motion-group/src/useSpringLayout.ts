@@ -74,16 +74,16 @@ export function useSpringLayout(options: UseSpringLayoutOptions) {
    * direct children before a DOM update. Cancels active animations in a single
    * pass before reading rects to avoid read/write layout thrashing.
    */
-  function capture() {
+  function capture(): Map<HTMLElement, DOMRect> | null {
     snapshots.clear()
 
     if (options.isDisabled() || !options.getConfig() || prefersReducedMotion()) {
       cancelAll()
-      return
+      return null
     }
 
     const root = options.getRoot()
-    if (!root) return
+    if (!root) return null
 
     const now = performance.now()
     const activeSamples = new Map<HTMLElement, Spring2DSample>()
@@ -98,10 +98,12 @@ export function useSpringLayout(options: UseSpringLayoutOptions) {
     const rootRect = root.getBoundingClientRect()
     const originLeft = rootRect.left - root.scrollLeft
     const originTop = rootRect.top - root.scrollTop
+    const rects = new Map<HTMLElement, DOMRect>()
 
     for (const child of Array.from(root.children)) {
       if (!(child instanceof HTMLElement) || leavingElements.has(child)) continue
       const rect = child.getBoundingClientRect()
+      rects.set(child, rect)
       const sample = activeSamples.get(child)
       const offsetX = sample?.x ?? 0
       const offsetY = sample?.y ?? 0
@@ -119,6 +121,8 @@ export function useSpringLayout(options: UseSpringLayoutOptions) {
         vy: sample?.vy ?? 0,
       })
     }
+
+    return rects
   }
 
   /**

@@ -1,13 +1,4 @@
-import {
-  computed,
-  nextTick,
-  onScopeDispose,
-  ref,
-  watch,
-  type ComponentPublicInstance,
-  type ComputedRef,
-  type Ref,
-} from 'vue'
+import { computed, nextTick, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useKeyboardNavigation } from '@wuhu-vue-ui/core'
 import type { SlidingHighlightInstance } from '@wuhu-vue-ui/sliding-highlight'
 import type { CommandMenuItem, CommandMenuKey } from './types'
@@ -25,17 +16,17 @@ export interface UseCommandNavigationOptions {
   onSelect: (item: CommandMenuItem) => void
 }
 
-function resolveOptionElement(el: Element | ComponentPublicInstance | null): HTMLElement | null {
-  if (el instanceof HTMLElement) return el
-  if (el && '$el' in el && el.$el instanceof HTMLElement) return el.$el
-  return null
-}
-
 export function useCommandNavigation(options: UseCommandNavigationOptions) {
   const hoveredKey = ref<CommandMenuKey | null>(null)
   const highlightIndex = ref<number | null>(null)
   let highlightFromHover = false
-  const optionRefs = new Map<CommandMenuKey, HTMLElement>()
+
+  function getOptionElement(key: CommandMenuKey): HTMLElement | null {
+    const id = options.optionIds.value.get(key)
+    const list = options.listEl()
+    if (!id || !list) return null
+    return list.querySelector<HTMLElement>(`[id="${id}"]`)
+  }
 
   const enabledIndexByKey = computed(() => {
     const map = new Map<CommandMenuKey, number>()
@@ -72,7 +63,7 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
     const sh = options.slidingHighlight()
     if (!sh) return
     const key = highlightKey.value
-    const el = key !== null ? optionRefs.get(key) : undefined
+    const el = key !== null ? getOptionElement(key) : null
     if (el) sh.highlight(el)
     else sh.clear()
   }
@@ -111,18 +102,12 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
     if (!target?.closest('[role="option"]')) clearHover()
   }
 
-  function setOptionRef(el: Element | ComponentPublicInstance | null, key: CommandMenuKey) {
-    const element = resolveOptionElement(el)
-    if (element) optionRefs.set(key, element)
-    else optionRefs.delete(key)
-  }
-
   function scrollActiveIntoView() {
     const list = options.listEl()
     const key = highlightKey.value
     if (!list || key === null) return
 
-    const option = optionRefs.get(key)
+    const option = getOptionElement(key)
     if (!option) return
 
     // Reveal the group heading when scrolling up to the first item of a group.
@@ -199,10 +184,6 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
     if (isDisabled) reset()
   })
 
-  onScopeDispose(() => {
-    optionRefs.clear()
-  })
-
   return {
     hoveredKey,
     highlightKey,
@@ -212,7 +193,6 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
     clearHover,
     handleListMouseOver,
     handleKeydown,
-    setOptionRef,
     reset,
   }
 }

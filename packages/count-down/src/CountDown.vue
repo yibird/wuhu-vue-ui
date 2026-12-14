@@ -64,6 +64,7 @@ const formatted = computed(() => {
 
 let startedAt = 0
 let baseRemaining = 0
+let mounted = false
 let unmounted = false
 
 function resolveTarget(): number | null {
@@ -241,10 +242,21 @@ watch(
   },
 )
 
+watch(
+  () => props.autoStart,
+  (auto) => {
+    if (!mounted || unmounted || !auto) return
+    if (!running.value && !finished.value && remaining.value > 0) {
+      start()
+    }
+  },
+)
+
 remaining.value =
   props.remaining !== undefined ? normalizeRemaining(props.remaining) : calculateRemaining()
 
 onMounted(() => {
+  mounted = true
   // Never create timers during SSR setup.
   if (!props.autoStart) return
   if (props.remaining !== undefined && remaining.value <= 0) {

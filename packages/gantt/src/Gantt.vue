@@ -8,8 +8,10 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  shallowRef,
   useId,
   useSlots,
+  watch,
   type ComponentPublicInstance,
   type CSSProperties,
 } from 'vue'
@@ -122,7 +124,7 @@ defineSlots<{
 }>()
 
 const slots = useSlots()
-const scrollRef = ref<HTMLElement>()
+const scrollRef = shallowRef<HTMLElement>()
 const activeBarKey = ref<string | null>(null)
 const today = ref(startOfDay(new Date()))
 const markerId = `w-gantt-arrow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
@@ -169,7 +171,7 @@ const {
   showToday: () => props.showToday,
 })
 
-const popover = useGanttPopover({ rows })
+const popover = useGanttPopover({ rows, rowByKey })
 
 const popoverParentTask = computed<GanttTask | null>(() => {
   const parentKey = popover.activeRow.value?.parentKey
@@ -203,7 +205,7 @@ function hidePopover() {
   popover.close()
 }
 
-const contextMenuRef = ref<ContextMenuExpose>()
+const contextMenuRef = shallowRef<ContextMenuExpose>()
 const contextMenu = useGanttContextMenu({
   menuRef: contextMenuRef,
   items: () => props.contextMenuItems,
@@ -565,10 +567,8 @@ async function scrollToTask(id: GanttTaskId) {
 
   const x = dayDiff(row.start, range.value.start) * dayWidth.value + dayWidth.value / 2
   const available = Math.max(1, scroll.clientWidth - currentSidebarWidth.value)
-  const top = Math.max(
-    0,
-    HEADER_HEIGHT + row.index * props.rowHeight + props.rowHeight / 2 - scroll.clientHeight / 2,
-  )
+  const viewportHeight = Math.max(0, scroll.clientHeight - HEADER_HEIGHT)
+  const top = Math.max(0, row.index * props.rowHeight + props.rowHeight / 2 - viewportHeight / 2)
 
   scroll.scrollTo({
     left: Math.max(0, x - available / 2),
@@ -580,6 +580,13 @@ async function scrollToTask(id: GanttTaskId) {
 function getTaskById(id: GanttTaskId): GanttTask | undefined {
   return byKey.value.get(taskKey(id))?.task
 }
+
+watch(
+  () => props.scrollToToday,
+  (shouldScroll) => {
+    if (shouldScroll) nextTick(scrollToToday)
+  },
+)
 
 onMounted(() => {
   if (props.scrollToToday) nextTick(scrollToToday)
@@ -758,6 +765,13 @@ defineExpose({
               <span class="w-gantt__today-dot" />
             </div>
 
+            <div v-if="rows.length > 0" class="w-gantt__sidebar-backdrop" aria-hidden="true">
+              <div
+                class="w-gantt__sidebar-backdrop-pane"
+                :style="{ width: `${currentSidebarWidth}px` }"
+              />
+            </div>
+
             <GanttTaskPopover
               :state="popover.state.value"
               :row="popover.activeRow.value"
@@ -790,7 +804,7 @@ defineExpose({
       </div>
 
       <div
-        v-if="sidebarResizable"
+        v-if="sidebarResizable && rows.length > 0"
         class="w-gantt__resizer"
         :class="{ 'is-resizing': sidebarResize.resizing.value }"
         :style="{ left: `${currentSidebarWidth}px` }"

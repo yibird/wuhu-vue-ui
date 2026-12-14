@@ -81,42 +81,38 @@ async function inspectPage(page) {
       .filter((image) => image.complete && image.naturalWidth === 0)
       .map((image) => image.getAttribute('src') ?? '')
 
+    const unlabeled = Array.from(
+      document.querySelectorAll(
+        'button, [role="button"], a[href], input, select, textarea, [role="slider"], [role="menuitem"]',
+      ),
+    )
+      .filter((element) => {
+        const style = getComputedStyle(element)
+        return style.display !== 'none' && style.visibility !== 'hidden'
+      })
+      .map((element) => {
+        const name =
+          element.getAttribute('aria-label') ??
+          element.getAttribute('title') ??
+          element.textContent?.trim() ??
+          ''
+        return {
+          tag: element.tagName.toLowerCase(),
+          className: typeof element.className === 'string' ? element.className : '',
+          name,
+          role: element.getAttribute('role'),
+        }
+      })
+      .filter((item) => !item.name)
+
     return {
       overflow:
         Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) -
         window.innerWidth,
       duplicateIds,
       brokenImages,
-      unlabeled: summarizeAccessibility(),
+      unlabeled,
       bodyTextLength: document.body.innerText.trim().length,
-    }
-
-    function summarizeAccessibility() {
-      const candidates = Array.from(
-        document.querySelectorAll(
-          'button, [role="button"], a[href], input, select, textarea, [role="slider"], [role="menuitem"]',
-        ),
-      )
-
-      return candidates
-        .filter((element) => {
-          const style = getComputedStyle(element)
-          return style.display !== 'none' && style.visibility !== 'hidden'
-        })
-        .map((element) => {
-          const name =
-            element.getAttribute('aria-label') ??
-            element.getAttribute('title') ??
-            element.textContent?.trim() ??
-            ''
-          return {
-            tag: element.tagName.toLowerCase(),
-            className: typeof element.className === 'string' ? element.className : '',
-            name,
-            role: element.getAttribute('role'),
-          }
-        })
-        .filter((item) => !item.name)
     }
   })
 }
@@ -325,6 +321,8 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error)
+  process.stderr.write(
+    `${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+  )
   process.exitCode = 1
 })

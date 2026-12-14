@@ -119,4 +119,24 @@ describe('CardStack', () => {
     wrapper.unmount()
     vi.useRealTimers()
   })
+
+  it('guards NaN interval and computes headroom CSS variable', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(CardStack, {
+      props: { items, interval: Number.NaN, offset: 12, width: '360', height: '220' },
+    })
+
+    const style = wrapper.get('.w-card-stack').attributes('style')
+    expect(style).toContain('--w-card-stack-headroom: 24px')
+    expect(style).toContain('width: 360px')
+    expect(style).toContain('height: 220px')
+
+    vi.advanceTimersByTime(1000)
+    expect(wrapper.emitted('change')).toBeUndefined()
+    vi.advanceTimersByTime(4000)
+    expect(wrapper.emitted('change')).toHaveLength(1)
+
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
 })

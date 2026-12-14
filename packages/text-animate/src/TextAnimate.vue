@@ -212,6 +212,16 @@ function handleIntersection(entries: IntersectionObserverEntry[]) {
   }
 }
 
+function normalizeThreshold(value: number | number[]): number | number[] {
+  if (Array.isArray(value)) {
+    const clamped = value
+      .filter((item) => Number.isFinite(item))
+      .map((item) => Math.min(1, Math.max(0, item)))
+    return clamped.length > 0 ? clamped : 0
+  }
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
+}
+
 function observe() {
   disconnectObserver()
 
@@ -236,11 +246,15 @@ function observe() {
     return
   }
 
-  observer = new IntersectionObserver(handleIntersection, {
-    rootMargin: props.rootMargin,
-    threshold: props.threshold,
-  })
-  observer.observe(element)
+  try {
+    observer = new IntersectionObserver(handleIntersection, {
+      rootMargin: props.rootMargin,
+      threshold: normalizeThreshold(props.threshold),
+    })
+    observer.observe(element)
+  } catch {
+    activate()
+  }
 }
 
 function replay() {
@@ -292,6 +306,59 @@ watch([() => props.rootMargin, thresholdKey], () => {
   if (props.once && hasTriggeredOnce) return
   observe()
 })
+
+watch(
+  rootRef,
+  (element, previous) => {
+    if (!hasMounted.value || !previous || !element || element === previous) return
+    if (!props.startOnView || props.disabled) return
+    if (props.once && hasTriggeredOnce) return
+    if (!isActive.value) observe()
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => props.once,
+  (once) => {
+    if (!hasMounted.value || !props.startOnView || props.disabled) return
+    if (once) {
+      if (hasTriggeredOnce) disconnectObserver()
+    } else if (!observer && rootRef.value) {
+      observe()
+    }
+  },
+)
+
+watch(
+  () => [timing.value.totalDurationMs, prefersReducedMotion.value] as const,
+  ([totalMs, reduced]) => {
+    if (!hasMounted.value || props.disabled || !isActive.value || isComplete.value) return
+    clearCompleteTimer()
+    if (reduced || totalMs <= 0) {
+      isComplete.value = true
+      emit('complete')
+      return
+    }
+    completeTimer = setTimeout(() => {
+      completeTimer = undefined
+      if (unmounted) return
+      isComplete.value = true
+      emit('complete')
+    }, totalMs)
+  },
+)
+
+watch(
+  () => [props.animation, props.by, props.text] as const,
+  () => {
+    if (!hasMounted.value || props.disabled || !isActive.value) return
+    const nextSignature = getCurrentSignature()
+    if (nextSignature !== lastAnimatedSignature) {
+      activate(true)
+    }
+  },
+)
 
 onMounted(() => {
   hasMounted.value = true

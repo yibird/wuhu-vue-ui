@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, shallowRef } from 'vue'
 import type { LensExpose, LensPosition, LensProps, LensSlotProps } from './types'
 import { useLens } from './useLens'
 
@@ -32,7 +32,7 @@ defineSlots<{
   lens?: (props: LensSlotProps) => unknown
 }>()
 
-const rootRef = ref<HTMLElement | null>(null)
+const rootRef = shallowRef<HTMLElement | null>(null)
 
 const resolvedZoomFactor = computed(() =>
   Number.isFinite(props.zoomFactor) && props.zoomFactor > 0 ? props.zoomFactor : 1.3,
@@ -145,7 +145,7 @@ defineExpose<LensExpose>({
     </div>
 
     <div
-      v-if="!disabled"
+      v-if="!disabled && resolvedLensSize > 0"
       class="w-lens__layer"
       :class="classes?.lens"
       :style="styles?.lens"
@@ -160,7 +160,7 @@ defineExpose<LensExpose>({
     </div>
 
     <div
-      v-if="!disabled && showRing"
+      v-if="!disabled && showRing && resolvedLensSize > 0"
       class="w-lens__ring"
       :class="classes?.ring"
       :style="styles?.ring"

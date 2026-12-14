@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, transformWithEsbuild, type Plugin } from 'vite'
 import dts from 'vite-plugin-dts'
 
 /**
@@ -13,6 +13,23 @@ function finalizeLibrary(outDir: string): Plugin {
   return {
     name: 'wuhu:finalize-library',
     apply: 'build',
+    async renderChunk(code, chunk) {
+      const result = await transformWithEsbuild(code, chunk.fileName, {
+        target: 'es2022',
+        format: 'esm',
+        minifySyntax: true,
+        minifyIdentifiers: true,
+        minifyWhitespace: false,
+        sourcemap: true,
+      })
+      return {
+        code: result.code,
+        map: {
+          ...result.map,
+          sourcesContent: result.map.sourcesContent?.map((item) => item ?? ''),
+        },
+      }
+    },
     writeBundle(options, bundle) {
       const cssFile = Object.keys(bundle).find((fileName) => fileName.endsWith('.css'))
       const entry = Object.values(bundle).find(
@@ -143,7 +160,13 @@ export function createLibraryConfig(packageDir: string, options: LibraryConfigOp
 
   return defineConfig({
     plugins: [
-      vue(),
+      vue({
+        template: {
+          compilerOptions: {
+            comments: false,
+          },
+        },
+      }),
       dts({
         tsconfigPath: resolve(packageDir, '../../tsconfig.json'),
         entryRoot: declarationRoot,
@@ -161,6 +184,7 @@ export function createLibraryConfig(packageDir: string, options: LibraryConfigOp
       emptyOutDir: true,
       sourcemap: true,
       minify: false,
+      cssMinify: true,
       cssCodeSplit: false,
       lib: {
         entry: entryFile,

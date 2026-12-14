@@ -95,8 +95,14 @@ const springLayout = useSpringLayout({
 const preUpdateRects = new WeakMap<HTMLElement, DOMRect>()
 let containingBlockCache = new WeakMap<HTMLElement, HTMLElement>()
 
-function captureChildRects() {
+function captureChildRects(captured?: Map<HTMLElement, DOMRect> | null) {
   if (!props.absoluteLeave || props.disabled) return
+  if (captured) {
+    for (const [child, rect] of captured) {
+      preUpdateRects.set(child, rect)
+    }
+    return
+  }
   const root = groupRef.value?.$el
   if (!(root instanceof HTMLElement)) return
   for (const child of Array.from(root.children)) {
@@ -108,8 +114,8 @@ function captureChildRects() {
 
 onBeforeUpdate(() => {
   containingBlockCache = new WeakMap<HTMLElement, HTMLElement>()
-  captureChildRects()
-  springLayout.capture()
+  const captured = springLayout.capture()
+  captureChildRects(captured)
 })
 
 onUpdated(() => {

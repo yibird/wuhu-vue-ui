@@ -7,6 +7,7 @@
   --w-dock-color-primary-soft: rgba(129, 140, 248, 0.16);
   --w-dock-color-primary-soft-hover: rgba(129, 140, 248, 0.24);
   --w-dock-focus-ring-color: #8e98f9;
+  --w-dock-shadow-lg: 0 4px 12px rgba(2, 6, 23, 0.45), 0 20px 48px -16px rgba(2, 6, 23, 0.78);
 }
 
 .w-dock {
@@ -43,7 +44,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-dock {
+  :root:not([data-w-theme]) .w-dock:not([data-w-theme='light']) {
     .w-dock-dark-tokens();
   }
 }

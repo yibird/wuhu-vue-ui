@@ -46,7 +46,8 @@ defineSlots<{
 
 type MonacoApi = typeof import('monaco-editor')
 
-const containerRef = ref<HTMLElement>()
+const rootRef = shallowRef<HTMLElement>()
+const containerRef = shallowRef<HTMLElement>()
 const editor = shallowRef<MonacoEditor.IStandaloneCodeEditor | null>(null)
 const model = shallowRef<CodeEditorModel | null>(null)
 const loading = ref(true)
@@ -90,7 +91,8 @@ function resolveTheme(theme: string): string {
   if (theme !== 'auto') return theme
 
   if (typeof document !== 'undefined') {
-    const explicit = document.documentElement.getAttribute('data-w-theme')
+    const scoped = rootRef.value?.closest('[data-w-theme]')?.getAttribute('data-w-theme')
+    const explicit = scoped ?? document.documentElement.getAttribute('data-w-theme')
     if (explicit === 'dark') return 'vs-dark'
     if (explicit === 'light') return 'vs'
   }
@@ -224,6 +226,7 @@ function getEditor(): MonacoEditor.IStandaloneCodeEditor | null {
 }
 
 function focus() {
+  if (props.disabled) return
   editor.value?.focus()
 }
 
@@ -368,6 +371,28 @@ watch(readOnlyState, syncOptions)
 watch(() => props.options, syncOptions, { deep: true })
 
 watch(
+  () => props.disabled,
+  (disabled) => {
+    if (!disabled || typeof document === 'undefined') return
+    const active = document.activeElement
+    if (active instanceof HTMLElement && containerRef.value?.contains(active)) {
+      active.blur()
+    }
+  },
+)
+
+watch(
+  () => [props.width, props.height],
+  () => {
+    if (!props.automaticLayout && editor.value) {
+      void nextTick(() => {
+        editor.value?.layout()
+      })
+    }
+  },
+)
+
+watch(
   () => props.automaticLayout,
   (automaticLayout) => {
     editor.value?.updateOptions({ automaticLayout })
@@ -401,13 +426,14 @@ defineExpose<CodeEditorExpose>({
 
 <template>
   <div
+    ref="rootRef"
     class="w-code-editor"
     :class="rootClasses"
     :style="rootStyle"
     :aria-busy="loading ? 'true' : undefined"
     :aria-disabled="disabled ? 'true' : undefined"
   >
-    <div ref="containerRef" class="w-code-editor__container" />
+    <div ref="containerRef" class="w-code-editor__container" :inert="disabled || undefined" />
 
     <div v-if="loading" class="w-code-editor__loading" role="status" aria-live="polite">
       <slot name="loading">

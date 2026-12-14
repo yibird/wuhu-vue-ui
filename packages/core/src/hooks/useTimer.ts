@@ -21,6 +21,8 @@ export interface UseIntervalFnReturn {
   isActive: Readonly<Ref<boolean>>
 }
 
+const MAX_TIMER_DELAY = 2_147_483_647
+
 /** Interval with pause/resume and automatic cleanup. */
 export function useIntervalFn(
   callback: () => void,
@@ -54,19 +56,21 @@ export function useIntervalFn(
       }
     }
     if (!active.value || generation !== currentGeneration) return
-    timer = setInterval(callback, delay)
+    timer = setInterval(callback, Math.min(delay, MAX_TIMER_DELAY))
   }
 
   function restart() {
     start()
   }
 
-  watch(
-    () => toValue(interval),
-    () => {
-      if (active.value) start()
-    },
-  )
+  if (typeof interval !== 'number') {
+    watch(
+      () => toValue(interval),
+      () => {
+        if (active.value) start()
+      },
+    )
+  }
 
   if (getCurrentScope()) onScopeDispose(stop)
 
@@ -99,19 +103,24 @@ export function useTimeoutFn(
     if (!Number.isFinite(wait) || wait < 0) return
 
     pending.value = true
-    timer = setTimeout(() => {
-      timer = undefined
-      pending.value = false
-      callback()
-    }, wait)
+    timer = setTimeout(
+      () => {
+        timer = undefined
+        pending.value = false
+        callback()
+      },
+      Math.min(wait, MAX_TIMER_DELAY),
+    )
   }
 
-  watch(
-    () => toValue(delay),
-    () => {
-      if (pending.value) start()
-    },
-  )
+  if (typeof delay !== 'number') {
+    watch(
+      () => toValue(delay),
+      () => {
+        if (pending.value) start()
+      },
+    )
+  }
 
   if (getCurrentScope()) onScopeDispose(stop)
 

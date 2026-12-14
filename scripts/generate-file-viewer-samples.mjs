@@ -85,6 +85,15 @@ function zip(files) {
   return Buffer.concat([...locals, centralBuffer, end])
 }
 
+function pngChunk(type, data) {
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length, 0)
+  const typeBuffer = Buffer.from(type, 'ascii')
+  const checksum = Buffer.alloc(4)
+  checksum.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])), 0)
+  return Buffer.concat([length, typeBuffer, data, checksum])
+}
+
 function png(width, height, color) {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width, 0)
@@ -109,51 +118,45 @@ function png(width, height, color) {
     }
   }
 
-  const chunk = (type, data) => {
-    const length = Buffer.alloc(4)
-    length.writeUInt32BE(data.length, 0)
-    const typeBuffer = Buffer.from(type, 'ascii')
-    const checksum = Buffer.alloc(4)
-    checksum.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])), 0)
-    return Buffer.concat([length, typeBuffer, data, checksum])
-  }
-
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0)),
   ])
 }
 
-function pdf() {
-  const escape = (value) => value.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
-  const pageContent = (title, subtitle, body, dark) => {
-    const background = dark ? '0.04 0.05 0.1' : '0.98 0.99 1'
-    const foreground = dark ? '0.92 0.95 1' : '0.08 0.1 0.18'
-    const accentColor = dark ? '0.51 0.55 0.97' : '0.31 0.27 0.9'
-    const commands = [
-      `${background} rg 0 0 612 792 re f`,
-      `${accentColor} rg 48 690 120 6 re f`,
-      'BT',
-      `/F1 30 Tf ${foreground} rg 48 640 Td (${escape(title)}) Tj`,
-      `/F1 14 Tf ${foreground} rg 48 608 Td (${escape(subtitle)}) Tj`,
-      'ET',
-      `${accentColor} rg 48 570 150 4 re f`,
-      'BT',
-      `/F1 12 Tf ${foreground} rg 48 535 Td 16 TL`,
-      ...body.map((line, index) => `${index === 0 ? '' : 'T* '}(${escape(line)}) Tj`),
-      'ET',
-      `${accentColor} rg 48 90 516 1 re f`,
-      'BT',
-      `/F1 9 Tf 0.45 0.5 0.6 rg 48 70 Td (Wuhu Vue UI - zero dependency preview) Tj`,
-      'ET',
-    ]
-    return commands.join('\n')
-  }
+function escapePdfText(value) {
+  return value.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
+}
 
+function pdfPageContent(title, subtitle, body, dark) {
+  const background = dark ? '0.04 0.05 0.1' : '0.98 0.99 1'
+  const foreground = dark ? '0.92 0.95 1' : '0.08 0.1 0.18'
+  const accentColor = dark ? '0.51 0.55 0.97' : '0.31 0.27 0.9'
+  const commands = [
+    `${background} rg 0 0 612 792 re f`,
+    `${accentColor} rg 48 690 120 6 re f`,
+    'BT',
+    `/F1 30 Tf ${foreground} rg 48 640 Td (${escapePdfText(title)}) Tj`,
+    `/F1 14 Tf ${foreground} rg 48 608 Td (${escapePdfText(subtitle)}) Tj`,
+    'ET',
+    `${accentColor} rg 48 570 150 4 re f`,
+    'BT',
+    `/F1 12 Tf ${foreground} rg 48 535 Td 16 TL`,
+    ...body.map((line, index) => `${index === 0 ? '' : 'T* '}(${escapePdfText(line)}) Tj`),
+    'ET',
+    `${accentColor} rg 48 90 516 1 re f`,
+    'BT',
+    `/F1 9 Tf 0.45 0.5 0.6 rg 48 70 Td (Wuhu Vue UI - zero dependency preview) Tj`,
+    'ET',
+  ]
+  return commands.join('\n')
+}
+
+function pdf() {
   const contents = [
-    pageContent(
+    pdfPageContent(
       'Wuhu File Viewer',
       'Native PDF fallback + optional pdf.js enhancement',
       [
@@ -166,7 +169,7 @@ function pdf() {
       ],
       false,
     ),
-    pageContent(
+    pdfPageContent(
       'Second page',
       'Page navigation stays in sync',
       [

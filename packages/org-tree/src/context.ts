@@ -6,11 +6,13 @@ export interface OrgTreeNodeEntry {
   key: string
   depth: number
   parent: OrgTreeNode | null
+  children: OrgTreeNodeEntry[]
   hasChildren: boolean
 }
 
 export interface OrgTreeContext {
   keys: ComputedRef<Required<OrgTreeKeys>>
+  byKey: ComputedRef<Map<string, OrgTreeNodeEntry>>
   expandedKeys: ComputedRef<ReadonlySet<string>>
   selectedKey: ComputedRef<string | null>
   focusKey: ComputedRef<string | null>
@@ -20,7 +22,6 @@ export interface OrgTreeContext {
   collapseLabel: ComputedRef<string>
   draggingKey: Ref<string | null>
   dropKey: Ref<string | null>
-  duplicateNodes: ComputedRef<WeakSet<OrgTreeNode>>
   classes: ComputedRef<OrgTreeClasses | undefined>
   styles: ComputedRef<OrgTreeStyles | undefined>
   onToggle: (node: OrgTreeNode) => void

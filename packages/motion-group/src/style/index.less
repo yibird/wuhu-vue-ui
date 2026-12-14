@@ -113,6 +113,10 @@
  * Absolute leave — keeps the remaining items flowing while one disappears
  * ------------------------------------------------------------------------ */
 
+.w-motion-group--absolute-leave {
+  position: relative;
+}
+
 .w-motion-group--absolute-leave
   :is(
     .w-motion-fade-leave-active,
@@ -125,34 +129,6 @@
   ) {
   position: absolute;
   pointer-events: none;
-}
-
-.w-motion-group--absolute-leave.w-motion-group--vertical
-  :is(
-    .w-motion-fade-leave-active,
-    .w-motion-slide-up-leave-active,
-    .w-motion-slide-down-leave-active,
-    .w-motion-slide-left-leave-active,
-    .w-motion-slide-right-leave-active,
-    .w-motion-flip-leave-active,
-    .w-motion-bounce-leave-active
-  ) {
-  right: 0;
-  left: 0;
-}
-
-.w-motion-group--absolute-leave.w-motion-group--horizontal
-  :is(
-    .w-motion-fade-leave-active,
-    .w-motion-slide-up-leave-active,
-    .w-motion-slide-down-leave-active,
-    .w-motion-slide-left-leave-active,
-    .w-motion-slide-right-leave-active,
-    .w-motion-flip-leave-active,
-    .w-motion-bounce-leave-active
-  ) {
-  top: 0;
-  bottom: 0;
 }
 
 /* Scoped to the list root so consumer base transitions on child cards cannot

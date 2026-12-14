@@ -2,7 +2,7 @@
 import { computed, inject, onBeforeUnmount, watch } from 'vue'
 import { ORG_TREE_CONTEXT_KEY } from './context'
 import type { OrgTreeExpandSlotProps, OrgTreeNode, OrgTreeNodeSlotProps } from './types'
-import { nodeChildren, nodeKey, nodeLabel } from './utils'
+import { nodeKey, nodeLabel } from './utils'
 
 const props = defineProps<{
   node: OrgTreeNode
@@ -18,11 +18,8 @@ const ctx = inject(ORG_TREE_CONTEXT_KEY)!
 
 const key = computed(() => nodeKey(props.node, ctx.keys.value))
 const label = computed(() => nodeLabel(props.node, ctx.keys.value))
-const children = computed(() => {
-  const duplicates = ctx.duplicateNodes.value
-  return nodeChildren(props.node, ctx.keys.value).filter((child) => !duplicates.has(child))
-})
-const hasChildren = computed(() => children.value.length > 0)
+const childEntries = computed(() => ctx.byKey.value.get(key.value)?.children ?? [])
+const hasChildren = computed(() => childEntries.value.length > 0)
 const expanded = computed(() => !ctx.collapsable.value || ctx.expandedKeys.value.has(key.value))
 const selected = computed(() => ctx.selectedKey.value === key.value)
 const isDisabled = computed(() => ctx.disabled.value || Boolean(props.node.disabled))
@@ -157,9 +154,9 @@ function toggle() {
       role="group"
     >
       <OrgTreeNode
-        v-for="child in children"
-        :key="nodeKey(child, ctx.keys.value)"
-        :node="child"
+        v-for="child in childEntries"
+        :key="child.key"
+        :node="child.node"
         :depth="depth + 1"
       >
         <template v-if="$slots.node" #node="scope">

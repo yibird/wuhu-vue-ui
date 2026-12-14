@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, toRaw, useId, useSlots, type CSSProperties } from 'vue'
+import { computed, ref, shallowRef, toRaw, useId, useSlots, watch, type CSSProperties } from 'vue'
 import type {
   RadialMenuActiveDetails,
   RadialMenuExpose,
   RadialMenuHubSlotProps,
-  RadialMenuItem,
   RadialMenuItemSlotProps,
   RadialMenuOpenDetails,
   RadialMenuProps,
@@ -51,16 +50,20 @@ defineSlots<{
 }>()
 
 const slots = useSlots()
-const wheelRef = ref<HTMLElement | null>(null)
+const triggerRef = shallowRef<HTMLElement | null>(null)
+const wheelRef = shallowRef<HTMLElement | null>(null)
+const detectedTheme = ref<'light' | 'dark' | null>(null)
 const uid = useId()
 const activeGradientId = `w-radial-active-${uid}`
 const glowFilterId = `w-radial-glow-${uid}`
+const activeGradientStyle: CSSProperties = { fill: `url(#${activeGradientId})` }
 
 const {
   isVisible,
   position,
   canvasSize,
   center,
+  primaryOuterRadius,
   resolvedHubSize,
   currentItems,
   primarySectors,
@@ -86,6 +89,7 @@ const {
   handleHubClick,
   selectPrimary,
   selectSub,
+  handleWheelPointerEnter,
   handleWheelPointerMove,
   handleWheelPointerLeave,
   handleSectorEnter,
@@ -93,6 +97,42 @@ const {
   handleHubEnter,
   handleKeydown,
 } = useRadialMenu(props, emit, wheelRef)
+
+function detectScopedTheme(anchor?: Element | null) {
+  if (typeof document === 'undefined' || props.theme !== 'auto' || props.inline) {
+    detectedTheme.value = null
+    return
+  }
+  const start = anchor ?? triggerRef.value
+  if (!start) {
+    detectedTheme.value = null
+    return
+  }
+  const themed = start.closest('[data-w-theme], [data-theme], .dark')
+  if (!themed || themed === document.documentElement) {
+    detectedTheme.value = null
+    return
+  }
+  const wTheme = themed.getAttribute('data-w-theme')
+  if (wTheme === 'dark' || wTheme === 'light') {
+    detectedTheme.value = wTheme
+    return
+  }
+  const dataTheme = themed.getAttribute('data-theme')
+  if (dataTheme === 'dark' || dataTheme === 'light') {
+    detectedTheme.value = dataTheme
+    return
+  }
+  detectedTheme.value = themed.classList.contains('dark') ? 'dark' : null
+}
+
+watch(
+  [isVisible, () => props.theme, () => props.inline],
+  ([visible]) => {
+    if (visible) detectScopedTheme()
+  },
+  { immediate: true },
+)
 
 const teleportTarget = computed<string | HTMLElement>(() =>
   props.teleportTo === false ? 'body' : props.teleportTo || 'body',
@@ -103,6 +143,8 @@ const teleportDisabled = computed<boolean>(() => props.inline || props.teleportT
 const themeClass = computed<string | null>(() => {
   if (props.theme === 'dark') return 'is-dark'
   if (props.theme === 'light') return 'is-light'
+  if (detectedTheme.value === 'dark') return 'is-dark'
+  if (detectedTheme.value === 'light') return 'is-light'
   return null
 })
 
@@ -158,64 +200,92 @@ const hubStyle = computed<CSSProperties>(() => ({
   top: `${center.value}px`,
 }))
 
-function sectorGroupStyle(idx: number): CSSProperties {
-  const revIdx = Math.max(0, currentItems.value.length - 1 - idx)
-  return {
-    transformOrigin: `${center.value}px ${center.value}px`,
-    '--w-radial-idx': String(idx),
-    '--w-radial-rev-idx': String(revIdx),
-  } as CSSProperties
-}
+const primaryEntries = computed(() => {
+  const items = currentItems.value
+  const sectors = primarySectors.value
+  const count = Math.min(items.length, sectors.length)
+  const c = center.value
+  const origin = `${c}px ${c}px`
+  return Array.from({ length: count }, (_, idx) => {
+    const item = items[idx]!
+    const sector = sectors[idx]!
+    const revIdx = Math.max(0, count - 1 - idx)
+    const pullX = Number(((c - sector.contentCenter.x) * 0.34).toFixed(2))
+    const pullY = Number(((c - sector.contentCenter.y) * 0.34).toFixed(2))
+    const isStrIcon = typeof item.icon === 'string'
+    return {
+      item,
+      idx,
+      key: String(item.key),
+      path: sector.path,
+      hasChildren: Boolean(item.children && item.children.length > 0),
+      isStringIcon: isStrIcon,
+      rawIcon: isStrIcon || item.icon === undefined ? undefined : toRaw(item.icon),
+      iconColorStyle: item.iconColor ? { color: item.iconColor } : undefined,
+      sectorStyle: {
+        transformOrigin: origin,
+        '--w-radial-idx': String(idx),
+        '--w-radial-rev-idx': String(revIdx),
+      } as CSSProperties,
+      contentStyle: {
+        left: `${sector.contentCenter.x}px`,
+        top: `${sector.contentCenter.y}px`,
+        '--w-radial-idx': String(idx),
+        '--w-radial-rev-idx': String(revIdx),
+        '--w-radial-pull-x': `${pullX}px`,
+        '--w-radial-pull-y': `${pullY}px`,
+      } as CSSProperties,
+    }
+  })
+})
 
-function itemContentStyle(idx: number, x: number, y: number): CSSProperties {
-  const revIdx = Math.max(0, currentItems.value.length - 1 - idx)
-  const pullX = Number(((center.value - x) * 0.34).toFixed(2))
-  const pullY = Number(((center.value - y) * 0.34).toFixed(2))
-  return {
-    left: `${x}px`,
-    top: `${y}px`,
-    '--w-radial-idx': String(idx),
-    '--w-radial-rev-idx': String(revIdx),
-    '--w-radial-pull-x': `${pullX}px`,
-    '--w-radial-pull-y': `${pullY}px`,
-  } as CSSProperties
-}
-
-function subSectorStyle(idx: number): CSSProperties {
-  const revIdx = Math.max(0, subItems.value.length - 1 - idx)
-  return {
-    transformOrigin: `${center.value}px ${center.value}px`,
-    '--w-radial-sub-idx': String(idx),
-    '--w-radial-sub-rev-idx': String(revIdx),
-  } as CSSProperties
-}
-
-function subContentStyle(idx: number, x: number, y: number): CSSProperties {
-  const revIdx = Math.max(0, subItems.value.length - 1 - idx)
-  return {
-    left: `${x}px`,
-    top: `${y}px`,
-    '--w-radial-sub-idx': String(idx),
-    '--w-radial-sub-rev-idx': String(revIdx),
-  } as CSSProperties
-}
+const subEntries = computed(() => {
+  const ring = subRing.value
+  const items = subItems.value
+  if (!ring || items.length === 0) return []
+  const count = Math.min(items.length, ring.sectors.length)
+  const c = center.value
+  const origin = `${c}px ${c}px`
+  return Array.from({ length: count }, (_, idx) => {
+    const item = items[idx]!
+    const sector = ring.sectors[idx]!
+    const revIdx = Math.max(0, count - 1 - idx)
+    const isStrIcon = typeof item.icon === 'string'
+    return {
+      item,
+      idx,
+      key: String(item.key),
+      path: sector.path,
+      hasChildren: Boolean(item.children && item.children.length > 0),
+      isStringIcon: isStrIcon,
+      rawIcon: isStrIcon || item.icon === undefined ? undefined : toRaw(item.icon),
+      swatchStyle: item.swatch ? { fill: item.swatch } : undefined,
+      iconColorStyle: item.iconColor ? { color: item.iconColor } : undefined,
+      sectorStyle: {
+        transformOrigin: origin,
+        '--w-radial-sub-idx': String(idx),
+        '--w-radial-sub-rev-idx': String(revIdx),
+      } as CSSProperties,
+      contentStyle: {
+        left: `${sector.contentCenter.x}px`,
+        top: `${sector.contentCenter.y}px`,
+        '--w-radial-sub-idx': String(idx),
+        '--w-radial-sub-rev-idx': String(revIdx),
+      } as CSSProperties,
+    }
+  })
+})
 
 function handleTriggerContextMenu(event: MouseEvent) {
   if (props.trigger !== 'contextmenu') return
+  detectScopedTheme(event.currentTarget instanceof Element ? event.currentTarget : null)
   openAtEvent(event)
 }
 
 function handleTriggerClick(event: MouseEvent) {
   if (props.trigger !== 'click') return
+  detectScopedTheme(event.currentTarget instanceof Element ? event.currentTarget : null)
   openAtEvent(event)
-}
-
-function hasChildren(item: RadialMenuItem): boolean {
-  return Boolean(item.children && item.children.length > 0)
-}
-
-function isStringIcon(icon: RadialMenuItem['icon']): icon is string {
-  return typeof icon === 'string'
 }
 
 defineExpose<RadialMenuExpose>({
@@ -230,6 +300,7 @@ defineExpose<RadialMenuExpose>({
 <template>
   <div
     v-if="slots.default"
+    ref="triggerRef"
     class="w-radial-menu__trigger"
     @contextmenu="handleTriggerContextMenu"
     @click="handleTriggerClick"
@@ -253,6 +324,7 @@ defineExpose<RadialMenuExpose>({
         :style="wheelStyle"
         role="menu"
         :tabindex="inline ? 0 : undefined"
+        @pointerenter="handleWheelPointerEnter"
         @pointermove="handleWheelPointerMove"
         @pointerleave="handleWheelPointerLeave"
         @keydown="inline ? handleKeydown($event) : undefined"
@@ -278,36 +350,40 @@ defineExpose<RadialMenuExpose>({
             </filter>
           </defs>
 
+          <circle
+            class="w-radial-menu__hit"
+            :cx="center"
+            :cy="center"
+            :r="primaryOuterRadius"
+            fill="transparent"
+          />
+
           <!-- Secondary outer sub-ring -->
           <g
-            v-if="subRing && subItems.length > 0 && activeItem"
+            v-if="subEntries.length > 0 && activeItem"
             :key="`${levelKey}-${String(activeItem.key)}`"
             class="w-radial-menu__sub-ring"
           >
             <g
-              v-for="(sector, idx) in subRing.sectors"
-              :key="String(subItems[idx]!.key)"
+              v-for="entry in subEntries"
+              :key="entry.key"
               class="w-radial-menu__sub-sector"
               :class="{
-                'is-active': activeSubIndex === idx,
-                'is-swatch': Boolean(subItems[idx]!.swatch),
-                'is-checked': Boolean(subItems[idx]!.checked),
-                'is-disabled': Boolean(subItems[idx]!.disabled),
-                'has-children': hasChildren(subItems[idx]!),
+                'is-active': activeSubIndex === entry.idx,
+                'is-swatch': Boolean(entry.item.swatch),
+                'is-checked': Boolean(entry.item.checked),
+                'is-disabled': Boolean(entry.item.disabled),
+                'has-children': entry.hasChildren,
               }"
-              :style="subSectorStyle(idx)"
+              :style="entry.sectorStyle"
               role="menuitem"
-              :aria-label="subItems[idx]!.label"
-              :aria-haspopup="hasChildren(subItems[idx]!) ? 'menu' : undefined"
-              :aria-disabled="subItems[idx]!.disabled ? 'true' : undefined"
-              @pointerenter="handleSubSectorEnter(idx)"
-              @click.stop="selectSub(idx)"
+              :aria-label="entry.item.label"
+              :aria-haspopup="entry.hasChildren ? 'menu' : undefined"
+              :aria-disabled="entry.item.disabled ? 'true' : undefined"
+              @pointerenter="handleSubSectorEnter(entry.idx)"
+              @click.stop="selectSub(entry.idx)"
             >
-              <path
-                class="w-radial-menu__sub-path"
-                :d="sector.path"
-                :style="subItems[idx]!.swatch ? { fill: subItems[idx]!.swatch } : undefined"
-              />
+              <path class="w-radial-menu__sub-path" :d="entry.path" :style="entry.swatchStyle" />
             </g>
           </g>
 
@@ -319,27 +395,27 @@ defineExpose<RadialMenuExpose>({
             :style="{ transformOrigin: `${center}px ${center}px` }"
           >
             <g
-              v-for="(sector, idx) in primarySectors"
-              :key="String(currentItems[idx]!.key)"
+              v-for="entry in primaryEntries"
+              :key="entry.key"
               class="w-radial-menu__sector"
               :class="{
-                'is-active': activeIndex === idx,
-                'is-disabled': Boolean(currentItems[idx]!.disabled),
-                'has-children': hasChildren(currentItems[idx]!),
+                'is-active': activeIndex === entry.idx,
+                'is-disabled': Boolean(entry.item.disabled),
+                'has-children': entry.hasChildren,
               }"
-              :style="sectorGroupStyle(idx)"
+              :style="entry.sectorStyle"
               role="menuitem"
-              :aria-label="currentItems[idx]!.label"
-              :aria-haspopup="hasChildren(currentItems[idx]!) ? 'menu' : undefined"
-              :aria-expanded="hasChildren(currentItems[idx]!) ? activeIndex === idx : undefined"
-              :aria-disabled="currentItems[idx]!.disabled ? 'true' : undefined"
-              @pointerenter="handleSectorEnter(idx)"
-              @click.stop="selectPrimary(idx)"
+              :aria-label="entry.item.label"
+              :aria-haspopup="entry.hasChildren ? 'menu' : undefined"
+              :aria-expanded="entry.hasChildren ? activeIndex === entry.idx : undefined"
+              :aria-disabled="entry.item.disabled ? 'true' : undefined"
+              @pointerenter="handleSectorEnter(entry.idx)"
+              @click.stop="selectPrimary(entry.idx)"
             >
               <path
                 class="w-radial-menu__sector-path"
-                :d="sector.path"
-                :style="activeIndex === idx ? { fill: `url(#${activeGradientId})` } : undefined"
+                :d="entry.path"
+                :style="activeIndex === entry.idx ? activeGradientStyle : undefined"
               />
             </g>
           </g>
@@ -363,65 +439,59 @@ defineExpose<RadialMenuExpose>({
             :style="{ transformOrigin: `${center}px ${center}px` }"
           >
             <div
-              v-for="(sector, idx) in primarySectors"
-              :key="String(currentItems[idx]!.key)"
+              v-for="entry in primaryEntries"
+              :key="entry.key"
               class="w-radial-menu__item-content"
               :class="{
-                'is-active': activeIndex === idx,
-                'is-disabled': Boolean(currentItems[idx]!.disabled),
+                'is-active': activeIndex === entry.idx,
+                'is-disabled': Boolean(entry.item.disabled),
               }"
-              :style="itemContentStyle(idx, sector.contentCenter.x, sector.contentCenter.y)"
+              :style="entry.contentStyle"
             >
               <slot
                 name="item"
-                :item="currentItems[idx]!"
-                :index="idx"
-                :active="activeIndex === idx"
-                :has-children="hasChildren(currentItems[idx]!)"
+                :item="entry.item"
+                :index="entry.idx"
+                :active="activeIndex === entry.idx"
+                :has-children="entry.hasChildren"
               >
                 <span
-                  v-if="currentItems[idx]!.icon !== undefined"
+                  v-if="entry.item.icon !== undefined"
                   class="w-radial-menu__icon"
-                  :style="
-                    activeIndex !== idx && currentItems[idx]!.iconColor
-                      ? { color: currentItems[idx]!.iconColor }
-                      : undefined
-                  "
+                  :style="activeIndex !== entry.idx ? entry.iconColorStyle : undefined"
                 >
-                  <span v-if="isStringIcon(currentItems[idx]!.icon)">{{
-                    currentItems[idx]!.icon
-                  }}</span>
-                  <component :is="toRaw(currentItems[idx]!.icon)" v-else />
+                  <span v-if="entry.isStringIcon">{{ entry.item.icon }}</span>
+                  <component :is="entry.rawIcon" v-else />
                 </span>
-                <span class="w-radial-menu__label">{{ currentItems[idx]!.label }}</span>
+                <span class="w-radial-menu__label">{{ entry.item.label }}</span>
               </slot>
             </div>
           </div>
 
           <!-- Secondary sub-ring HTML content overlay -->
-          <template v-if="subRing && subItems.length > 0 && activeItem">
+          <template v-if="subEntries.length > 0 && activeItem">
             <div
-              v-for="(sector, idx) in subRing.sectors"
-              :key="`sub-${levelKey}-${String(activeItem.key)}-${String(subItems[idx]!.key)}`"
+              v-for="entry in subEntries"
+              :key="`sub-${levelKey}-${String(activeItem.key)}-${entry.key}`"
               class="w-radial-menu__sub-content"
               :class="{
-                'is-active': activeSubIndex === idx,
-                'is-swatch': Boolean(subItems[idx]!.swatch),
-                'is-disabled': Boolean(subItems[idx]!.disabled),
-                'has-children': hasChildren(subItems[idx]!),
+                'is-active': activeSubIndex === entry.idx,
+                'is-swatch': Boolean(entry.item.swatch),
+                'is-disabled': Boolean(entry.item.disabled),
+                'has-children': entry.hasChildren,
               }"
-              :style="subContentStyle(idx, sector.contentCenter.x, sector.contentCenter.y)"
+              :style="entry.contentStyle"
             >
               <slot
                 name="sub-item"
-                :item="subItems[idx]!"
+                :item="entry.item"
                 :parent="activeItem"
-                :index="idx"
-                :active="activeSubIndex === idx"
-                :has-children="hasChildren(subItems[idx]!)"
+                :index="entry.idx"
+                :active="activeSubIndex === entry.idx"
+                :has-children="entry.hasChildren"
               >
                 <svg
-                  v-if="subItems[idx]!.checked"
+                  v-if="entry.item.checked"
                   class="w-radial-menu__check"
                   viewBox="0 0 16 16"
                   fill="none"
@@ -436,23 +506,17 @@ defineExpose<RadialMenuExpose>({
                   />
                 </svg>
                 <span
-                  v-else-if="subItems[idx]!.icon !== undefined"
+                  v-else-if="entry.item.icon !== undefined"
                   class="w-radial-menu__sub-icon"
-                  :style="
-                    subItems[idx]!.iconColor ? { color: subItems[idx]!.iconColor } : undefined
-                  "
+                  :style="entry.iconColorStyle"
                 >
-                  <span v-if="isStringIcon(subItems[idx]!.icon)">{{ subItems[idx]!.icon }}</span>
-                  <component :is="toRaw(subItems[idx]!.icon)" v-else />
+                  <span v-if="entry.isStringIcon">{{ entry.item.icon }}</span>
+                  <component :is="entry.rawIcon" v-else />
                 </span>
-                <span v-else-if="!subItems[idx]!.swatch" class="w-radial-menu__sub-label">
-                  {{ subItems[idx]!.label }}
+                <span v-else-if="!entry.item.swatch" class="w-radial-menu__sub-label">
+                  {{ entry.item.label }}
                 </span>
-                <span
-                  v-if="hasChildren(subItems[idx]!)"
-                  class="w-radial-menu__sub-more"
-                  aria-hidden="true"
-                />
+                <span v-if="entry.hasChildren" class="w-radial-menu__sub-more" aria-hidden="true" />
               </slot>
             </div>
           </template>

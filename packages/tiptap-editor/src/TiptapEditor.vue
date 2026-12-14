@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Editor as CoreEditor } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import EditorPreview from './EditorPreview.vue'
 import EditorToolbar from './EditorToolbar.vue'
 import TableBubbleMenu from './TableBubbleMenu.vue'
@@ -57,7 +57,7 @@ function togglePreview() {
 }
 
 const previewRatio = ref(0.5)
-const bodyRef = ref<HTMLElement>()
+const bodyRef = shallowRef<HTMLElement>()
 let splitCleanup: (() => void) | undefined
 
 const bodyStyle = computed<Record<string, string> | undefined>(() =>
@@ -137,8 +137,34 @@ const dragging = ref(false)
 let bodyLocked = false
 let disposed = false
 let statsTimer: ReturnType<typeof setTimeout> | undefined
+let previewFrame = 0
+let pendingPreviewHtml: string | null = null
 let wordSegmenter: Intl.Segmenter | null = null
 const uploadController = new AbortController()
+
+function cancelPreviewFrame() {
+  if (previewFrame && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(previewFrame)
+  }
+  previewFrame = 0
+  pendingPreviewHtml = null
+}
+
+function schedulePreviewHtml(html: string) {
+  pendingPreviewHtml = html
+  if (typeof requestAnimationFrame !== 'function') {
+    previewHtml.value = html
+    pendingPreviewHtml = null
+    return
+  }
+  if (previewFrame) return
+  previewFrame = requestAnimationFrame(() => {
+    previewFrame = 0
+    if (disposed || pendingPreviewHtml === null) return
+    previewHtml.value = pendingPreviewHtml
+    pendingPreviewHtml = null
+  })
+}
 
 function toCssSize(value: TiptapEditorSize): string {
   return typeof value === 'number' ? `${value}px` : value
@@ -299,19 +325,24 @@ function countWords(text: string): number {
 
   try {
     wordSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' })
-    return Array.from(wordSegmenter.segment(trimmed)).filter((segment) => segment.isWordLike).length
+    let count = 0
+    for (const segment of wordSegmenter.segment(trimmed)) {
+      if (segment.isWordLike) count += 1
+    }
+    return count
   } catch {
     return trimmed.split(/\s+/).filter(Boolean).length
   }
 }
 
 function updateStats(instance: CoreEditor | undefined = editor.value) {
-  if (!instance) return
+  if (!instance || !props.showCount) return
   const text = instance.getText({ blockSeparator: '\n' })
   stats.value = { characters: text.replace(/\n/g, '').length, words: countWords(text) }
 }
 
 function scheduleStats(instance: CoreEditor) {
+  if (!props.showCount) return
   if (statsTimer) clearTimeout(statsTimer)
   statsTimer = setTimeout(() => {
     statsTimer = undefined
@@ -404,7 +435,7 @@ const editor = useEditor({
     scheduleStats(instance)
     const html = instance.getHTML()
     lastEmittedHtml = html
-    if (previewEnabled.value) previewHtml.value = html
+    if (previewEnabled.value) schedulePreviewHtml(html)
     if (html === props.value) return
     emit('update:value', html)
     emit('change', html)
@@ -419,10 +450,45 @@ const editor = useEditor({
 let lastEmittedHtml: string | null = null
 
 watch(previewEnabled, (enabled) => {
+  cancelPreviewFrame()
   if (enabled && editor.value) {
     previewHtml.value = editor.value.getHTML()
   }
 })
+
+watch(
+  () => props.showCount,
+  (show) => {
+    if (show) updateStats()
+    else if (statsTimer) {
+      clearTimeout(statsTimer)
+      statsTimer = undefined
+    }
+  },
+)
+
+watch(
+  () => props.toolbar && editable.value,
+  (visible) => {
+    if (!visible) toolbarPopoverOpen.value = false
+  },
+)
+
+watch(
+  () => props.allowFullscreen,
+  (allowed) => {
+    if (!allowed && fullscreen.value) fullscreen.value = false
+  },
+)
+
+watch(
+  () => props.placeholder,
+  () => {
+    const instance = editor.value
+    if (!instance || instance.isDestroyed) return
+    instance.view.dispatch(instance.state.tr.setMeta('addToHistory', false))
+  },
+)
 
 watch(
   () => props.value,
@@ -471,6 +537,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   disposed = true
   uploadController.abort()
+  cancelPreviewFrame()
   if (statsTimer) clearTimeout(statsTimer)
   statsTimer = undefined
   splitCleanup?.()

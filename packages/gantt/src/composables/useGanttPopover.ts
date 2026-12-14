@@ -78,6 +78,7 @@ export function computePopoverPosition(
 
 export interface UseGanttPopoverOptions {
   rows: ComputedRef<GanttRow[]>
+  rowByKey?: ComputedRef<Map<string, GanttRow>>
 }
 
 export function useGanttPopover(options: UseGanttPopoverOptions) {
@@ -87,6 +88,9 @@ export function useGanttPopover(options: UseGanttPopoverOptions) {
   const activeRow = computed<GanttRow | null>(() => {
     const current = state.value
     if (!current) return null
+    if (options.rowByKey) {
+      return options.rowByKey.value.get(current.rowKey) ?? null
+    }
     return options.rows.value.find((row) => row.key === current.rowKey) ?? null
   })
 

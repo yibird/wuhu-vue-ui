@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { defaultCapabilities } from '../core/capabilities'
 import { toRendererError } from '../core/errors'
 import { escapeHtml } from '../core/format'
@@ -26,6 +26,7 @@ const emit = defineEmits<{
 const sheets = shallowRef<Array<XlsxSheet | OdfSheet>>([])
 const loaded = ref(false)
 let disposed = false
+let parseToken = 0
 const showSheetTabs = computed(() => props.options.office?.showSheetTabs !== false)
 
 const activeIndex = computed(() => {
@@ -35,8 +36,10 @@ const activeIndex = computed(() => {
 const activeSheet = computed(() => sheets.value[activeIndex.value])
 
 async function parse(): Promise<void> {
+  const token = ++parseToken
   try {
     const zip = await ZipArchive.open(await props.source.getArrayBuffer())
+    if (disposed || token !== parseToken) return
     const isOds = props.source.extension === 'ods'
     const officeOptions = props.options.office
     const parseOptions = {
@@ -49,7 +52,7 @@ async function parse(): Promise<void> {
       ? await (await import('../core/odf')).parseOds(zip, parseOptions)
       : await (await import('../core/xlsx')).parseXlsx(zip, parseOptions)
 
-    if (disposed) return
+    if (disposed || token !== parseToken) return
     const maxSheets = officeOptions?.maxPages ?? 300
     sheets.value = result.sheets.slice(0, Math.max(1, maxSheets))
     loaded.value = true
@@ -58,7 +61,7 @@ async function parse(): Promise<void> {
       capabilities: defaultCapabilities(props.kind),
     })
   } catch (cause) {
-    if (disposed) return
+    if (disposed || token !== parseToken) return
     loaded.value = true
     emit('error', toRendererError(props.messages.renderers.xlsx.parseError, cause))
   }
@@ -87,6 +90,20 @@ function print(): boolean {
 }
 
 defineExpose({ print })
+
+watch(
+  () =>
+    [
+      props.options.office?.maxRows,
+      props.options.office?.maxColumns,
+      props.options.office?.showGrid,
+      props.options.office?.maxPages,
+      props.locale,
+    ] as const,
+  () => {
+    void parse()
+  },
+)
 
 onMounted(parse)
 onBeforeUnmount(() => {

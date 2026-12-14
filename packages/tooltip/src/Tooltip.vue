@@ -41,11 +41,12 @@ let showTimer: ReturnType<typeof setTimeout> | undefined
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let describedElement: HTMLElement | null = null
 
-const isAnchorMode = computed(() => props.anchor != null)
+const isAnchorMode = computed(() => props.anchor !== undefined)
 const reference = computed(() => props.anchor ?? triggerRef.value)
 const hasContent = computed(() => Boolean(props.content) || Boolean(slots.content))
 const visible = computed(() => {
   if (props.disabled || !hasContent.value) return false
+  if (isAnchorMode.value && !props.anchor) return false
   if (props.open !== undefined) return props.open
   return isAnchorMode.value ? true : internalOpen.value
 })
@@ -53,7 +54,7 @@ const visible = computed(() => {
 const slotProps = computed<TooltipContentSlotProps>(() => ({ content: props.content }))
 
 const middleware = computed(() => {
-  const offset = props.offset
+  const offset = Number.isFinite(props.offset) ? props.offset : 8
   return createTooltipMiddleware(
     () => offset,
     props.arrow
@@ -213,7 +214,10 @@ watch(
 watch(
   () => props.disabled,
   (disabled) => {
-    if (disabled) clearTimers()
+    if (disabled) {
+      clearTimers()
+      internalOpen.value = false
+    }
   },
 )
 

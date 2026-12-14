@@ -107,7 +107,7 @@ const measure = () => {
     return
   }
 
-  const inset = props.inset
+  const inset = Number.isFinite(props.inset) ? props.inset : 20
   const itemRect = element.getBoundingClientRect()
   const rootRect = root.getBoundingClientRect()
 
@@ -127,7 +127,7 @@ const measure = () => {
   rect.value = {
     x: offsetX - inset + root.scrollLeft,
     y: offsetY + root.scrollTop,
-    width: itemRect.width / scaleX + inset * 2,
+    width: Math.max(0, itemRect.width / scaleX + inset * 2),
     height: itemRect.height / scaleY,
   }
 }
@@ -238,18 +238,41 @@ const onPointerleave = clear
 
 defineExpose<SlidingHighlightInstance>({ highlight, clear })
 
-onMounted(() => {
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(scheduleMeasure)
-    syncObservers()
-  }
+const bindMutationObserver = () => {
+  mutationObserver?.disconnect()
+  mutationObserver = undefined
 
   const root = rootRef.value
   if (root && typeof MutationObserver !== 'undefined') {
     mutationObserver = new MutationObserver(handleMutations)
     mutationObserver.observe(root, { childList: true })
   }
+}
+
+onMounted(() => {
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(scheduleMeasure)
+    syncObservers()
+  }
+
+  bindMutationObserver()
 })
+
+watch(
+  rootRef,
+  (nextRoot, prevRoot) => {
+    if (!prevRoot || nextRoot === prevRoot) return
+    if (hoveredElement.value && (!nextRoot || !nextRoot.contains(hoveredElement.value))) {
+      clear()
+    }
+    bindMutationObserver()
+    syncObservers()
+    if (hoveredElement.value) {
+      measure()
+    }
+  },
+  { flush: 'post' },
+)
 
 watch(
   () => props.inset,

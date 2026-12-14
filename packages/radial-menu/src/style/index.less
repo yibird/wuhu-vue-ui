@@ -17,6 +17,11 @@
     position: fixed;
     z-index: var(--w-radial-menu-z);
     transform: translate(-50%, -50%);
+    pointer-events: none;
+
+    .w-radial-menu__svg {
+      pointer-events: none;
+    }
   }
 
   &.is-inline {
@@ -131,8 +136,13 @@
   stop-color: var(--w-radial-menu-active-end);
 }
 
+.w-radial-menu__hit {
+  pointer-events: all;
+}
+
 .w-radial-menu__sector {
   cursor: pointer;
+  pointer-events: auto;
 
   &.is-disabled {
     cursor: not-allowed;
@@ -146,8 +156,7 @@
   stroke-width: 1;
   transition:
     fill 140ms ease,
-    stroke 140ms ease,
-    filter 160ms ease;
+    stroke 140ms ease;
 }
 
 .w-radial-menu__sector:not(.is-disabled):not(.is-active):hover .w-radial-menu__sector-path {
@@ -161,6 +170,7 @@
 
 .w-radial-menu__sub-sector {
   cursor: pointer;
+  pointer-events: auto;
   animation: w-radial-sub-sector-in 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(var(--w-radial-sub-idx, 0) * 18ms);
 
@@ -176,8 +186,7 @@
   stroke-width: 1;
   transition:
     fill 120ms ease,
-    stroke 120ms ease,
-    filter 140ms ease;
+    stroke 120ms ease;
 }
 
 .w-radial-menu__sub-sector:not(.is-disabled):not(.is-swatch).is-active .w-radial-menu__sub-path,
@@ -310,6 +319,9 @@
 }
 
 .w-radial-menu__sub-label {
+  max-width: 56px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
@@ -353,8 +365,11 @@
   justify-content: center;
   gap: 3px;
   padding: 10px;
+  margin: 0;
   color: var(--w-radial-menu-text);
+  font-family: inherit;
   cursor: pointer;
+  pointer-events: auto;
   outline: none;
   transition:
     border-color 150ms ease,
@@ -414,12 +429,7 @@
       transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .w-radial-menu__sector {
-    transition:
-      opacity 170ms cubic-bezier(0.22, 1, 0.36, 1) calc(20ms + var(--w-radial-idx, 0) * 32ms),
-      transform 200ms cubic-bezier(0.22, 1, 0.36, 1) calc(20ms + var(--w-radial-idx, 0) * 32ms);
-  }
-
+  .w-radial-menu__sector,
   .w-radial-menu__item-content {
     transition:
       opacity 170ms cubic-bezier(0.22, 1, 0.36, 1) calc(20ms + var(--w-radial-idx, 0) * 32ms),
@@ -469,12 +479,7 @@
       transform 140ms ease var(--w-radial-hub-leave-delay, 90ms);
   }
 
-  .w-radial-menu__sector {
-    transition:
-      opacity 135ms ease calc(var(--w-radial-rev-idx, 0) * 26ms),
-      transform 145ms ease calc(var(--w-radial-rev-idx, 0) * 26ms);
-  }
-
+  .w-radial-menu__sector,
   .w-radial-menu__item-content {
     transition:
       opacity 135ms ease calc(var(--w-radial-rev-idx, 0) * 26ms),

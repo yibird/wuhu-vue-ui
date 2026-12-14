@@ -68,9 +68,11 @@ const attrs = useAttrs()
 
 const uid = `w-command-menu-${useId()}`
 
-const panelRef = ref<HTMLElement | null>(null)
-const searchRef = ref<InstanceType<typeof CommandMenuSearch> | null>(null)
-const slidingHighlightRef = ref<(ComponentPublicInstance & SlidingHighlightInstance) | null>(null)
+const panelRef = shallowRef<HTMLElement | null>(null)
+const searchRef = shallowRef<InstanceType<typeof CommandMenuSearch> | null>(null)
+const slidingHighlightRef = shallowRef<(ComponentPublicInstance & SlidingHighlightInstance) | null>(
+  null,
+)
 const triggerEl = shallowRef<HTMLElement | null>(null)
 const query = ref('')
 const composing = ref(false)
@@ -112,7 +114,7 @@ const restAttrs = computed(() => {
 })
 
 const { groups, flatItems, enabledItems, optionIds, optionIndexes } = useCommandFilter({
-  items: () => props.items,
+  items: () => (isOpen.value ? props.items : []),
   query,
   filterable: () => props.filterable,
   filter: () => props.filter,
@@ -120,26 +122,42 @@ const { groups, flatItems, enabledItems, optionIds, optionIndexes } = useCommand
   uid,
 })
 
-const listRef = ref<HTMLElement | null>(null)
+const listRef = shallowRef<HTMLElement | null>(null)
 
 type VirtualRowSource =
-  | { type: 'label'; key: string; label: string; groupIndex: number }
-  | { type: 'item'; key: string; item: CommandMenuItem; groupIndex: number }
+  | { type: 'label'; key: string; label: string; groupIndex: number; isGroupStart: boolean }
+  | { type: 'item'; key: string; item: CommandMenuItem; groupIndex: number; isGroupStart: boolean }
 
 /**
  * Group labels and items share one flat row list so virtualization keeps them
  * in visual order without measuring each group separately.
  */
 const virtualRowSource = computed<VirtualRowSource[]>(() => {
+  if (!isOpen.value || !props.virtual) return []
   const rows: VirtualRowSource[] = []
 
   groups.value.forEach((group, groupIndex) => {
+    let firstInGroup = true
     if (group.label) {
-      rows.push({ type: 'label', key: `label:${group.key}`, label: group.label, groupIndex })
+      rows.push({
+        type: 'label',
+        key: `label:${group.key}`,
+        label: group.label,
+        groupIndex,
+        isGroupStart: firstInGroup,
+      })
+      firstInGroup = false
     }
 
     for (const item of group.items) {
-      rows.push({ type: 'item', key: `item:${item.key}`, item, groupIndex })
+      rows.push({
+        type: 'item',
+        key: `item:${item.key}`,
+        item,
+        groupIndex,
+        isGroupStart: firstInGroup,
+      })
+      firstInGroup = false
     }
   })
 
@@ -185,9 +203,14 @@ function observeElementRect(
 }
 
 const virtualizerOptions = computed(() => ({
-  count: props.virtual ? virtualRowSource.value.length : 0,
-  getScrollElement: () => (props.virtual ? listRef.value : null),
-  estimateSize: (index: number) => (virtualRowSource.value[index]?.type === 'label' ? 30 : 48),
+  count: isOpen.value && props.virtual ? virtualRowSource.value.length : 0,
+  getScrollElement: () => (isOpen.value && props.virtual ? listRef.value : null),
+  estimateSize: (index: number) => {
+    const row = virtualRowSource.value[index]
+    if (!row) return 48
+    const base = row.type === 'label' ? 30 : 48
+    return row.isGroupStart && row.groupIndex > 0 ? base + 6 : base
+  },
   overscan: 6,
   observeElementRect,
   initialRect: {
@@ -243,7 +266,6 @@ const {
   clearHover,
   handleListMouseOver,
   handleKeydown,
-  setOptionRef,
   reset: resetNavigation,
 } = useCommandNavigation({
   flatItems,
@@ -258,12 +280,24 @@ const {
   onSelect: selectItem,
 })
 
+let lastScrolledVirtualIndex = -1
+
 watch(highlightKey, (key) => {
-  if (!props.virtual || key === null) return
+  if (!props.virtual || key === null) {
+    lastScrolledVirtualIndex = -1
+    return
+  }
+  if (hoveredKey.value !== null) return
 
   const rowIndex = virtualRowIndexByKey.value.get(key)
   if (rowIndex === undefined) return
 
+  const movingUp = lastScrolledVirtualIndex >= 0 && rowIndex < lastScrolledVirtualIndex
+  lastScrolledVirtualIndex = rowIndex
+
+  if (movingUp && rowIndex > 0 && virtualRowSource.value[rowIndex - 1]?.type === 'label') {
+    listVirtualizer.value.scrollToIndex(rowIndex - 1, { align: 'auto' })
+  }
   listVirtualizer.value.scrollToIndex(rowIndex, { align: 'auto' })
 })
 
@@ -526,7 +560,13 @@ defineExpose<CommandMenuExpose>({
                 :key="row.key"
                 :ref="measureVirtualRow"
                 class="w-command-menu__virtual-row"
-                :class="`w-command-menu__virtual-row--${row.type}`"
+                :class="[
+                  `w-command-menu__virtual-row--${row.type}`,
+                  {
+                    'w-command-menu__virtual-row--group-start':
+                      row.isGroupStart && row.groupIndex > 0,
+                  },
+                ]"
                 :data-index="row.index"
                 :style="{ transform: `translateY(${row.start}px)` }"
               >
@@ -602,7 +642,6 @@ defineExpose<CommandMenuExpose>({
                   v-for="item in group.items"
                   :id="optionIds.get(item.key)"
                   :key="item.key"
-                  :ref="(el) => setOptionRef(el, item.key)"
                   :item="item"
                   :index="optionIndexes.get(item.key) ?? 0"
                   :active="item.key === highlightKey"
