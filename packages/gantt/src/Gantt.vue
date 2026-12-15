@@ -206,6 +206,10 @@ function hidePopover() {
 }
 
 const contextMenuRef = shallowRef<ContextMenuExpose>()
+
+function setContextMenuRef(el: unknown) {
+  contextMenuRef.value = (el as ContextMenuExpose | null) ?? undefined
+}
 const contextMenu = useGanttContextMenu({
   menuRef: contextMenuRef,
   items: () => props.contextMenuItems,
@@ -822,7 +826,7 @@ defineExpose({
     </div>
 
     <ContextMenu
-      ref="contextMenuRef"
+      :ref="setContextMenuRef"
       :items="contextMenu.resolveContextMenuItems"
       :classes="contextMenu.menuClasses"
       :aria-label="contextMenu.activeRow.value?.task.name ?? '上下文菜单'"

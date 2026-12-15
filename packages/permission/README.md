@@ -18,7 +18,7 @@ npm install @wuhu-vue-ui/permission
 import { Permission } from '@wuhu-vue-ui/permission'
 ```
 
-完整文档与示例：[docs/components/permission.md](https://github.com/yibird/wuhu-vue-ui/blob/main/docs/components/permission.md)
+完整文档与示例：[docs/components/permission.md](https://github.com/yibird/wuhu-vue-ui/blob/master/docs/components/permission.md)
 
 ## License
 

@@ -115,7 +115,11 @@ const interaction = useOrgTreeInteraction(
   emit,
 )
 
-const contextMenuRef = ref<ContextMenuExpose>()
+const contextMenuRef = shallowRef<ContextMenuExpose>()
+
+function setContextMenuRef(el: unknown) {
+  contextMenuRef.value = (el as ContextMenuExpose | null) ?? undefined
+}
 const contextMenu = useOrgTreeContextMenu(props, contextMenuRef, interaction.entryFromElement, emit)
 
 closeMenuBridge = contextMenu.closeMenu
@@ -262,7 +266,7 @@ defineExpose({
     </div>
 
     <ContextMenu
-      ref="contextMenuRef"
+      :ref="setContextMenuRef"
       :items="contextMenu.contextMenuItems.value"
       :teleport-to="props.teleportTo ?? 'body'"
       :classes="contextMenu.menuClasses.value"

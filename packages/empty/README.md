@@ -20,7 +20,7 @@ import { Empty } from '@wuhu-vue-ui/empty'
 
 浏览器入口会自动引入样式；也可以单独引入 `@wuhu-vue-ui/empty/style.css`。
 
-完整文档与示例：[docs/components/empty.md](https://github.com/yibird/wuhu-vue-ui/blob/main/docs/components/empty.md)
+完整文档与示例：[docs/components/empty.md](https://github.com/yibird/wuhu-vue-ui/blob/master/docs/components/empty.md)
 
 ## License
 

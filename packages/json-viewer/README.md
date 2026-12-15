@@ -22,7 +22,7 @@ import { JsonViewer } from '@wuhu-vue-ui/json-viewer'
 
 > 需要自行安装 peer 依赖：`monaco-editor`。
 
-完整文档与示例：[docs/components/json-viewer.md](https://github.com/yibird/wuhu-vue-ui/blob/main/docs/components/json-viewer.md)
+完整文档与示例：[docs/components/json-viewer.md](https://github.com/yibird/wuhu-vue-ui/blob/master/docs/components/json-viewer.md)
 
 ## License
 

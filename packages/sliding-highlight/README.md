@@ -20,7 +20,7 @@ import { SlidingHighlight } from '@wuhu-vue-ui/sliding-highlight'
 
 浏览器入口会自动引入样式；也可以单独引入 `@wuhu-vue-ui/sliding-highlight/style.css`。
 
-完整文档与示例：[docs/components/sliding-highlight.md](https://github.com/yibird/wuhu-vue-ui/blob/main/docs/components/sliding-highlight.md)
+完整文档与示例：[docs/components/sliding-highlight.md](https://github.com/yibird/wuhu-vue-ui/blob/master/docs/components/sliding-highlight.md)
 
 ## License
 

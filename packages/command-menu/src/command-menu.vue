@@ -73,6 +73,15 @@ const searchRef = shallowRef<InstanceType<typeof CommandMenuSearch> | null>(null
 const slidingHighlightRef = shallowRef<(ComponentPublicInstance & SlidingHighlightInstance) | null>(
   null,
 )
+
+function setSearchRef(el: unknown) {
+  searchRef.value = (el as InstanceType<typeof CommandMenuSearch> | null) ?? null
+}
+
+function setSlidingHighlightRef(el: unknown) {
+  slidingHighlightRef.value =
+    (el as (ComponentPublicInstance & SlidingHighlightInstance) | null) ?? null
+}
 const triggerEl = shallowRef<HTMLElement | null>(null)
 const query = ref('')
 const composing = ref(false)
@@ -522,7 +531,7 @@ defineExpose<CommandMenuExpose>({
           </header>
 
           <CommandMenuSearch
-            ref="searchRef"
+            :ref="setSearchRef"
             :query="query"
             :placeholder="placeholder"
             :disabled="disabled"
@@ -604,7 +613,7 @@ defineExpose<CommandMenuExpose>({
           <SlidingHighlight
             v-else
             :id="`${uid}-listbox`"
-            ref="slidingHighlightRef"
+            :ref="setSlidingHighlightRef"
             :inset="0"
             class="w-command-menu__list"
             :class="props.classes?.list"

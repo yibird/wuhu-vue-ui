@@ -20,7 +20,7 @@ import { Gantt } from '@wuhu-vue-ui/gantt'
 
 浏览器入口会自动引入样式；也可以单独引入 `@wuhu-vue-ui/gantt/style.css`。
 
-完整文档与示例：[docs/components/gantt.md](https://github.com/yibird/wuhu-vue-ui/blob/main/docs/components/gantt.md)
+完整文档与示例：[docs/components/gantt.md](https://github.com/yibird/wuhu-vue-ui/blob/master/docs/components/gantt.md)
 
 ## License
 

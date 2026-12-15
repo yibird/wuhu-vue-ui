@@ -5,6 +5,13 @@ import { pluginWuhuVueDemo } from './plugins/vue-demo-plugin'
 
 const docsRoot = import.meta.dirname
 
+function normalizeBase(raw = process.env.DOCS_BASE ?? '/'): string {
+  const trimmed = raw.trim().replace(/^\/+|\/+$/g, '')
+  return trimmed ? `/${trimmed}/` : '/'
+}
+
+const docsBase = normalizeBase()
+
 const sidebarItems = [
   {
     text: '开始',
@@ -25,6 +32,7 @@ const sidebarItems = [
 ]
 
 export default defineConfig({
+  base: docsBase,
   root: docsRoot,
   outDir: path.join(docsRoot, 'dist'),
   themeDir: path.join(docsRoot, 'theme'),
@@ -37,7 +45,7 @@ export default defineConfig({
   logoText: 'Wuhu Vue UI',
   mediumZoom: false,
   llms: false,
-  plugins: [pluginWuhuVueDemo()],
+  plugins: [pluginWuhuVueDemo({ base: docsBase })],
   route: {
     cleanUrls: true,
     extensions: ['.md', '.mdx'],

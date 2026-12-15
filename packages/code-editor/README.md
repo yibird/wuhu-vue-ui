@@ -22,7 +22,7 @@ import { CodeEditor } from '@wuhu-vue-ui/code-editor'
 
 > 需要自行安装 peer 依赖：`monaco-editor`。
 
-完整文档与示例：[docs/components/code-editor.md](https://github.com/yibird/wuhu-vue-ui/blob/main/docs/components/code-editor.md)
+完整文档与示例：[docs/components/code-editor.md](https://github.com/yibird/wuhu-vue-ui/blob/master/docs/components/code-editor.md)
 
 ## License
 

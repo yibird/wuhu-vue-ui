@@ -251,8 +251,8 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
   gap: 12px;
   padding: 10px 14px;
   border-radius: 10px;
-  border: 1px solid var(--w-border-color, rgba(15, 23, 42, 0.1));
-  background: var(--w-bg-subtle, rgba(15, 23, 42, 0.03));
+  border: 1px solid var(--w-color-border, rgba(15, 23, 42, 0.1));
+  background: var(--w-color-surface-subtle, rgba(15, 23, 42, 0.03));
   font-size: 13px;
 }
 
@@ -277,7 +277,7 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
 .radial-demo__btn {
   padding: 5px 12px;
   border-radius: 7px;
-  border: 1px solid var(--w-border-color, rgba(15, 23, 42, 0.14));
+  border: 1px solid var(--w-color-border, rgba(15, 23, 42, 0.14));
   background: transparent;
   color: inherit;
   font-size: 12px;
@@ -298,8 +298,8 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
 
 .radial-demo__stage {
   border-radius: 14px;
-  border: 1px solid var(--w-border-color, rgba(15, 23, 42, 0.1));
-  background: var(--w-bg-elevated, #ffffff);
+  border: 1px solid var(--w-color-border, rgba(15, 23, 42, 0.1));
+  background: var(--w-color-surface, #ffffff);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -323,12 +323,12 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
-  min-height: 440px;
+  padding: 18px;
+  min-height: 468px;
 }
 
 .radial-demo__canvas {
-  min-height: 440px;
+  min-height: 468px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -347,7 +347,7 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
   padding: 12px 18px;
   border-radius: 10px;
   border: 2px solid #06b6d4;
-  background: var(--w-bg-elevated, rgba(255, 255, 255, 0.9));
+  background: var(--w-color-surface-elevated, rgba(255, 255, 255, 0.9));
   font-size: 14px;
   font-weight: 500;
   box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.25);

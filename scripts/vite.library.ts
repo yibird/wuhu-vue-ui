@@ -76,23 +76,29 @@ function finalizeLibrary(outDir: string): Plugin {
       removeTestDeclarations(outDir)
 
       // Extensionless relative imports in .d.ts files fail under
-      // moduleResolution "node16"/"nodenext". Add explicit .js extensions.
+      // moduleResolution "node16"/"nodenext". Add explicit .js extensions
+      // and avoid leaking undeclared @vue/reactivity types into consumer .d.ts.
       for (const declaration of collectDeclarations(outDir)) {
         const source = readFileSync(declaration, 'utf8')
-        const rewritten = source.replace(
-          /((?:from|import)\s*\(?\s*['"])(\.{1,2}\/[^'"]+)(['"])/g,
-          (match, prefix: string, specifier: string, suffix: string) => {
-            // Directory barrels (`./hooks`) must become `./hooks/index.js`;
-            // `./hooks.js` cannot be resolved when `hooks` is a directory.
-            const extensionless = specifier.replace(/\.js$/, '')
-            if (existsSync(resolve(dirname(declaration), extensionless, 'index.d.ts'))) {
-              return `${prefix}${extensionless}/index.js${suffix}`
-            }
+        const rewritten = source
+          .replace(
+            /((?:from|import)\s*\(?\s*['"])(\.{1,2}\/[^'"]+)(['"])/g,
+            (match, prefix: string, specifier: string, suffix: string) => {
+              // Directory barrels (`./hooks`) must become `./hooks/index.js`;
+              // `./hooks.js` cannot be resolved when `hooks` is a directory.
+              const extensionless = specifier.replace(/\.js$/, '')
+              if (existsSync(resolve(dirname(declaration), extensionless, 'index.d.ts'))) {
+                return `${prefix}${extensionless}/index.js${suffix}`
+              }
 
-            if (specifier !== extensionless) return match
-            return `${prefix}${specifier}.js${suffix}`
-          },
-        )
+              if (specifier !== extensionless) return match
+              return `${prefix}${specifier}.js${suffix}`
+            },
+          )
+          .replace(
+            /import\(['"]@vue\/reactivity['"]\)\.OnCleanup/g,
+            '((cleanupFn: () => void) => void)',
+          )
         if (rewritten !== source) writeFileSync(declaration, rewritten)
       }
     },

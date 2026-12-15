@@ -20,7 +20,7 @@ import { SliderCaptcha } from '@wuhu-vue-ui/slider-captcha'
 
 浏览器入口会自动引入样式；也可以单独引入 `@wuhu-vue-ui/slider-captcha/style.css`。
 
-完整文档与示例：[docs/components/slider-captcha.md](https://github.com/yibird/wuhu-vue-ui/blob/main/docs/components/slider-captcha.md)
+完整文档与示例：[docs/components/slider-captcha.md](https://github.com/yibird/wuhu-vue-ui/blob/master/docs/components/slider-captcha.md)
 
 ## License
 

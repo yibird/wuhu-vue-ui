@@ -10,6 +10,7 @@ const DOCS_ROOT = path.resolve(PLUGIN_DIR, '..')
 const REPO_ROOT = path.resolve(DOCS_ROOT, '..')
 const VUE_DEMO_COMPONENT_PATH = path.resolve(DOCS_ROOT, 'theme/VueDemo.tsx').replace(/\\/g, '/')
 const SSG_STUB_LOADER_PATH = path.resolve(PLUGIN_DIR, 'vue-ssg-stub-loader.cjs')
+const DEMO_BASE_LOADER_PATH = path.resolve(PLUGIN_DIR, 'vue-demo-base-loader.cjs')
 const VUE_DEMO_COMPONENT_ALIAS = '__WuhuVueDemo__'
 const DEMO_TAG_RE = /^<demo\s+[^>]*\bvue=(["'])([^"']+)\1[^>]*\/?>\s*$/
 
@@ -240,7 +241,17 @@ interface WatchFileEntry {
   }
 }
 
-export function pluginWuhuVueDemo(): RspressPlugin {
+export interface WuhuVueDemoOptions {
+  base?: string
+}
+
+function normalizeBase(raw = '/'): string {
+  const trimmed = raw.trim().replace(/^\/+|\/+$/g, '')
+  return trimmed ? `/${trimmed}/` : '/'
+}
+
+export function pluginWuhuVueDemo(pluginOptions: WuhuVueDemoOptions = {}): RspressPlugin {
+  const base = normalizeBase(pluginOptions.base)
   const workspaceEntries = buildWorkspaceSourceEntries()
   const monacoEnvDocs = path.resolve(DOCS_ROOT, 'theme/monaco-env.ts')
   const ignoredWatchDirs = [
@@ -285,8 +296,12 @@ export function pluginWuhuVueDemo(): RspressPlugin {
       ],
       performance: {
         buildCache: {
-          cacheDirectory: path.resolve(REPO_ROOT, 'node_modules/.cache/rspress'),
-          buildDependencies: [fileURLToPath(import.meta.url)],
+          cacheDirectory: path.resolve(
+            REPO_ROOT,
+            'node_modules/.cache/rspress',
+            encodeURIComponent(base),
+          ),
+          buildDependencies: [fileURLToPath(import.meta.url), DEMO_BASE_LOADER_PATH],
         },
       },
       environments: {
@@ -333,6 +348,16 @@ export function pluginWuhuVueDemo(): RspressPlugin {
         },
         bundlerChain(chain, { CHAIN_ID, environment }) {
           if (environment.name === 'web') {
+            if (base !== '/') {
+              chain.module
+                .rule('wuhu-vue-demo-base')
+                .enforce('pre')
+                .test(/[\\/](?:docs[\\/]demos|playground[\\/]src[\\/]demos)[\\/].+\.vue$/)
+                .use('wuhu-vue-demo-base-loader')
+                .loader(DEMO_BASE_LOADER_PATH)
+                .options({ base })
+            }
+
             chain.module
               .rule('wuhu-workspace-barrel-side-effects')
               .test(/[\\/]packages[\\/][^\\/]+[\\/](?:index\.ts|src[\\/]style[\\/].+\.less)$/)

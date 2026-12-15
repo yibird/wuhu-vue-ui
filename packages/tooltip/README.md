@@ -42,7 +42,7 @@ import { vTooltip } from '@wuhu-vue-ui/tooltip'
 
 浏览器入口会自动引入样式；也可以单独引入 `@wuhu-vue-ui/tooltip/style.css`。
 
-完整文档与示例：[docs/components/tooltip.md](https://github.com/yibird/wuhu-vue-ui/blob/main/docs/components/tooltip.md)
+完整文档与示例：[docs/components/tooltip.md](https://github.com/yibird/wuhu-vue-ui/blob/master/docs/components/tooltip.md)
 
 ## License
 
