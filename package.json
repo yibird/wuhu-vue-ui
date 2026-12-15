@@ -24,7 +24,7 @@
     "test:a11y": "node scripts/a11y-check.mjs",
     "test:memory": "node scripts/memory-check.mjs",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
-    "release:check": "pnpm check && pnpm build && pnpm docs:build",
+    "release:check": "pnpm build && pnpm check && pnpm docs:build",
     "release:publish": "pnpm release:check && pnpm -r --filter \"./packages/*\" publish --access public",
     "prepare": "husky"
   },
