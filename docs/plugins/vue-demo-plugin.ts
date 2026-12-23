@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { pluginLess } from '@rsbuild/plugin-less'
 import { pluginVue } from '@rsbuild/plugin-vue'
 import type { RspressPlugin } from '@rspress/core'
+import { componentMetas } from '../../playground/src/docs/component-meta'
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
 const DOCS_ROOT = path.resolve(PLUGIN_DIR, '..')
@@ -12,10 +13,13 @@ const VUE_DEMO_COMPONENT_PATH = path.resolve(DOCS_ROOT, 'theme/VueDemo.tsx').rep
 const SSG_STUB_LOADER_PATH = path.resolve(PLUGIN_DIR, 'vue-ssg-stub-loader.cjs')
 const DEMO_BASE_LOADER_PATH = path.resolve(PLUGIN_DIR, 'vue-demo-base-loader.cjs')
 const VUE_DEMO_COMPONENT_ALIAS = '__WuhuVueDemo__'
+const PACKAGE_MANAGER_TABS_ALIAS = '__WuhuPackageManagerTabs__'
 const DEMO_TAG_RE = /^<demo\s+[^>]*\bvue=(["'])([^"']+)\1[^>]*\/?>\s*$/
+const PACKAGE_NAME_BY_SLUG = new Map(componentMetas.map((meta) => [meta.slug, meta.packageName]))
 
 interface MdastNode {
   type: string
+  depth?: number
   value?: string
   name?: string
   lang?: string
@@ -165,6 +169,93 @@ function createVueDemoElement(
   }
 }
 
+function createPackageManagerTabsNode(packageName: string): MdastNode {
+  const commands: Record<string, string> = {
+    pnpm: `pnpm add ${packageName}`,
+    npm: `npm install ${packageName}`,
+    yarn: `yarn add ${packageName}`,
+    bun: `bun add ${packageName}`,
+  }
+
+  return {
+    type: 'mdxJsxFlowElement',
+    name: PACKAGE_MANAGER_TABS_ALIAS,
+    attributes: [
+      {
+        type: 'mdxJsxAttribute',
+        name: 'command',
+        value: {
+          type: 'mdxJsxAttributeValueExpression',
+          value: JSON.stringify(commands),
+          data: {
+            estree: {
+              type: 'Program',
+              sourceType: 'module',
+              body: [
+                {
+                  type: 'ExpressionStatement',
+                  expression: {
+                    type: 'ObjectExpression',
+                    properties: Object.entries(commands).map(([key, value]) => ({
+                      type: 'Property',
+                      kind: 'init',
+                      method: false,
+                      shorthand: false,
+                      computed: false,
+                      key: { type: 'Identifier', name: key },
+                      value: {
+                        type: 'Literal',
+                        value,
+                        raw: JSON.stringify(value),
+                      },
+                    })),
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    ],
+    children: [],
+  }
+}
+
+function remarkComponentInstall() {
+  return (tree: MdastNode, vfile: VFileLike) => {
+    const filepath = vfile.path ?? vfile.history?.[0]
+    if (!filepath || !Array.isArray(tree.children)) return
+
+    const normalized = filepath.replace(/\\/g, '/')
+    const match = /\/docs\/components\/([^/]+)\.md$/.exec(normalized)
+    if (!match) return
+
+    const packageName = PACKAGE_NAME_BY_SLUG.get(match[1])
+    if (!packageName) return
+
+    const headingNode: MdastNode = {
+      type: 'heading',
+      depth: 2,
+      children: [{ type: 'text', value: '安装' }],
+    }
+    const tabsNode = createPackageManagerTabsNode(packageName)
+
+    // Insert right before the first H2 so it sits beneath the H1 title and intro paragraph.
+    const firstH2Index = tree.children.findIndex(
+      (node) => node.type === 'heading' && typeof node.depth === 'number' && node.depth >= 2,
+    )
+    const insertIndex = firstH2Index === -1 ? tree.children.length : firstH2Index
+    tree.children.splice(insertIndex, 0, headingNode, tabsNode)
+    tree.children.unshift(
+      createNamedImportNode(
+        'PackageManagerTabs',
+        PACKAGE_MANAGER_TABS_ALIAS,
+        '@rspress/core/theme',
+      ),
+    )
+  }
+}
+
 function remarkVueDemo() {
   return (tree: MdastNode, vfile: VFileLike) => {
     const filepath = vfile.path ?? vfile.history?.[0]
@@ -265,7 +356,7 @@ export function pluginWuhuVueDemo(pluginOptions: WuhuVueDemoOptions = {}): Rspre
   return {
     name: 'wuhu:vue-demo',
     markdown: {
-      remarkPlugins: [remarkVueDemo],
+      remarkPlugins: [remarkVueDemo, remarkComponentInstall],
     },
     builderConfig: {
       plugins: [
