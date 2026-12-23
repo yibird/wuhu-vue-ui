@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/animated-tooltip",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Overlapping avatar group with spring-physics cursor-tracking tooltips for Vue 3.",
   "keywords": [
     "animated-tooltip",

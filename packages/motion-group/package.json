@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/motion-group",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Animated list reordering for Vue 3, built on TransitionGroup.",
   "keywords": [
     "animation",

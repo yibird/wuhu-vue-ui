@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/json-viewer",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "High-performance standalone JSON tree viewer for Vue 3 with search, virtual scrolling, path breadcrumbs, and light/dark themes.",
   "keywords": [
     "component",

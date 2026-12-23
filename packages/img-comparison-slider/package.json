@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/img-comparison-slider",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Accessible before/after image comparison slider for Vue 3.",
   "keywords": [
     "component",

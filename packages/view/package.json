@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/view",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Composable page layout shell with header, sider, content and footer for Vue 3.",
   "keywords": [
     "component",

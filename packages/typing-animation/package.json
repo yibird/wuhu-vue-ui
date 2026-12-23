@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/typing-animation",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Typewriter text animation component for Vue 3 with multi-word cycling, cursor styles, and viewport trigger.",
   "keywords": [
     "animation",

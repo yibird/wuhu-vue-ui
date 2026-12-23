@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/icon-picker",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Grouped, searchable and virtualized icon picker for Vue 3.",
   "keywords": [
     "component",

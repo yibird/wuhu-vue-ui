@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/resize-container",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "ResizeObserver powered element size listener for Vue 3.",
   "keywords": [
     "component",

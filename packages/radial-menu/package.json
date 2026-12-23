@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/radial-menu",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Accessible radial pie menu with rounded annular sectors and secondary sub-ring for Vue 3.",
   "keywords": [
     "component",

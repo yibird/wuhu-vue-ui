@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/tooltip",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Accessible hover and focus tooltip component and directive for Vue 3.",
   "keywords": [
     "component",

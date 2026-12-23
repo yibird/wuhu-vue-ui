@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/count-down",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Drift-corrected countdown timer component for Vue 3.",
   "keywords": [
     "component",

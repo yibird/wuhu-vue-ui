@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/core",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Shared utilities and Vue composables for Wuhu UI packages.",
   "keywords": [
     "composable",

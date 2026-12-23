@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/notch",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Dynamic-island style control bar with grouped option panels for Vue 3.",
   "keywords": [
     "component",

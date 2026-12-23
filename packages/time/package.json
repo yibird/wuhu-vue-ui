@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/time",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Auto-updating relative time component for Vue 3.",
   "keywords": [
     "component",

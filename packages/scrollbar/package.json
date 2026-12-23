@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/scrollbar",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "A cross-browser custom scrollbar for Vue 3.",
   "keywords": [
     "component",

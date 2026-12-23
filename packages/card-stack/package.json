@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/card-stack",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Stacked testimonial cards that shuffle to the front on an interval for Vue 3.",
   "keywords": [
     "component",
