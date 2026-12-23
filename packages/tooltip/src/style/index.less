@@ -35,6 +35,7 @@
     border-radius: var(--w-tooltip-radius, 7px);
     /* Unified drop-shadow wraps both the tooltip body and its directional arrow. */
     filter: var(--w-tooltip-shadow);
+    backface-visibility: hidden;
   }
 
   &__content {
@@ -62,7 +63,7 @@
       transform-origin: bottom center;
 
       > .w-tooltip__arrow {
-        bottom: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
+        bottom: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.25px);
         border-right: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
         border-bottom: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
         border-bottom-right-radius: 2px;
@@ -78,7 +79,7 @@
       transform-origin: top center;
 
       > .w-tooltip__arrow {
-        top: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
+        top: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.25px);
         border-top: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
         border-left: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
         border-top-left-radius: 2px;
@@ -94,7 +95,7 @@
       transform-origin: right center;
 
       > .w-tooltip__arrow {
-        right: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
+        right: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.25px);
         border-top: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
         border-right: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
         border-top-right-radius: 2px;
@@ -110,7 +111,7 @@
       transform-origin: left center;
 
       > .w-tooltip__arrow {
-        left: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.5px);
+        left: calc(var(--w-tooltip-arrow-size, 8px) / -2 - 0.25px);
         border-bottom: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
         border-left: 1px solid var(--w-tooltip-border, rgba(255, 255, 255, 0.08));
         border-bottom-left-radius: 2px;

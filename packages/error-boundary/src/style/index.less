@@ -20,7 +20,7 @@
     gap: 10px;
     min-height: 180px;
     padding: 32px 24px;
-    border: 1px dashed var(--w-error-boundary-color-danger-soft);
+    border: 1px dashed color-mix(in srgb, var(--w-error-boundary-color-danger) 28%, transparent);
     border-radius: var(--w-error-boundary-radius-lg);
     background:
       radial-gradient(circle at 50% 0%, var(--w-error-boundary-color-danger-soft), transparent 65%),
@@ -28,6 +28,7 @@
     color: var(--w-error-boundary-color-text);
     font-family: var(--w-error-boundary-font-family);
     text-align: center;
+    animation: w-error-boundary-enter 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   &__icon {
@@ -92,17 +93,24 @@
     border: 1px solid var(--w-error-boundary-color-primary);
     border-radius: var(--w-error-boundary-radius-sm);
     background: var(--w-error-boundary-color-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
     color: var(--w-error-boundary-color-primary);
     font: inherit;
     font-size: var(--w-error-boundary-font-size-sm);
     font-weight: var(--w-error-boundary-font-weight-medium);
     cursor: pointer;
     transition:
-      background-color var(--w-error-boundary-duration-fast) ease,
-      border-color var(--w-error-boundary-duration-fast) ease;
+      background-color var(--w-error-boundary-duration-fast) cubic-bezier(0.2, 0, 0, 1),
+      border-color var(--w-error-boundary-duration-fast) cubic-bezier(0.2, 0, 0, 1),
+      box-shadow var(--w-error-boundary-duration-fast) cubic-bezier(0.2, 0, 0, 1),
+      transform var(--w-error-boundary-duration-fast) cubic-bezier(0.2, 0, 0, 1);
 
     &:hover {
       background: var(--w-error-boundary-color-primary-soft);
+    }
+
+    &:active {
+      transform: scale(0.98);
     }
 
     &:focus-visible {
@@ -113,8 +121,28 @@
   }
 }
 
+@keyframes w-error-boundary-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .w-error-boundary__fallback {
+    animation: none;
+  }
+
   .w-error-boundary__reset {
     transition: none;
+
+    &:active {
+      transform: none;
+    }
   }
 }

@@ -25,6 +25,7 @@ interface DirectiveState {
   originalTitle: string | null
   suppressed: boolean
   id: string
+  cancelLeave: (() => void) | null
   listeners: [string, EventListener][]
 }
 
@@ -146,7 +147,12 @@ function updatePosition(el: HTMLElement, state: DirectiveState) {
   })
 }
 
-function removeFloating(floating: HTMLDivElement, immediate: boolean) {
+function cancelLeaving(state: DirectiveState) {
+  state.cancelLeave?.()
+  state.cancelLeave = null
+}
+
+function removeFloating(floating: HTMLDivElement, immediate: boolean, state: DirectiveState) {
   if (immediate || typeof window === 'undefined' || !floating.classList.contains('is-ready')) {
     floating.remove()
     return
@@ -170,6 +176,7 @@ function removeFloating(floating: HTMLDivElement, immediate: boolean) {
   const cleanup = () => {
     if (removed) return
     removed = true
+    if (state.cancelLeave === cleanup) state.cancelLeave = null
     floating.removeEventListener('transitionend', handleEnd)
     clearTimeout(fallbackTimer)
     floating.remove()
@@ -178,6 +185,7 @@ function removeFloating(floating: HTMLDivElement, immediate: boolean) {
     if (event.target === floating) cleanup()
   }
   const fallbackTimer = setTimeout(cleanup, Math.ceil(durationMs) + 50)
+  state.cancelLeave = cleanup
   floating.addEventListener('transitionend', handleEnd)
 }
 
@@ -196,6 +204,8 @@ function hideNow(el: HTMLElement, state: DirectiveState, immediate = false) {
   state.stopAutoUpdate?.()
   state.stopAutoUpdate = undefined
 
+  cancelLeaving(state)
+
   const floating = state.floating
   state.floating = null
   state.surfaceEl = null
@@ -203,7 +213,7 @@ function hideNow(el: HTMLElement, state: DirectiveState, immediate = false) {
   state.arrowEl = null
 
   if (floating) {
-    removeFloating(floating, immediate)
+    removeFloating(floating, immediate, state)
   }
 
   if (activeElement === el) {
@@ -223,6 +233,7 @@ function display(el: HTMLElement, state: DirectiveState) {
 
   if (!state.floating) {
     if (typeof document === 'undefined') return
+    cancelLeaving(state)
 
     const floating = document.createElement('div')
     floating.id = state.id
@@ -316,6 +327,7 @@ function createState(el: HTMLElement, value: TooltipDirectiveValue): DirectiveSt
     originalTitle: el.getAttribute('title'),
     suppressed: false,
     id: `w-tooltip-${++uid}`,
+    cancelLeave: null,
     listeners: [],
   }
 

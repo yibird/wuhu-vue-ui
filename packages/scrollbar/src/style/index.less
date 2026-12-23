@@ -27,8 +27,8 @@
 
   &__bar {
     position: absolute;
-    right: 2px;
-    bottom: 2px;
+    right: 0;
+    bottom: 0;
     z-index: 1;
     border-radius: var(--w-scrollbar-radius-full);
 
@@ -37,8 +37,8 @@
     }
 
     &.is-vertical {
-      top: 2px;
-      width: var(--w-scrollbar-scrollbar-size);
+      top: 0;
+      width: calc(var(--w-scrollbar-scrollbar-size) + 6px);
 
       > .w-scrollbar__thumb {
         width: 100%;
@@ -46,8 +46,8 @@
     }
 
     &.is-horizontal {
-      left: 2px;
-      height: var(--w-scrollbar-scrollbar-size);
+      left: 0;
+      height: calc(var(--w-scrollbar-scrollbar-size) + 6px);
 
       > .w-scrollbar__thumb {
         height: 100%;
@@ -59,28 +59,40 @@
      bars overlap when both axes scroll. `CORNER_GAP` in the component is 2px. */
   &.is-both-axes {
     .w-scrollbar__bar.is-vertical {
-      bottom: calc(2px + var(--w-scrollbar-scrollbar-size) + 2px);
+      bottom: calc(var(--w-scrollbar-scrollbar-size) + 6px);
     }
 
     .w-scrollbar__bar.is-horizontal {
-      right: calc(2px + var(--w-scrollbar-scrollbar-size) + 2px);
+      right: calc(var(--w-scrollbar-scrollbar-size) + 6px);
     }
   }
 
   &__thumb {
+    box-sizing: border-box;
     position: relative;
     display: block;
     width: 0;
     height: 0;
     cursor: pointer;
+    border: 3px solid transparent;
     border-radius: inherit;
     background-color: var(--w-scrollbar-scrollbar-thumb);
-    opacity: var(--w-scrollbar-scrollbar-opacity);
+    background-clip: content-box;
+    opacity: 0;
+    pointer-events: none;
     transition:
       background-color var(--w-scrollbar-duration-fast) var(--w-scrollbar-easing-standard),
-      opacity var(--w-scrollbar-duration-fast) var(--w-scrollbar-easing-standard);
+      opacity 240ms var(--w-scrollbar-easing-standard);
 
-    &:hover {
+    &.is-visible {
+      opacity: var(--w-scrollbar-scrollbar-opacity);
+      pointer-events: auto;
+      transition:
+        background-color var(--w-scrollbar-duration-fast) var(--w-scrollbar-easing-standard),
+        opacity 120ms var(--w-scrollbar-easing-standard);
+    }
+
+    &.is-visible:hover {
       background-color: var(--w-scrollbar-scrollbar-thumb-hover);
       opacity: var(--w-scrollbar-scrollbar-hover-opacity);
     }
@@ -88,6 +100,7 @@
     &.is-dragging {
       background-color: var(--w-scrollbar-scrollbar-thumb-active);
       opacity: 1;
+      pointer-events: auto;
       transition: none;
     }
   }

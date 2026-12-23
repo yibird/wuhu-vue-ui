@@ -167,4 +167,17 @@ describe('debounce', () => {
     vi.advanceTimersByTime(100)
     expect(fn).toHaveBeenCalledTimes(1)
   })
+
+  it('normalizes non-finite wait values like NaN to 0 without looping', () => {
+    const fn = vi.fn()
+    const debounced = debounce(fn, Number.NaN)
+
+    debounced('x')
+    vi.advanceTimersByTime(0)
+
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(fn).toHaveBeenCalledWith('x')
+    expect(debounced.pending()).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

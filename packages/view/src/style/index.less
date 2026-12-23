@@ -59,7 +59,7 @@
   min-width: 0;
   min-height: 0;
   transition: @collapse @emph;
-  transition-property: width, flex-basis, margin-inline-end, border-width;
+  transition-property: width, flex-basis, margin-inline-end, border-color;
 
   &__body {
     box-sizing: border-box;
@@ -72,12 +72,17 @@
     box-sizing: border-box;
     height: 100%;
     overflow: hidden;
+    contain: layout style;
     transition-property: opacity, transform;
   }
 
   // Collapse faster than expand; inherited by the content fade and icon flip.
   &-collapsed {
     --w-view-duration-collapse: var(--w-view-duration-sider-collapse);
+  }
+
+  &-collapsed-zero {
+    border-color: transparent;
   }
 
   &-collapsed &__content {
@@ -98,7 +103,7 @@
 }
 
 .w-view-header-collapsed .w-view-header__body,
-.w-view-sider-collapsed .w-view-sider__content {
+.w-view-sider-collapsed-zero .w-view-sider__content {
   pointer-events: none;
   opacity: 0;
   transition-duration: calc(@collapse * 0.5), @collapse, @collapse;

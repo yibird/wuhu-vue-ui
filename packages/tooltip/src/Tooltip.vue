@@ -212,6 +212,13 @@ watch(
 )
 
 watch(
+  () => props.open,
+  (next) => {
+    if (next !== undefined) clearTimers()
+  },
+)
+
+watch(
   () => props.disabled,
   (disabled) => {
     if (disabled) {

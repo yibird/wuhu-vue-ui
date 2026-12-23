@@ -4,7 +4,7 @@
     :class="[
       {
         'w-view-sider-collapsed': collapsed,
-        'w-view-sider-collapsed-zero': collapsed && isZeroCssSize(props.collapsedWidth),
+        'w-view-sider-collapsed-zero': collapsedToZero,
       },
       props.classes?.root,
     ]"
@@ -16,8 +16,8 @@
         class="w-view-sider__content"
         :class="props.classes?.content"
         :style="[{ width: expandedWidth }, props.styles?.content]"
-        :aria-hidden="collapsed"
-        :inert="collapsed"
+        :aria-hidden="collapsedToZero"
+        :inert="collapsedToZero || undefined"
       >
         <slot :collapsed="collapsed" />
       </div>
@@ -78,6 +78,7 @@ const contentId = useId()
 const viewContext = inject(viewContextKey, null)
 const { showTrigger, toggle } = useCollapse(collapsed, props, emits)
 const expandedWidth = computed(() => toCssSize(props.width))
+const collapsedToZero = computed(() => collapsed.value && isZeroCssSize(props.collapsedWidth))
 
 const siderStyle = computed<CSSProperties>(() => {
   const width = collapsed.value ? toCssSize(props.collapsedWidth) : expandedWidth.value
@@ -85,11 +86,7 @@ const siderStyle = computed<CSSProperties>(() => {
 
   // Fully collapsed in a horizontal View: cancel the following flex `gap` so
   // the content slides in flush. Otherwise leave the margin to the consumer.
-  if (
-    collapsed.value &&
-    viewContext?.direction.value === 'horizontal' &&
-    isZeroCssSize(props.collapsedWidth)
-  ) {
+  if (collapsedToZero.value && viewContext?.direction.value === 'horizontal') {
     style.marginInlineEnd = negateCssSize(viewContext.gap.value)
   }
 

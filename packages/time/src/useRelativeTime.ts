@@ -81,9 +81,8 @@ export function useRelativeTime(options: UseRelativeTimeOptions): UseRelativeTim
     const refreshedAt = nowMs.value
     if (options.now === undefined) return new Date(refreshedAt)
 
-    const source = toValue(options.now)
-    if (typeof source === 'function') return toDate(source()) ?? new Date(refreshedAt)
-    return source === undefined ? new Date(refreshedAt) : toDate(source)
+    const resolved = resolveNowSource()
+    return resolved === undefined ? new Date(refreshedAt) : toDate(resolved)
   })
 
   const relative = computed(() => {
@@ -139,16 +138,21 @@ export function useRelativeTime(options: UseRelativeTimeOptions): UseRelativeTim
   }
 
   if (hasInstance) {
+    let deactivated = false
     onMounted(() => {
       canTick = true
       startTimer()
     })
     onActivated(() => {
       canTick = true
-      refresh()
+      if (deactivated) {
+        deactivated = false
+        refresh()
+      }
       startTimer()
     })
     onDeactivated(() => {
+      deactivated = true
       canTick = false
       stopTimer()
     })

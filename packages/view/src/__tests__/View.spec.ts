@@ -120,7 +120,20 @@ describe('View', () => {
     expect(wrapper.emitted('collapse')?.[0]).toEqual([true])
     expect(sider.style.width).toBe('48px')
     expect(sider.className).toContain('w-view-sider-collapsed')
+    expect(sider.className).not.toContain('w-view-sider-collapsed-zero')
+    const content = wrapper.get('.w-view-sider__content')
+    expect(content.attributes('aria-hidden')).toBe('false')
+    expect(content.attributes('inert')).toBeUndefined()
     wrapper.unmount()
+
+    const zero = mount(ViewSider, {
+      props: { collapsible: true, collapsed: true, collapsedWidth: 0 },
+      slots: { default: () => h('span', 'Sider') },
+    })
+    expect(zero.classes()).toContain('w-view-sider-collapsed-zero')
+    expect(zero.get('.w-view-sider__content').attributes('aria-hidden')).toBe('true')
+    expect(zero.get('.w-view-sider__content').attributes('inert')).toBeDefined()
+    zero.unmount()
   })
 
   it('applies semantic classes and styles to the root', () => {

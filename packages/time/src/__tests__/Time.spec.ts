@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { KeepAlive, defineComponent, h, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vite-plus/test'
 import Time from '../Time.vue'
 
@@ -33,6 +33,38 @@ describe('Time', () => {
 
     expect(wrapper.text()).toBe('2分钟前')
     expect(wrapper.emitted('refresh')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('does not emit a duplicate refresh on initial KeepAlive mount', async () => {
+    const active = ref(true)
+    const refreshed: Date[] = []
+
+    const Host = defineComponent({
+      setup() {
+        return () =>
+          h(KeepAlive, null, {
+            default: () =>
+              active.value
+                ? h(Time, {
+                    time: base,
+                    onRefresh: (value: Date) => refreshed.push(value),
+                  })
+                : h('div', 'inactive'),
+          })
+      },
+    })
+
+    const wrapper = mount(Host)
+    await nextTick()
+    expect(refreshed).toHaveLength(0)
+
+    active.value = false
+    await nextTick()
+    active.value = true
+    await nextTick()
+    expect(refreshed).toHaveLength(1)
+
     wrapper.unmount()
   })
 })

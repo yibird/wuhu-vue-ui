@@ -174,6 +174,18 @@ defineExpose({
                 <span /><span />
               </div>
               <div v-else class="w-loading__ring">
+                <svg class="w-loading__ring-svg" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                  <circle class="w-loading__ring-track" cx="20" cy="20" r="18.5" stroke-width="3" />
+                  <circle
+                    class="w-loading__ring-arc"
+                    cx="20"
+                    cy="20"
+                    r="18.5"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-dasharray="39 78"
+                  />
+                </svg>
                 <span />
               </div>
             </slot>

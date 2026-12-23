@@ -19,6 +19,7 @@
     &:focus-visible {
       outline: var(--w-ellipsis-focus-ring-width) solid var(--w-ellipsis-focus-ring-color);
       outline-offset: 2px;
+      border-radius: var(--w-ellipsis-radius-xs);
     }
 
     &.is-expanded {
@@ -41,17 +42,23 @@
     font-size: var(--w-ellipsis-font-size-sm);
     font-weight: var(--w-ellipsis-font-weight-medium);
     line-height: var(--w-ellipsis-line-height-normal);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 2px;
     cursor: pointer;
-    transition: color var(--w-ellipsis-duration-fast) var(--w-ellipsis-easing-standard);
+    transition:
+      color var(--w-ellipsis-duration-fast) var(--w-ellipsis-easing-standard),
+      text-decoration-color var(--w-ellipsis-duration-fast) var(--w-ellipsis-easing-standard),
+      transform var(--w-ellipsis-duration-fast) var(--w-ellipsis-easing-standard);
 
     &:hover {
       color: var(--w-ellipsis-color-primary-hover);
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      text-decoration-color: currentColor;
     }
 
     &:active {
       color: var(--w-ellipsis-color-primary-active);
+      transform: scale(0.97);
     }
 
     &:focus-visible {
@@ -65,5 +72,9 @@
 @media (prefers-reduced-motion: reduce) {
   .w-ellipsis__action {
     transition: none;
+
+    &:active {
+      transform: none;
+    }
   }
 }

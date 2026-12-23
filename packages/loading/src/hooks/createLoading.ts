@@ -101,7 +101,11 @@ export function createLoading(options: LoadingOptions = {}): LoadingInstance {
     if (destroyed || closing) return
     // The instance never rendered, so there is no leave transition to wait for.
     if (!state.open) {
-      destroy()
+      try {
+        closeCallback?.()
+      } finally {
+        destroy()
+      }
       return
     }
 

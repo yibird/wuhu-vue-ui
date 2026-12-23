@@ -33,12 +33,12 @@ defineProps<{
       <circle cx="94" cy="56" r="3" fill="currentColor" opacity="0.65" />
       <circle cx="106" cy="56" r="3" fill="currentColor" opacity="0.4" />
       <path
-        d="M113 96a7 7 0 0 1 14 0c0 3.7-2.4 5.3-4.1 6.6-1.3 1-1.9 1.9-1.9 3.6"
+        d="M113 96a7 7 0 0 1 14 0c0 3.7-2.4 5.3-4.6 6.6-1.5.9-2.4 1.9-2.4 3.6"
         stroke="currentColor"
         stroke-width="2.6"
         stroke-linecap="round"
       />
-      <circle cx="121" cy="110" r="2.2" fill="currentColor" />
+      <circle cx="120" cy="110" r="2.2" fill="currentColor" />
       <path
         d="M100 124h40"
         stroke="currentColor"
@@ -47,7 +47,7 @@ defineProps<{
         opacity="0.35"
       />
       <path
-        d="M64 54h-8M196 94h8M70 140h-8"
+        d="M56 62h-8M184 62h8M56 122h-8M184 122h8"
         stroke="currentColor"
         stroke-width="2.4"
         stroke-linecap="round"
@@ -115,7 +115,7 @@ defineProps<{
         x="66"
         y="122"
         width="108"
-        height="22"
+        height="32"
         rx="8"
         fill="var(--w-exception-surface)"
         stroke="currentColor"
@@ -164,6 +164,12 @@ defineProps<{
         opacity="0.7"
       />
       <circle cx="120" cy="103" r="3.5" fill="currentColor" />
+      <path
+        d="m88 48 64 64"
+        stroke="var(--w-exception-surface)"
+        stroke-width="7"
+        stroke-linecap="round"
+      />
       <path d="m88 48 64 64" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" />
     </template>
 
@@ -176,8 +182,8 @@ defineProps<{
         stroke-linejoin="round"
       />
       <path d="M134 32v26h26" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
-      <path d="M120 80v28" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-      <circle cx="120" cy="122" r="3" fill="currentColor" />
+      <path d="M120 82v28" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+      <circle cx="120" cy="121" r="2.2" fill="currentColor" />
       <path
         d="M100 70h14M100 138h40"
         stroke="currentColor"

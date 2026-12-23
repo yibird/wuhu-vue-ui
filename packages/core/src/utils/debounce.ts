@@ -26,6 +26,7 @@ export function debounce<T extends AnyFunction>(
   wait = 0,
   options: DebounceOptions = {},
 ): DebouncedFunction<T> {
+  const delay = Number.isFinite(wait) && wait > 0 ? wait : 0
   const leading = options.leading ?? false
   const trailing = options.trailing ?? true
 
@@ -52,15 +53,15 @@ export function debounce<T extends AnyFunction>(
 
     const timeSinceLastCall = time - lastCallTime
     // Also invoke when the clock moved backwards.
-    return timeSinceLastCall >= wait || timeSinceLastCall < 0
+    return timeSinceLastCall >= delay || timeSinceLastCall < 0
   }
 
   function remainingWait(time: number) {
-    return wait - (time - (lastCallTime as number))
+    return delay - (time - (lastCallTime as number))
   }
 
   function leadingEdge() {
-    timer = setTimeout(timerExpired, wait)
+    timer = setTimeout(timerExpired, delay)
     return leading ? invokeFunc() : result
   }
 
@@ -97,7 +98,7 @@ export function debounce<T extends AnyFunction>(
     }
 
     if (timer === undefined) {
-      timer = setTimeout(timerExpired, wait)
+      timer = setTimeout(timerExpired, delay)
     }
 
     return result

@@ -162,6 +162,19 @@ describe('ResizeContainer', () => {
     wrapper.unmount()
   })
 
+  it('keeps numeric CSS custom properties unitless', async () => {
+    const wrapper = mount(ResizeContainer, {
+      props: { immediate: false },
+      attrs: { style: { '--w-ratio': 2 } },
+    })
+    await nextTick()
+    await nextTick()
+
+    const element = wrapper.element as HTMLElement
+    expect(element.style.getPropertyValue('--w-ratio')).toBe('2')
+    wrapper.unmount()
+  })
+
   it('renders a div root element', () => {
     const wrapper = mount(ResizeContainer, { props: { immediate: false } })
 

@@ -113,8 +113,6 @@ let cursorDown = false
 let cursorLeave = false
 let cursorInside = false
 let draggingAxis: 'X' | 'Y' | null = null
-let baseScrollWidth = 0
-let baseScrollHeight = 0
 const thumbState: Partial<Record<'X' | 'Y', number>> = {}
 
 let resizeObserver: ResizeObserver | undefined
@@ -162,17 +160,20 @@ const OPPOSITE_DIRECTION: Record<ScrollbarDirection, ScrollbarDirection> = {
 
 const addUnit = (value: string | number | undefined) => {
   if (value === undefined || value === null || value === '') return ''
-  return typeof value === 'number' ? `${value}px` : value
+  if (typeof value === 'number') return Number.isFinite(value) ? `${value}px` : ''
+  return value
 }
 
-const mergedWrapStyle = computed(() => {
+const sizeStyle = computed<CSSProperties>(() => {
   const style: CSSProperties = {}
   const height = addUnit(props.height)
   const maxHeight = addUnit(props.maxHeight)
   if (height) style.height = height
   if (maxHeight) style.maxHeight = maxHeight
-  return [props.styles?.wrap, style]
+  return style
 })
+
+const mergedWrapStyle = computed(() => [props.styles?.wrap, sizeStyle.value])
 
 const mergedWrapClass = computed(() => [
   props.classes?.wrap,
@@ -423,8 +424,6 @@ function startDrag(axis: 'X' | 'Y') {
   cursorDown = true
   draggingAxis = axis
   dragging.value = axis
-  baseScrollHeight = wrap.scrollHeight
-  baseScrollWidth = wrap.scrollWidth
 
   document.addEventListener('mousemove', handleDocumentMouseMove)
   document.addEventListener('mouseup', handleDocumentMouseUp)
@@ -470,8 +469,7 @@ function handleDocumentMouseMove(event: MouseEvent) {
     ((offset - thumbClickPosition) * 100 * offsetRatio) / bar[info.offset]
 
   if (!Number.isFinite(thumbPositionPercentage)) return
-  wrap[info.scroll] =
-    (thumbPositionPercentage * (axis === 'X' ? baseScrollWidth : baseScrollHeight)) / 100
+  wrap[info.scroll] = (thumbPositionPercentage * wrap[info.scrollSize]) / 100
 }
 
 function handleDocumentMouseUp() {
@@ -584,6 +582,7 @@ defineExpose({
   <div
     class="w-scrollbar"
     :class="{ 'is-both-axes': hasBothAxes }"
+    :style="sizeStyle"
     v-bind="rootAttrs"
     @mouseenter="handleRootMouseEnter"
     @mouseleave="handleRootMouseLeave"
@@ -614,11 +613,16 @@ defineExpose({
       @mousedown="handleTrackMouseDown('X', $event)"
     >
       <div
-        v-show="(props.always && Boolean(sizeWidth)) || visibleX"
         ref="horizontalThumbRef"
         class="w-scrollbar__thumb"
         aria-hidden="true"
-        :class="[props.classes?.thumb, { 'is-dragging': dragging === 'X' }]"
+        :class="[
+          props.classes?.thumb,
+          {
+            'is-dragging': dragging === 'X',
+            'is-visible': (props.always && Boolean(sizeWidth)) || visibleX,
+          },
+        ]"
         :style="[horizontalThumbStyle, props.styles?.thumb]"
         @mousedown="handleThumbMouseDown('X', $event)"
         @click.stop
@@ -633,11 +637,16 @@ defineExpose({
       @mousedown="handleTrackMouseDown('Y', $event)"
     >
       <div
-        v-show="(props.always && Boolean(sizeHeight)) || visibleY"
         ref="verticalThumbRef"
         class="w-scrollbar__thumb"
         aria-hidden="true"
-        :class="[props.classes?.thumb, { 'is-dragging': dragging === 'Y' }]"
+        :class="[
+          props.classes?.thumb,
+          {
+            'is-dragging': dragging === 'Y',
+            'is-visible': (props.always && Boolean(sizeHeight)) || visibleY,
+          },
+        ]"
         :style="[verticalThumbStyle, props.styles?.thumb]"
         @mousedown="handleThumbMouseDown('Y', $event)"
         @click.stop

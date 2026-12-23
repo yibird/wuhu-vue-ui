@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { defineComponent, h, nextTick, ref, withDirectives } from 'vue'
 import { vTooltip } from '../directive'
 
@@ -133,5 +133,57 @@ describe('vTooltip', () => {
     expect(tooltip?.querySelector('.w-tooltip__arrow')).toBeNull()
 
     wrapper.unmount()
+  })
+
+  it('removes a leaving tooltip node before re-showing to avoid duplicate ids', async () => {
+    const originalGetComputedStyle = window.getComputedStyle.bind(window)
+    const styleSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+      const style = originalGetComputedStyle(element)
+      if (element.classList.contains('w-tooltip')) {
+        return new Proxy(style, {
+          get(target, prop) {
+            if (prop === 'transitionDuration') return '200ms'
+            const value = Reflect.get(target, prop, target)
+            return typeof value === 'function' ? value.bind(target) : value
+          },
+        })
+      }
+      return style
+    })
+
+    const wrapper = mount(
+      defineComponent({
+        render: () =>
+          withDirectives(h('button', { type: 'button' }), [
+            [vTooltip, { content: '重复显示', showDelay: 0 }],
+          ]),
+      }),
+    )
+
+    try {
+      const button = wrapper.get('button')
+      await button.trigger('pointerenter')
+      await flushPromises()
+      await nextTick()
+
+      const first = queryTooltip()
+      expect(first).not.toBeNull()
+      const id = first!.id
+
+      await button.trigger('pointerleave')
+      await nextTick()
+      expect(first?.classList.contains('is-leaving')).toBe(true)
+
+      await button.trigger('pointerenter')
+      await flushPromises()
+      await nextTick()
+
+      const matches = document.body.querySelectorAll(`[id="${id}"]`)
+      expect(matches).toHaveLength(1)
+      expect(matches[0]).not.toBe(first)
+    } finally {
+      styleSpy.mockRestore()
+      wrapper.unmount()
+    }
   })
 })

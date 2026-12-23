@@ -7,7 +7,8 @@ const props = withDefaults(defineProps<EllipsisProps>(), {
   text: '',
   lines: 1,
   expandable: false,
-  expanded: false,
+  // Keep `undefined` so Vue's boolean casting does not force controlled mode.
+  expanded: undefined,
   tooltip: false,
   tooltipPlacement: 'top',
   tag: 'div',
@@ -26,7 +27,11 @@ const slots = defineSlots<{
 }>()
 
 const contentRef = ref<HTMLElement | null>(null)
-const expanded = ref(props.expanded)
+const internalExpanded = ref(false)
+const isControlled = computed(() => props.expanded !== undefined)
+const expanded = computed(() =>
+  isControlled.value ? Boolean(props.expanded) : internalExpanded.value,
+)
 const overflowed = ref(false)
 const tooltipVisible = ref(false)
 const measuredText = ref('')
@@ -115,7 +120,9 @@ function scheduleMeasure() {
 
 function toggle() {
   const next = !expanded.value
-  expanded.value = next
+  if (!isControlled.value) {
+    internalExpanded.value = next
+  }
   emit('update:expanded', next)
   if (next) {
     emit('expand')
@@ -142,13 +149,6 @@ function handleFocusOut(event: FocusEvent) {
     hideTooltip()
   }
 }
-
-watch(
-  () => props.expanded,
-  (value) => {
-    expanded.value = value
-  },
-)
 
 watch(expanded, scheduleMeasure)
 watch([() => props.text, lineCount], scheduleMeasure)
@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
     </button>
 
     <Tooltip
-      v-if="showTooltip && tooltipVisible"
+      v-if="showTooltip"
       :open="tooltipVisible"
       :anchor="contentRef"
       :placement="tooltipPlacement"

@@ -134,4 +134,25 @@ describe('useRelativeTime', () => {
 
     scope.stop()
   })
+
+  it('returns null when a now function yields null or invalid date', () => {
+    const onRefresh = vi.fn()
+    const scope = effectScope()
+    const nullSource = scope.run(() =>
+      useRelativeTime({
+        time: base,
+        now: () => null,
+        refreshInterval: 1_000,
+        emptyText: '--',
+        onRefresh,
+      }),
+    )!
+
+    expect(nullSource.now.value).toBeNull()
+    expect(nullSource.relative.value).toBe('--')
+    vi.advanceTimersByTime(5_000)
+    expect(onRefresh).not.toHaveBeenCalled()
+
+    scope.stop()
+  })
 })

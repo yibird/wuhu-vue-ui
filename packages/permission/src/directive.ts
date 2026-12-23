@@ -47,19 +47,30 @@ function resolveAllowed(binding: AppliedBinding): boolean {
   return context ? context.has(normalized.value, normalized.mode) : false
 }
 
+const SSR_HIDDEN_ATTR = 'data-w-permission-ssr-hidden'
+
 function apply(el: HTMLElement, binding: AppliedBinding) {
   const allowed = resolveAllowed(binding)
 
   if (allowed) {
+    const wasSsrHidden = el.hasAttribute(SSR_HIDDEN_ATTR)
+    if (wasSsrHidden) el.removeAttribute(SSR_HIDDEN_ATTR)
     const previous = originalDisplay.get(el)
     if (previous !== undefined) {
       el.style.display = previous
       originalDisplay.delete(el)
+    } else if (wasSsrHidden) {
+      el.style.display = ''
     }
     return
   }
 
-  if (!originalDisplay.has(el) || el.style.display !== 'none') {
+  if (el.hasAttribute(SSR_HIDDEN_ATTR)) {
+    el.removeAttribute(SSR_HIDDEN_ATTR)
+    if (!originalDisplay.has(el)) {
+      originalDisplay.set(el, '')
+    }
+  } else if (!originalDisplay.has(el) || el.style.display !== 'none') {
     originalDisplay.set(el, el.style.display)
   }
   el.style.display = 'none'
@@ -74,7 +85,7 @@ export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue>
   getSSRProps(binding) {
     return resolveAllowed({ value: binding.value, instance: binding.instance })
       ? {}
-      : { style: { display: 'none' } }
+      : { style: { display: 'none' }, [SSR_HIDDEN_ATTR]: '' }
   },
   mounted(el, binding) {
     // Track reactive permission sources so `display` also updates when the
@@ -105,7 +116,9 @@ export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue>
     const unchanged =
       prev.instance === binding.instance &&
       prev.value === binding.value &&
-      (allowed ? !originalDisplay.has(el) : el.style.display === 'none')
+      (allowed
+        ? !originalDisplay.has(el) && !el.hasAttribute(SSR_HIDDEN_ATTR)
+        : el.style.display === 'none' && !el.hasAttribute(SSR_HIDDEN_ATTR))
     if (unchanged) return
 
     state.binding.value = nextBinding
@@ -113,6 +126,10 @@ export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue>
   beforeUnmount(el) {
     directiveStates.get(el)?.stop()
     directiveStates.delete(el)
+
+    if (el.hasAttribute(SSR_HIDDEN_ATTR)) {
+      el.removeAttribute(SSR_HIDDEN_ATTR)
+    }
 
     const previous = originalDisplay.get(el)
     if (previous !== undefined) el.style.display = previous

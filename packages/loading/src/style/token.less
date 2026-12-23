@@ -9,6 +9,7 @@
   --w-loading-primary: var(--w-loading-color-primary);
   /* Keep page context visible behind the fullscreen mask. */
   --w-loading-mask: color-mix(in srgb, var(--w-loading-color-surface) 82%, transparent);
+  --w-loading-mask-blur-alpha: 72%;
 
   /* Typography & shape */
   --w-loading-font-family: inherit;
@@ -38,6 +39,7 @@
   --w-loading-color-surface: #0f172a;
   --w-loading-color-text: #e2e8f0;
   --w-loading-color-text-secondary: #cbd5e1;
+  --w-loading-mask-blur-alpha: 64%;
 }
 
 [data-w-theme='dark'] .w-loading {

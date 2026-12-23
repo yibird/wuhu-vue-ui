@@ -1,8 +1,8 @@
 // Component-scoped tokens. The layer is teleported to <body>, so the dark
 // variants also match when the theme is mirrored onto the layer itself.
 .w-tooltip-dark-tokens() {
-  --w-tooltip-bg: #334155;
-  --w-tooltip-border: rgba(148, 163, 184, 0.24);
+  --w-tooltip-bg: #0b1220;
+  --w-tooltip-border: rgba(226, 232, 240, 0.16);
   --w-tooltip-shadow: drop-shadow(0 8px 20px rgba(2, 6, 23, 0.55))
     drop-shadow(0 2px 6px rgba(2, 6, 23, 0.35));
 }
@@ -44,7 +44,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-tooltip:not([data-w-theme='light']) {
+  :root:not([data-w-theme='light']) .w-tooltip:not([data-w-theme='light']) {
     .w-tooltip-dark-tokens();
   }
 }

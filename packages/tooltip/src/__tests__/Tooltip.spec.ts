@@ -121,6 +121,24 @@ describe('Tooltip', () => {
     wrapper.unmount()
   })
 
+  it('cancels pending timers when controlled open changes externally', async () => {
+    vi.useFakeTimers()
+
+    const wrapper = mount(Tooltip, {
+      props: { content: '受控定时器', open: false, showDelay: 200 },
+      slots: { default: '<button type="button">触发</button>' },
+    })
+
+    await wrapper.get('.w-tooltip__trigger').trigger('pointerenter')
+    await wrapper.setProps({ open: true })
+    await wrapper.setProps({ open: false })
+    vi.advanceTimersByTime(300)
+    await nextTick()
+
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('closes on Escape', async () => {
     const wrapper = mount(Tooltip, {
       props: { content: '按 Esc 关闭' },

@@ -159,7 +159,7 @@ defineExpose<LazyContainerExpose>({
 </script>
 
 <template>
-  <div ref="rootRef" class="w-lazy-container">
+  <div ref="rootRef" class="w-lazy-container" :class="{ 'is-entered': hasEntered }">
     <slot v-if="hasEntered" v-bind="slotProps" />
     <slot v-else name="placeholder" v-bind="slotProps">
       <span class="w-lazy-container__placeholder" aria-hidden="true" />

@@ -14,15 +14,26 @@ describe('Scrollbar', () => {
     wrapper.unmount()
   })
 
-  it('applies height and max-height to the wrap element', () => {
+  it('applies height and max-height to both root and wrap elements and ignores non-finite numbers', () => {
     const wrapper = mount(Scrollbar, {
       props: { height: 200, maxHeight: '300px' },
     })
 
+    const root = wrapper.get('.w-scrollbar').element as HTMLElement
     const wrap = wrapper.get('.w-scrollbar__wrap').element as HTMLElement
+    expect(root.style.height).toBe('200px')
+    expect(root.style.maxHeight).toBe('300px')
     expect(wrap.style.height).toBe('200px')
     expect(wrap.style.maxHeight).toBe('300px')
     wrapper.unmount()
+
+    const invalid = mount(Scrollbar, {
+      props: { height: Number.NaN, maxHeight: Number.POSITIVE_INFINITY },
+    })
+    const invalidRoot = invalid.get('.w-scrollbar').element as HTMLElement
+    expect(invalidRoot.style.height).toBe('')
+    expect(invalidRoot.style.maxHeight).toBe('')
+    invalid.unmount()
   })
 
   it('renders a div view', () => {
@@ -201,7 +212,7 @@ describe('Scrollbar', () => {
     await wrapper.vm.$nextTick()
 
     const verticalThumb = wrapper.get('.w-scrollbar__bar.is-vertical .w-scrollbar__thumb')
-    const isDisplayed = () => !verticalThumb.attributes('style')?.includes('display: none')
+    const isDisplayed = () => verticalThumb.classes('is-visible')
     expect(isDisplayed()).toBe(false)
 
     await wrapper.trigger('mouseenter')
@@ -225,7 +236,7 @@ describe('Scrollbar', () => {
     await wrapper.vm.$nextTick()
 
     const verticalThumb = wrapper.get('.w-scrollbar__bar.is-vertical .w-scrollbar__thumb')
-    const isDisplayed = () => !verticalThumb.attributes('style')?.includes('display: none')
+    const isDisplayed = () => verticalThumb.classes('is-visible')
     expect(isDisplayed()).toBe(true)
 
     await wrapper.trigger('mouseenter')

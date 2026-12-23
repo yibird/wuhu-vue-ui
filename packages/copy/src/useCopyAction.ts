@@ -49,7 +49,11 @@ export function useCopyAction(options: UseCopyActionOptions) {
   function fail(nextError: Error): false {
     reset()
     localError.value = nextError
-    options.onError?.(nextError)
+    try {
+      options.onError?.(nextError)
+    } catch {
+      // Ignore consumer callback errors so async copy actions settle cleanly.
+    }
     return false
   }
 

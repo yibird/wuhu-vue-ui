@@ -328,13 +328,15 @@ describe('imperative loading', () => {
   })
 
   it('closes and destroys an instance that never opened', async () => {
-    const instance = createLoading({ open: false })
+    const onClose = vi.fn()
+    const instance = createLoading({ open: false, onClose })
     await nextTick()
     expect(document.body.querySelector('.w-loading')).toBeNull()
 
     instance.close()
     await settleTransition()
 
+    expect(onClose).toHaveBeenCalledOnce()
     expect(document.body.querySelector('[data-w-loading]')).toBeNull()
     expect(() => instance.update({ title: 'ignored' })).not.toThrow()
   })

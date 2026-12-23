@@ -164,6 +164,12 @@ describe('Ellipsis', () => {
 
     expect(wrapper.classes()).not.toContain('is-expanded')
     expect(wrapper.get('.w-ellipsis__content').classes()).not.toContain('is-expanded')
+
+    await mockOverflow(wrapper)
+    await wrapper.get('.w-ellipsis__action').trigger('click')
+    expect(wrapper.emitted('update:expanded')?.[0]).toEqual([true])
+    expect(wrapper.emitted('expand')).toHaveLength(1)
+    expect(wrapper.classes()).not.toContain('is-expanded')
     wrapper.unmount()
   })
 

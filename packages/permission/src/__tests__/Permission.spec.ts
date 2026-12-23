@@ -350,4 +350,43 @@ describe('vPermission', () => {
 
     wrapper.unmount()
   })
+
+  it('reveals SSR-hidden elements when permission is subsequently granted', async () => {
+    const granted = ref<string[]>([])
+    const ssrProps = vPermission.getSSRProps?.(
+      { value: 'admin', instance: null } as Parameters<
+        NonNullable<typeof vPermission.getSSRProps>
+      >[0],
+      null as never,
+    )
+    expect(ssrProps).toMatchObject({ style: { display: 'none' } })
+
+    const Child = defineComponent({
+      setup() {
+        return () =>
+          withDirectives(h('div', { class: 'ssr-target', ...ssrProps }, '内容'), [
+            [vPermission, 'admin'],
+          ])
+      },
+    })
+
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          setPermissions(granted)
+          return () => h(Child)
+        },
+      }),
+    )
+
+    const target = wrapper.get('.ssr-target').element as HTMLElement
+    expect(target.style.display).toBe('none')
+
+    granted.value = ['admin']
+    await nextTick()
+    expect(target.style.display).toBe('')
+    expect(target.hasAttribute('data-w-permission-ssr-hidden')).toBe(false)
+
+    wrapper.unmount()
+  })
 })

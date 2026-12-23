@@ -128,9 +128,10 @@ const UNITLESS_PROPERTIES = new Set([
 ])
 
 function styleValueToCss(key: string, value: unknown): string {
+  if (key.startsWith('--')) return String(value)
   if (typeof value !== 'number') return String(value)
 
-  const property = key.startsWith('--') ? key : hyphenate(key)
+  const property = hyphenate(key)
   return UNITLESS_PROPERTIES.has(property) ? String(value) : `${value}px`
 }
 
