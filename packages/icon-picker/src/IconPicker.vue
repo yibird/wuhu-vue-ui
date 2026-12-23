@@ -63,7 +63,7 @@ const focusedKey = ref<string | null>(null)
 const scrollRef = shallowRef<HTMLElement>()
 const groupsRef = shallowRef<HTMLElement>()
 const viewportWidth = ref(0)
-const indicatorRect = ref<{ top: number; height: number } | null>(null)
+const indicatorRect = ref<{ top: number; height: number; baseHeight: number } | null>(null)
 const indicatorAnimated = ref(false)
 
 let resizeObserver: ResizeObserver | undefined
@@ -222,9 +222,10 @@ function selectGroup(key: string | null) {
 const indicatorStyle = computed<CSSProperties | null>(() => {
   const rect = indicatorRect.value
   if (!rect) return null
+  const scaleY = rect.baseHeight > 0 ? rect.height / rect.baseHeight : 1
   return {
-    transform: `translateY(${rect.top}px)`,
-    height: `${rect.height}px`,
+    height: `${rect.baseHeight}px`,
+    transform: `translateY(${rect.top}px) scaleY(${scaleY})`,
   }
 })
 
@@ -236,21 +237,39 @@ function updateGroupIndicator(animate = true) {
     indicatorRect.value = null
     return
   }
+  const baseHeight = indicatorRect.value?.baseHeight ?? active.offsetHeight
   indicatorAnimated.value = animate && indicatorRect.value !== null
   indicatorRect.value = {
     top: active.offsetTop,
     height: active.offsetHeight,
+    baseHeight,
   }
 }
 
 const tabbableKey = computed(() => {
   const items = filteredItems.value
   if (items.length === 0) return null
+  let candidate: string | null = null
   if (focusedKey.value && items.some((item) => item.key === focusedKey.value)) {
-    return focusedKey.value
+    candidate = focusedKey.value
+  } else {
+    const selectedInView = items.find((item) => selectedKeys.value.has(item.key))
+    candidate = selectedInView?.key ?? items[0]?.key ?? null
   }
-  const selectedInView = items.find((item) => selectedKeys.value.has(item.key))
-  return selectedInView?.key ?? items[0]?.key ?? null
+  const rows = virtualRows.value
+  if (rows.length === 0) return candidate
+  if (candidate !== null) {
+    for (const row of rows) {
+      if (rowItems(row.index).some((item) => item.key === candidate)) {
+        return candidate
+      }
+    }
+  }
+  for (const row of rows) {
+    const first = rowItems(row.index)[0]
+    if (first) return first.key
+  }
+  return candidate
 })
 
 /**
@@ -421,23 +440,25 @@ onBeforeUnmount(() => {
           autocomplete="off"
           spellcheck="false"
         />
-        <button
-          v-if="query && !disabled"
-          type="button"
-          class="w-icon-picker__search-clear"
-          :disabled="disabled"
-          :aria-label="clearSearchLabel"
-          @click="query = ''"
-        >
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="m4 4 8 8M12 4l-8 8"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
+        <Transition name="w-icon-picker-clear">
+          <button
+            v-if="query && !disabled"
+            type="button"
+            class="w-icon-picker__search-clear"
+            :disabled="disabled"
+            :aria-label="clearSearchLabel"
+            @click="query = ''"
+          >
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="m4 4 8 8M12 4l-8 8"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </Transition>
       </div>
     </div>
 

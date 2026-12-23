@@ -9,7 +9,10 @@ let previousOverflow = ''
 export function lockBodyScroll(): void {
   if (typeof document === 'undefined') return
 
-  if (lockCount === 0) previousOverflow = document.body.style.overflow
+  if (lockCount === 0) {
+    previousOverflow = document.body.style.overflow
+    document.body.classList.add('w-tiptap-editor-fullscreen')
+  }
   lockCount += 1
   document.body.style.overflow = 'hidden'
 }
@@ -18,5 +21,8 @@ export function unlockBodyScroll(): void {
   if (typeof document === 'undefined' || lockCount === 0) return
 
   lockCount -= 1
-  if (lockCount === 0) document.body.style.overflow = previousOverflow
+  if (lockCount === 0) {
+    document.body.style.overflow = previousOverflow
+    document.body.classList.remove('w-tiptap-editor-fullscreen')
+  }
 }

@@ -51,3 +51,20 @@ export function computeFloatingPosition(
 
   return { x: Math.round(x), y: Math.round(y), placement }
 }
+
+/**
+ * Resolves a scoped theme (`dark` / `light`) from the nearest themed ancestor
+ * inside `document.body` so teleported menus inherit scoped themes.
+ */
+export function resolveScopedTheme(
+  element: Element | null | undefined,
+): 'dark' | 'light' | undefined {
+  if (typeof document === 'undefined' || !element) return undefined
+  const scoped = element.closest('[data-w-theme], [data-theme], .dark')
+  if (!scoped || scoped === document.documentElement || scoped === document.body) return undefined
+
+  const attr = scoped.getAttribute('data-w-theme') ?? scoped.getAttribute('data-theme')
+  if (attr === 'dark' || attr === 'light') return attr
+  if (scoped.classList.contains('dark')) return 'dark'
+  return undefined
+}

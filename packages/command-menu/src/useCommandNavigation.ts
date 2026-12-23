@@ -78,6 +78,11 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
   function handleItemHover(item: CommandMenuItem) {
     if (isItemDisabled(item)) {
       hoveredKey.value = null
+      if (highlightFromHover) {
+        highlightIndex.value = null
+        highlightFromHover = false
+      }
+      syncSlidingHighlight()
       return
     }
 

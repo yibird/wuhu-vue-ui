@@ -4,6 +4,7 @@ import { BubbleMenu } from '@tiptap/vue-3/menus'
 import { vTooltip } from '@wuhu-vue-ui/tooltip'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ToolbarIcon from './ToolbarIcon.vue'
+import { resolveScopedTheme } from './floating'
 import type { ToolbarIconName } from './icons'
 import type { TiptapEditorLabels } from './types'
 
@@ -14,8 +15,14 @@ const props = defineProps<{
 }>()
 
 const revision = ref(0)
+const scopedTheme = ref<'dark' | 'light' | undefined>(undefined)
 let refreshScheduled = false
 let unmounted = false
+
+function syncTheme() {
+  if (props.editor.isDestroyed) return
+  scopedTheme.value = resolveScopedTheme(props.editor.view.dom)
+}
 
 function refresh() {
   if (
@@ -32,6 +39,7 @@ function refresh() {
   queueMicrotask(() => {
     refreshScheduled = false
     if (unmounted || props.editor.isDestroyed) return
+    syncTheme()
     if (!props.suppressed && props.editor.isActive('table')) {
       revision.value += 1
     }
@@ -39,14 +47,17 @@ function refresh() {
 }
 
 onMounted(() => {
+  syncTheme()
   props.editor.on('transaction', refresh)
   props.editor.on('selectionUpdate', refresh)
+  props.editor.on('update', refresh)
 })
 
 onBeforeUnmount(() => {
   unmounted = true
   props.editor.off('transaction', refresh)
   props.editor.off('selectionUpdate', refresh)
+  props.editor.off('update', refresh)
 })
 
 interface TableAction {
@@ -154,29 +165,35 @@ const actionGroups = computed<TableAction[][]>(() => {
 })
 
 function shouldShow() {
+  syncTheme()
   return !props.suppressed && props.editor.isEditable && props.editor.isActive('table')
 }
 
 function appendToBody(): HTMLElement {
   return document.body
 }
+
+const bubbleOptions = {
+  placement: 'top-start' as const,
+  offset: 8,
+  flip: { fallbackPlacements: ['bottom-start' as const] },
+  shift: { padding: 8 },
+  scrollTarget: props.editor.isDestroyed ? undefined : (props.editor.view.dom as HTMLElement),
+}
 </script>
 
 <template>
   <BubbleMenu
+    class="w-tiptap-editor__table-menu-wrapper"
     :editor="editor"
     :should-show="shouldShow"
     :append-to="appendToBody"
-    :options="{
-      placement: 'top-start',
-      offset: 8,
-      flip: { fallbackPlacements: ['bottom-start'] },
-      shift: { padding: 8 },
-    }"
+    :options="bubbleOptions"
   >
     <div
       v-show="!suppressed"
       class="w-tiptap-editor__table-menu"
+      :data-w-theme="scopedTheme"
       role="toolbar"
       :aria-label="labels.table"
     >

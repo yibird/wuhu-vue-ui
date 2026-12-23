@@ -208,12 +208,13 @@ describe('Dock', () => {
     expect(farthest).toBeLessThan(nearest)
 
     const wraps = wrapper.findAll('.w-dock__item-wrap')
-    const wrapWidth = (index: number) => {
-      const match = /width:\s*([\d.]+)px/.exec(wraps[index]?.attributes('style') ?? '')
-      return Number(match?.[1] ?? 0)
+    const translateXOf = (index: number) => {
+      const match = /translate3d\((-?[\d.]+)px/.exec(wraps[index]?.attributes('style') ?? '')
+      return match ? Number(match[1]) : 0
     }
-    expect(wrapWidth(1)).toBeGreaterThan(48)
-    expect(wrapWidth(1)).toBeGreaterThan(wrapWidth(0))
+    expect(wraps[1]?.attributes('style') ?? '').not.toContain('width:')
+    expect(translateXOf(0)).toBeLessThan(0)
+    expect(translateXOf(2)).toBeGreaterThan(translateXOf(1))
 
     wrapper.unmount()
   })

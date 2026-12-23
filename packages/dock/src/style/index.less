@@ -13,24 +13,36 @@
 .w-dock {
   --w-dock-size: 48px;
   --w-dock-gap: 8px;
+  --w-dock-expand: 0px;
 
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--w-dock-gap);
-  background: var(--w-dock-color-surface-elevated);
-  border: 1px solid var(--w-dock-color-border);
   border-radius: var(--w-dock-radius-xl);
-  box-shadow: var(--w-dock-shadow-lg);
   font-family: var(--w-dock-font-family);
   user-select: none;
   touch-action: manipulation;
 
-  /* Frosted glass when the platform supports it; the opaque surface above is
-     the fallback. */
-  @supports (backdrop-filter: blur(1px)) {
-    background: color-mix(in srgb, var(--w-dock-color-surface-elevated) 82%, transparent);
-    backdrop-filter: blur(20px) saturate(180%);
+  /*
+   * The frosted glass surface lives on a pseudo-element so the shelf expands
+   * smoothly via inset offsets without distorting border-radius or forcing
+   * layout reflow on child items.
+   */
+  &::before {
+    position: absolute;
+    z-index: -1;
+    border: 1px solid var(--w-dock-color-border);
+    border-radius: inherit;
+    background: var(--w-dock-color-surface-elevated);
+    box-shadow: var(--w-dock-shadow-lg);
+    content: '';
+    pointer-events: none;
+
+    @supports (backdrop-filter: blur(1px)) {
+      background: color-mix(in srgb, var(--w-dock-color-surface-elevated) 82%, transparent);
+      backdrop-filter: blur(20px) saturate(180%);
+    }
   }
 
   /*
@@ -45,6 +57,13 @@
     left: 50%;
     flex-direction: row;
     transform: translateX(-50%);
+
+    &::before {
+      top: 0;
+      right: calc(var(--w-dock-expand, 0px) * -0.5);
+      bottom: 0;
+      left: calc(var(--w-dock-expand, 0px) * -0.5);
+    }
   }
 
   &--bottom {
@@ -60,6 +79,13 @@
     top: 50%;
     flex-direction: column;
     transform: translateY(-50%);
+
+    &::before {
+      top: calc(var(--w-dock-expand, 0px) * -0.5);
+      right: 0;
+      bottom: calc(var(--w-dock-expand, 0px) * -0.5);
+      left: 0;
+    }
   }
 
   &--left {
@@ -73,7 +99,9 @@
 
 .w-dock__item-wrap {
   display: flex;
-  flex: none;
+  flex: 0 0 var(--w-dock-size, 48px);
+  width: var(--w-dock-size, 48px);
+  height: var(--w-dock-size, 48px);
   align-items: center;
   justify-content: center;
 }
@@ -103,6 +131,10 @@
   appearance: none;
 
   &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible .w-dock__inner {
     outline: var(--w-dock-focus-ring-width) solid var(--w-dock-focus-ring-color);
     outline-offset: 2px;
   }
@@ -115,6 +147,7 @@
 }
 
 .w-dock__inner {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -123,21 +156,36 @@
   border-radius: inherit;
   transition:
     background-color var(--w-dock-duration-fast) ease,
-    color var(--w-dock-duration-fast) ease,
-    box-shadow var(--w-dock-duration-fast) ease;
+    color var(--w-dock-duration-fast) ease;
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    border: 1px solid color-mix(in srgb, var(--w-dock-color-primary) 8%, transparent);
+    border-radius: inherit;
+    content: '';
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--w-dock-duration-fast) ease;
+  }
 }
 
 .w-dock__item:hover .w-dock__inner,
 .w-dock__item.is-active .w-dock__inner {
   background: var(--w-dock-color-primary-soft);
   color: var(--w-dock-color-primary);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--w-dock-color-primary) 8%, transparent);
+
+  &::after {
+    opacity: 1;
+  }
 }
 
 /*
  * Promote icons to compositor layers only while the spring loop is actively
  * animating so resting icons stay crisp and avoid idle layer memory.
  */
+.w-dock.is-magnifying .w-dock__item-wrap,
+.w-dock.is-magnifying .w-dock__separator,
 .w-dock.is-magnifying .w-dock__inner {
   will-change: transform;
 }

@@ -56,6 +56,8 @@
     font-size: var(--w-code-editor-font-size-xs);
     letter-spacing: -0.004em;
     text-align: center;
+    animation: w-code-editor-fade-in var(--w-code-editor-duration-fast, 120ms)
+      var(--w-code-editor-easing-standard);
   }
 
   &__error {
@@ -114,8 +116,16 @@
   }
 }
 
+@keyframes w-code-editor-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .w-code-editor__spinner {
+  .w-code-editor__spinner,
+  .w-code-editor__loading,
+  .w-code-editor__error {
     animation: none;
   }
 

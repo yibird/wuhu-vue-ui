@@ -173,12 +173,11 @@
     z-index: 0;
     border-radius: var(--w-icon-picker-radius-md);
     background: var(--w-icon-picker-color-selected);
+    transform-origin: top;
     pointer-events: none;
 
     &.is-animated {
-      transition:
-        transform 260ms var(--w-icon-picker-easing-emphasized),
-        height 260ms var(--w-icon-picker-easing-emphasized);
+      transition: transform 260ms var(--w-icon-picker-easing-emphasized);
     }
   }
 
@@ -330,6 +329,7 @@
     padding: 8px;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding: 6px;
     scrollbar-width: thin;
     scrollbar-color: var(--w-icon-picker-scrollbar-thumb) transparent;
   }
@@ -371,7 +371,6 @@
       background-color var(--w-icon-picker-duration-fast) var(--w-icon-picker-easing-standard),
       border-color var(--w-icon-picker-duration-fast) var(--w-icon-picker-easing-standard),
       color var(--w-icon-picker-duration-fast) var(--w-icon-picker-easing-standard),
-      box-shadow var(--w-icon-picker-duration-fast) var(--w-icon-picker-easing-standard),
       transform var(--w-icon-picker-duration-press) var(--w-icon-picker-easing-standard);
 
     &:hover:not(:disabled) {
@@ -388,12 +387,11 @@
       border-color: var(--w-icon-picker-color-primary);
       background: var(--w-icon-picker-color-primary-soft);
       color: var(--w-icon-picker-color-primary);
-      box-shadow: 0 0 0 2px var(--w-icon-picker-color-primary-soft);
     }
 
     &:focus-visible {
       outline: var(--w-icon-picker-focus-ring-width) solid var(--w-icon-picker-focus-ring-color);
-      outline-offset: 1px;
+      outline-offset: -2px;
     }
 
     &:disabled {
@@ -486,7 +484,22 @@
   }
 }
 
+.w-icon-picker-clear-enter-active,
+.w-icon-picker-clear-leave-active {
+  transition:
+    opacity var(--w-icon-picker-duration-fast) var(--w-icon-picker-easing-standard),
+    transform var(--w-icon-picker-duration-fast) var(--w-icon-picker-easing-emphasized);
+}
+
+.w-icon-picker-clear-enter-from,
+.w-icon-picker-clear-leave-to {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .w-icon-picker-clear-enter-active,
+  .w-icon-picker-clear-leave-active,
   .w-icon-picker__search,
   .w-icon-picker__search-clear,
   .w-icon-picker__item,

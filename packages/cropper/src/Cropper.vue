@@ -241,7 +241,11 @@ async function initialize(): Promise<void> {
     bindEvents()
 
     const image = imageRef.value
-    if (!image) return
+    if (!image) {
+      destroy()
+      emit('error', new Error('Failed to initialize cropper image'))
+      return
+    }
 
     let loadedSrc = initialSrc
     while (true) {

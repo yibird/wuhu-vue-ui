@@ -115,9 +115,15 @@ function syncInheritedTheme(target: HTMLElement | null) {
     inheritedTheme.value = undefined
     return
   }
-  const themed = target?.closest('[data-w-theme]')
+  const themed = target?.closest('[data-w-theme], [data-theme], .dark')
   if (themed && themed !== document.documentElement) {
-    inheritedTheme.value = themed.getAttribute('data-w-theme') ?? undefined
+    if (themed.hasAttribute('data-w-theme')) {
+      inheritedTheme.value = themed.getAttribute('data-w-theme') ?? undefined
+    } else if (themed.hasAttribute('data-theme')) {
+      inheritedTheme.value = themed.getAttribute('data-theme') ?? undefined
+    } else if (themed.classList.contains('dark')) {
+      inheritedTheme.value = 'dark'
+    }
     return
   }
   inheritedTheme.value = undefined
@@ -225,8 +231,20 @@ function replayOpenAnimation() {
   const menu = menuRef.value
   if (!menu) return
   menu.classList.remove('w-context-menu--reopen')
-  void menu.offsetWidth
   menu.classList.add('w-context-menu--reopen')
+  if (typeof menu.getAnimations === 'function') {
+    for (const animation of menu.getAnimations()) {
+      animation.cancel()
+      animation.play()
+    }
+    return
+  }
+  requestAnimationFrame(() => {
+    if (menu === menuRef.value) {
+      menu.classList.remove('w-context-menu--reopen')
+      menu.classList.add('w-context-menu--reopen')
+    }
+  })
 }
 
 function handleAnimationEnd(event: AnimationEvent) {
@@ -245,7 +263,7 @@ function scheduleOpen(replay = false) {
   }
   const id = ++runId
   nextTick(() => {
-    if (unmounted || id !== runId || !isOpen.value) return
+    if (unmounted || id !== runId || !shouldRender.value) return
     if (!triggerEl.value) triggerEl.value = getActiveElement()
     syncInheritedTheme(triggerEl.value)
     clampPosition()
@@ -344,7 +362,7 @@ defineExpose<ContextMenuExpose>({
         :data-w-theme="inheritedTheme"
         role="menu"
         aria-orientation="vertical"
-        :aria-activedescendant="tree.activeItemId.value"
+        :aria-activedescendant="tree.activeItemIdAt(0)"
         tabindex="-1"
         @animationend="handleAnimationEnd"
         @keydown="handleKeydown"
@@ -391,6 +409,7 @@ defineExpose<ContextMenuExpose>({
           role="menu"
           aria-orientation="vertical"
           :aria-label="submenu.label"
+          :aria-activedescendant="tree.activeItemIdAt(depth + 1)"
           tabindex="-1"
           @keydown="handleKeydown"
           @pointerenter="tree.handlePanelPointerEnter(depth + 1)"

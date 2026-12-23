@@ -384,6 +384,7 @@ function leaveOpen(reason: CommandMenuCloseReason) {
   }
   runId += 1
   query.value = ''
+  composing.value = false
   resetNavigation()
   emit('close', reason)
 
@@ -471,6 +472,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unmounted = true
   runId += 1
+  composing.value = false
   triggerEl.value = null
   syncKeydownListener(false)
   if (scrollLocked) {

@@ -369,6 +369,8 @@ export function useRadialMenu(
   }
 
   function resetOpenState() {
+    invalidateWheelCenter()
+    syncRectInvalidation(false)
     drillDirection.value = null
     drillStack.value = []
     activeIndex.value = -1
@@ -533,7 +535,20 @@ export function useRadialMenu(
 
   function handleKeydown(event: KeyboardEvent) {
     if (!isVisible.value) return
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
     if (event.metaKey || event.ctrlKey || event.altKey) return
+
+    if (!props.inline && event.target instanceof HTMLElement) {
+      const isInsideWheel = Boolean(wheelRef.value?.contains(event.target))
+      if (
+        !isInsideWheel &&
+        event.target.closest(
+          'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+        )
+      ) {
+        return
+      }
+    }
 
     const key = event.key
 
@@ -663,9 +678,9 @@ export function useRadialMenu(
       if (props.inline) return
       if (next && !prev) {
         const fallbackX =
-          position.value.x || (typeof window !== 'undefined' ? window.innerWidth / 2 : 0)
+          position.value.x ?? (typeof window !== 'undefined' ? window.innerWidth / 2 : 0)
         const fallbackY =
-          position.value.y || (typeof window !== 'undefined' ? window.innerHeight / 2 : 0)
+          position.value.y ?? (typeof window !== 'undefined' ? window.innerHeight / 2 : 0)
         position.value = clampPosition(props.x ?? fallbackX, props.y ?? fallbackY)
         if (props.defaultActiveKey !== undefined) {
           syncDefaultActive()

@@ -167,7 +167,7 @@ function getContainingBlock(element: HTMLElement): HTMLElement {
       (style.scale && style.scale !== 'none') ||
       (style.rotate && style.rotate !== 'none') ||
       (style.backdropFilter && style.backdropFilter !== 'none') ||
-      (style.contain !== '' && style.contain !== 'none')
+      /\b(layout|paint|strict|content)\b/.test(style.contain)
     ) {
       containingBlockCache.set(start, parent)
       return parent

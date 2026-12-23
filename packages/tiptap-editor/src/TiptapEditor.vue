@@ -38,7 +38,8 @@ const emit = defineEmits<TiptapEditorEmits>()
 defineSlots<TiptapEditorSlots>()
 
 const labels = computed(() => ({ ...defaultTiptapEditorLabels, ...props.labels }))
-const editable = computed(() => props.editable && !props.disabled)
+const editorEditable = ref(props.editable && !props.disabled)
+const editable = computed(() => props.editable && !props.disabled && editorEditable.value)
 // Bare `preview` attributes arrive as an empty string in template compilations;
 // only an explicit `false` should disable the pane.
 const previewVisible = ref(props.preview !== false)
@@ -96,13 +97,20 @@ function handleSplitterPointerDown(event: PointerEvent) {
     splitCleanup?.()
   }
 
+  const onWindowBlur = () => {
+    splitCleanup?.()
+  }
+
   splitCleanup?.()
+  const prevUserSelect = document.body.style.userSelect
+  const prevCursor = document.body.style.cursor
   splitCleanup = () => {
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', stop)
     window.removeEventListener('pointercancel', stop)
-    document.body.style.userSelect = ''
-    document.body.style.cursor = ''
+    window.removeEventListener('blur', onWindowBlur)
+    document.body.style.userSelect = prevUserSelect
+    document.body.style.cursor = prevCursor
     splitCleanup = undefined
   }
 
@@ -111,6 +119,7 @@ function handleSplitterPointerDown(event: PointerEvent) {
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', stop)
   window.addEventListener('pointercancel', stop)
+  window.addEventListener('blur', onWindowBlur)
 }
 
 function handleSplitterKeydown(event: KeyboardEvent) {
@@ -231,15 +240,40 @@ async function performUpload(file: File, signal: AbortSignal): Promise<string> {
   return readFileAsDataUrl(file, signal)
 }
 
+function linkAbortSignals(
+  a: AbortSignal,
+  b?: AbortSignal,
+): { signal: AbortSignal; cleanup: () => void } {
+  if (!b) return { signal: a, cleanup: () => {} }
+  if (a.aborted || b.aborted) {
+    const controller = new AbortController()
+    controller.abort()
+    return { signal: controller.signal, cleanup: () => {} }
+  }
+  const controller = new AbortController()
+  const onAbort = () => controller.abort()
+  a.addEventListener('abort', onAbort, { once: true })
+  b.addEventListener('abort', onAbort, { once: true })
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      a.removeEventListener('abort', onAbort)
+      b.removeEventListener('abort', onAbort)
+    },
+  }
+}
+
 /** Tracks progress and emits lifecycle events around a single upload. */
-async function runUpload(file: File): Promise<string> {
+async function runUpload(file: File, signal?: AbortSignal): Promise<string> {
   emit('image-upload-start', file)
   uploadingCount.value += 1
+  const linked = linkAbortSignals(uploadController.signal, signal)
   try {
-    const url = await performUpload(file, uploadController.signal)
-    if (!disposed) emit('image-upload-success', url, file)
+    const url = await performUpload(file, linked.signal)
+    if (!disposed && !linked.signal.aborted) emit('image-upload-success', url, file)
     return url
   } finally {
+    linked.cleanup()
     uploadingCount.value = Math.max(0, uploadingCount.value - 1)
   }
 }
@@ -282,6 +316,7 @@ async function insertImageFiles(files: File[], position?: number): Promise<void>
   try {
     // Keep uploads bounded so dropping a large batch does not saturate the network.
     for (let index = 0; index < files.length; index += 3) {
+      if (disposed || !editable.value) break
       const batch = files.slice(index, index + 3)
       results.push(...(await Promise.allSettled(batch.map((file) => runUpload(file)))))
     }
@@ -394,9 +429,14 @@ function onDropEnd() {
   dragging.value = false
 }
 
+function syncEditorEditable(instance: CoreEditor | undefined = editor.value) {
+  if (!instance || instance.isDestroyed) return
+  editorEditable.value = instance.isEditable
+}
+
 const editor = useEditor({
   content: props.value,
-  editable: editable.value,
+  editable: props.editable && !props.disabled,
   extensions: createTiptapExtensions(() => props.placeholder, props.extensions),
   editorProps: {
     attributes: {
@@ -426,12 +466,17 @@ const editor = useEditor({
     },
   },
   onCreate: ({ editor: instance }) => {
+    syncEditorEditable(instance)
     updateStats(instance)
     syncAria()
     if (previewEnabled.value) previewHtml.value = instance.getHTML()
     emit('ready', instance)
   },
+  onTransaction: ({ editor: instance }) => {
+    syncEditorEditable(instance)
+  },
   onUpdate: ({ editor: instance }) => {
+    syncEditorEditable(instance)
     scheduleStats(instance)
     const html = instance.getHTML()
     lastEmittedHtml = html
@@ -501,14 +546,21 @@ watch(
     if (next === instance.getHTML() || (!next && instance.isEmpty)) return
     lastEmittedHtml = next
     instance.commands.setContent(next, { emitUpdate: false })
-    if (previewEnabled.value) previewHtml.value = instance.getHTML()
+    if (previewEnabled.value) {
+      cancelPreviewFrame()
+      previewHtml.value = instance.getHTML()
+    }
     updateStats(instance)
   },
 )
 
-watch(editable, (value) => {
-  editor.value?.setEditable(value)
-})
+watch(
+  () => props.editable && !props.disabled,
+  (value) => {
+    editorEditable.value = value
+    editor.value?.setEditable(value)
+  },
+)
 
 watch([() => props.editable, () => props.disabled], syncAria)
 
@@ -557,12 +609,14 @@ defineExpose<TiptapEditorExpose>({
   clearContent: (emitUpdate = true) => {
     lastEmittedHtml = null
     editor.value?.commands.clearContent(emitUpdate)
+    cancelPreviewFrame()
     previewHtml.value = editor.value?.getHTML() ?? ''
     updateStats()
   },
   setContent: (content, emitUpdate = false) => {
     lastEmittedHtml = null
     editor.value?.commands.setContent(content, { emitUpdate })
+    cancelPreviewFrame()
     previewHtml.value = editor.value?.getHTML() ?? ''
     updateStats()
   },

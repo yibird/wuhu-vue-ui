@@ -200,6 +200,9 @@
     background: transparent;
     color: var(--w-tiptap-editor-muted, #64748b);
     cursor: pointer;
+    transition:
+      color var(--w-tiptap-editor-duration-fast) var(--w-tiptap-editor-easing-standard),
+      background-color var(--w-tiptap-editor-duration-fast) var(--w-tiptap-editor-easing-standard);
 
     &:hover:not(:disabled),
     &.is-open:not(:disabled) {
@@ -283,6 +286,7 @@
     padding: 8px 10px;
     background: var(--w-tiptap-editor-surface, #ffffff);
     border-top: 1px solid var(--w-tiptap-editor-border-subtle, #e9eef5);
+    animation: w-tiptap-editor-slide-down 130ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   &__link-form {
@@ -499,6 +503,7 @@
     pointer-events: none;
     background: var(--w-tiptap-editor-status-bg, rgba(15, 23, 42, 0.94));
     border-radius: var(--w-tiptap-editor-radius-full);
+    animation: w-tiptap-editor-pop-up 130ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   &__dropzone {
@@ -514,6 +519,7 @@
     background: var(--w-tiptap-editor-focus-soft, rgba(90, 84, 249, 0.1));
     border: 2px dashed var(--w-tiptap-editor-focus-color, #5a54f9);
     border-radius: var(--w-tiptap-editor-radius, 8px);
+    animation: w-tiptap-editor-fade-in 130ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   &.is-fullscreen {
@@ -549,6 +555,9 @@
     overflow-y: auto;
     overflow-wrap: anywhere;
     outline: none;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--w-tiptap-editor-text, #0f172a) 20%, transparent)
+      transparent;
 
     &::selection,
     *::selection {
@@ -804,6 +813,7 @@
 @media (max-width: 720px) {
   .w-tiptap-editor__body.is-preview {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .w-tiptap-editor__preview {
@@ -830,6 +840,13 @@
   color: var(--w-tiptap-editor-text, #0f172a);
   font-family: var(--w-tiptap-editor-font-family);
   font-size: var(--w-tiptap-editor-font-size-sm, 13px);
+  transform-origin: top center;
+  animation: w-tiptap-editor-pop-down 130ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  &[data-placement='top'] {
+    transform-origin: bottom center;
+    animation-name: w-tiptap-editor-pop-up;
+  }
 
   *,
   *::before,
@@ -846,6 +863,9 @@
   max-height: 280px;
   padding: 5px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--w-tiptap-editor-text, #0f172a) 20%, transparent)
+    transparent;
 
   &--font {
     min-width: 164px;
@@ -985,6 +1005,9 @@
   font-size: 11.5px;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    color var(--w-tiptap-editor-duration-fast) var(--w-tiptap-editor-easing-standard),
+    background-color var(--w-tiptap-editor-duration-fast) var(--w-tiptap-editor-easing-standard);
 
   &:hover {
     background: var(--w-tiptap-editor-tool-hover, #eef2f6);
@@ -1085,7 +1108,16 @@
   }
 }
 
+.w-tiptap-editor-fullscreen .w-tooltip {
+  --w-tooltip-z-index: 2050;
+  z-index: 2050;
+}
+
 /* Compact single-row icon bubble menu for table operations. */
+.w-tiptap-editor__table-menu-wrapper {
+  z-index: var(--w-tiptap-editor-z-floating, 2010);
+}
+
 .w-tiptap-editor__table-menu {
   display: inline-flex;
   align-items: center;
@@ -1096,7 +1128,8 @@
   border-radius: 9px;
   background: var(--w-tiptap-editor-surface, #ffffff);
   box-shadow: var(--w-tiptap-editor-shadow-md);
-  z-index: var(--w-tiptap-editor-z-floating, 2010);
+  transform-origin: bottom left;
+  animation: w-tiptap-editor-pop-up 130ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .w-tiptap-editor__table-menu-group {
@@ -1144,6 +1177,62 @@
   &:disabled {
     cursor: not-allowed;
     opacity: 0.35;
+  }
+}
+
+/* Legacy WebKit scrollbar fallback gated so standard scrollbar-color is never suppressed. */
+@supports not (scrollbar-color: auto) {
+  .w-tiptap-editor__prosemirror,
+  .w-tiptap-editor__dropdown-list {
+    scrollbar-width: auto;
+
+    &::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--w-tiptap-editor-text, #0f172a) 20%, transparent);
+      background-clip: padding-box;
+
+      &:hover {
+        background: color-mix(in srgb, var(--w-tiptap-editor-text, #0f172a) 32%, transparent);
+        background-clip: padding-box;
+      }
+    }
+  }
+}
+
+@keyframes w-tiptap-editor-pop-down {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+  }
+}
+
+@keyframes w-tiptap-editor-pop-up {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+}
+
+@keyframes w-tiptap-editor-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes w-tiptap-editor-fade-in {
+  from {
+    opacity: 0;
   }
 }
 

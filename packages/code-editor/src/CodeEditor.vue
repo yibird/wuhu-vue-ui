@@ -112,6 +112,45 @@ function applyTheme() {
   monacoApi?.editor.setTheme(resolvedTheme())
 }
 
+let themeObserver: MutationObserver | null = null
+let colorSchemeQuery: MediaQueryList | null = null
+
+function handleSystemThemeChange() {
+  if (props.theme === 'auto' && themeOverride === null) applyTheme()
+}
+
+function stopThemeObservers() {
+  themeObserver?.disconnect()
+  themeObserver = null
+  colorSchemeQuery?.removeEventListener?.('change', handleSystemThemeChange)
+  colorSchemeQuery = null
+}
+
+function syncThemeObservers() {
+  stopThemeObservers()
+  if (props.theme !== 'auto' || typeof window === 'undefined') return
+
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+    themeObserver = new MutationObserver(handleSystemThemeChange)
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-w-theme'],
+    })
+    const scoped = rootRef.value?.closest('[data-w-theme]')
+    if (scoped && scoped !== document.documentElement) {
+      themeObserver.observe(scoped, {
+        attributes: true,
+        attributeFilter: ['data-w-theme'],
+      })
+    }
+  }
+
+  if (typeof window.matchMedia === 'function') {
+    colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    colorSchemeQuery.addEventListener?.('change', handleSystemThemeChange)
+  }
+}
+
 function toError(cause: unknown): Error {
   return cause instanceof Error ? cause : new Error(String(cause))
 }
@@ -310,6 +349,7 @@ watch(
   () => {
     themeOverride = null
     applyTheme()
+    syncThemeObservers()
   },
 )
 
@@ -400,12 +440,14 @@ watch(
 )
 
 onMounted(() => {
+  syncThemeObservers()
   void load()
 })
 
 onBeforeUnmount(() => {
   destroyed = true
   loadToken += 1
+  stopThemeObservers()
   disposeInstance()
   monacoApi = null
 })

@@ -394,16 +394,21 @@ function focusOpenPanel() {
   ;(current ?? first)?.focus({ preventScroll: true })
 }
 
+function focusPanelContainer() {
+  panelRef.value?.focus({ preventScroll: true })
+}
+
 function open(itemId: string, focusPanel = true) {
   const item = props.items.find((candidate) => candidate.id === itemId)
   if (!item || item.options.length === 0) return
 
   if (openId.value === itemId) {
     if (focusPanel) focusOpenPanel()
+    else focusPanelContainer()
     return
   }
 
-  setOpenState(itemId, focusPanel ? focusOpenPanel : undefined)
+  setOpenState(itemId, focusPanel ? focusOpenPanel : focusPanelContainer)
 }
 
 function close(focusBack = true) {
@@ -543,6 +548,7 @@ defineExpose<NotchExpose>({
           :style="props.styles?.panel"
           role="listbox"
           :aria-label="openItem.label"
+          tabindex="-1"
           @keydown="handlePanelKeydown"
         >
           <button

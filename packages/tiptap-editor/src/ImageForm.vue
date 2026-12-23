@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { sanitizeImageUrl } from './extensions'
 import type { TiptapEditorImageUpload, TiptapEditorLabels } from './types'
 
 const props = defineProps<{
@@ -21,14 +22,17 @@ const url = ref('')
 const uploading = ref(false)
 const message = ref('')
 let cancelled = false
+let currentUploadController: AbortController | null = null
 
 function insertImage(src: string, alt = '') {
-  if (cancelled || props.editor.isDestroyed) return
+  if (cancelled || props.editor.isDestroyed || !props.editor.isEditable) return
   props.editor.chain().focus().setImage({ src, alt }).run()
 }
 
-function normalizeUrl(value: string): string {
-  return /^(https?:|data:|blob:|\/|\.\/|\.\.\/)/i.test(value) ? value : `https://${value}`
+function normalizeUrl(value: string): string | null {
+  const candidate =
+    /^(\/|\.\.?\/|#)/.test(value) || /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`
+  return sanitizeImageUrl(candidate)
 }
 
 function openFilePicker() {
@@ -41,19 +45,26 @@ async function handleFile(event: Event) {
   input.value = ''
   if (!file) return
 
+  currentUploadController?.abort()
+  const controller = new AbortController()
+  currentUploadController = controller
+
   uploading.value = true
   message.value = ''
   try {
-    const src = await props.uploadImage(file)
-    if (cancelled) return
-    insertImage(src, file.name)
+    const src = await props.uploadImage(file, controller.signal)
+    if (cancelled || controller.signal.aborted) return
+    const safeSrc = sanitizeImageUrl(src)
+    if (!safeSrc) throw new Error(props.labels.imageInvalidType)
+    insertImage(safeSrc, file.name)
     emit('close')
   } catch (cause) {
-    if (cancelled) return
+    if (cancelled || controller.signal.aborted) return
     const error = cause instanceof Error ? cause : new Error(String(cause))
     message.value = error.message || props.labels.imageUploadFailed
     emit('error', error, file)
   } finally {
+    if (currentUploadController === controller) currentUploadController = null
     uploading.value = false
   }
 }
@@ -65,7 +76,15 @@ function applyUrl() {
     return
   }
 
-  insertImage(normalizeUrl(value))
+  const normalized = normalizeUrl(value)
+  if (!normalized) {
+    message.value = props.labels.imageInvalidType
+    urlInput.value?.focus()
+    return
+  }
+
+  message.value = ''
+  insertImage(normalized)
   emit('close')
 }
 
@@ -75,6 +94,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   cancelled = true
+  currentUploadController?.abort()
+  currentUploadController = null
 })
 </script>
 
@@ -109,7 +130,7 @@ onBeforeUnmount(() => {
         inputmode="url"
         :placeholder="labels.imageUrlPlaceholder"
         :aria-label="labels.imageUrlPlaceholder"
-        @keydown.esc.prevent="emit('close')"
+        @keydown.esc.prevent.stop="emit('close')"
       />
       <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.imageApply }}

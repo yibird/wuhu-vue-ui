@@ -62,7 +62,7 @@
   --w-tiptap-editor-text-secondary: #cbd5e1;
   --w-tiptap-editor-muted: #94a3b8;
   --w-tiptap-editor-placeholder: #94a3b8;
-  --w-tiptap-editor-tool-hover: #1c2940;
+  --w-tiptap-editor-tool-hover: color-mix(in srgb, var(--w-tiptap-editor-text) 8%, transparent);
   --w-tiptap-editor-tool-active: rgba(139, 134, 251, 0.16);
   --w-tiptap-editor-tool-active-text: #a5a1fc;
   --w-tiptap-editor-code-surface: #141d2f;
@@ -90,8 +90,18 @@
 [data-w-theme='dark'] .w-tiptap-editor__table-menu,
 .dark .w-tiptap-editor,
 .dark .w-tiptap-editor__floating,
-.dark .w-tiptap-editor__table-menu {
+.dark .w-tiptap-editor__table-menu,
+.w-tiptap-editor__floating[data-w-theme='dark'],
+.w-tiptap-editor__table-menu[data-w-theme='dark'] {
   .w-tiptap-editor-dark-tokens();
+}
+
+[data-w-theme='light'] .w-tiptap-editor,
+[data-w-theme='light'] .w-tiptap-editor__floating,
+[data-w-theme='light'] .w-tiptap-editor__table-menu,
+.w-tiptap-editor__floating[data-w-theme='light'],
+.w-tiptap-editor__table-menu[data-w-theme='light'] {
+  .w-tiptap-editor-light-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
@@ -99,5 +109,15 @@
   :root:not([data-w-theme='light']):not([data-theme='light']) .w-tiptap-editor__floating,
   :root:not([data-w-theme='light']):not([data-theme='light']) .w-tiptap-editor__table-menu {
     .w-tiptap-editor-dark-tokens();
+  }
+
+  :root:not([data-w-theme='light']):not([data-theme='light'])
+    [data-w-theme='light']
+    .w-tiptap-editor,
+  :root:not([data-w-theme='light']):not([data-theme='light'])
+    .w-tiptap-editor__floating[data-w-theme='light'],
+  :root:not([data-w-theme='light']):not([data-theme='light'])
+    .w-tiptap-editor__table-menu[data-w-theme='light'] {
+    .w-tiptap-editor-light-tokens();
   }
 }

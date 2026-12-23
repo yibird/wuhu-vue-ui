@@ -1,5 +1,4 @@
-// Component-scoped tokens. Override on `.w-code-editor` to customize appearance.
-.w-code-editor {
+.w-code-editor-light-tokens() {
   /* Palette */
   --w-code-editor-color-surface: #ffffff;
   --w-code-editor-color-surface-hover: #f1f5f9;
@@ -10,6 +9,12 @@
   --w-code-editor-color-primary: #4f46e5;
   --w-code-editor-color-primary-soft: rgba(79, 70, 229, 0.1);
   --w-code-editor-color-danger: #dc2626;
+  --w-code-editor-focus-ring-color: #4f46e5;
+}
+
+// Component-scoped tokens. Override on `.w-code-editor` to customize appearance.
+.w-code-editor {
+  .w-code-editor-light-tokens();
   --w-code-editor-opacity-disabled: 0.55;
 
   /* Typography & shape */
@@ -22,7 +27,6 @@
 
   /* Focus & motion */
   --w-code-editor-focus-ring-width: 2px;
-  --w-code-editor-focus-ring-color: #4f46e5;
   --w-code-editor-focus-ring-offset: 2px;
   --w-code-editor-duration-fast: 120ms;
   --w-code-editor-duration-press: 80ms;
@@ -32,7 +36,7 @@
 
 .w-code-editor-dark-tokens() {
   --w-code-editor-color-border: #2a3a55;
-  --w-code-editor-color-surface: #0f172a;
+  --w-code-editor-color-surface: #1e1e1e;
   --w-code-editor-color-text: #e2e8f0;
   --w-code-editor-color-primary: #818cf8;
   --w-code-editor-color-primary-soft: rgba(129, 140, 248, 0.16);
@@ -47,8 +51,16 @@
   .w-code-editor-dark-tokens();
 }
 
+[data-w-theme='light'] .w-code-editor {
+  .w-code-editor-light-tokens();
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-w-theme='light']) .w-code-editor {
     .w-code-editor-dark-tokens();
+  }
+
+  :root:not([data-w-theme='light']) [data-w-theme='light'] .w-code-editor {
+    .w-code-editor-light-tokens();
   }
 }

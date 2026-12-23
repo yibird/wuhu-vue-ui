@@ -33,6 +33,7 @@ const activeIndex = computed(() => (focusIndex.value >= 0 ? focusIndex.value : h
 
 const prefersReducedMotion = usePrefersReducedMotion()
 let pointerPosition: { x: number; y: number } | null = null
+let restingCenters: (number | null)[] | null = null
 
 const items = computed(() => props.items ?? [])
 const isHorizontal = computed(() => props.position === 'bottom' || props.position === 'top')
@@ -68,11 +69,24 @@ const tooltipPlacement = computed<TooltipPlacement>(() => {
   }
 })
 
-const rootStyle = computed<Record<string, string>>(() => ({
-  '--w-dock-size': `${safeBaseSize.value}px`,
-  '--w-dock-gap': `${safeGap.value}px`,
-  '--w-dock-max-scale': `${maxScale.value}`,
-}))
+function measureRestingCenters(): (number | null)[] {
+  const horizontal = isHorizontal.value
+  restingCenters = items.value.map((item, index) => {
+    if (item.separator || item.disabled) return null
+    const element = itemRefs[index]
+    if (!element) return null
+    const rect = element.getBoundingClientRect()
+    return horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2
+  })
+  return restingCenters
+}
+
+function getRestingCenters(): (number | null)[] {
+  if (restingCenters && restingCenters.length === items.value.length) {
+    return restingCenters
+  }
+  return measureRestingCenters()
+}
 
 function computeTargetScales(): number[] {
   const pointer = pointerPosition
@@ -80,18 +94,16 @@ function computeTargetScales(): number[] {
     return items.value.map(() => 1)
   }
 
-  const horizontal = isHorizontal.value
-  const cursor = horizontal ? pointer.x : pointer.y
+  const cursor = isHorizontal.value ? pointer.x : pointer.y
   // Influence radius gives nearby siblings a soft organic wave as the cursor glides.
   const radius = Math.max(safeBaseSize.value * 2.75, 1)
+  const centers = getRestingCenters()
 
   return items.value.map((item, index) => {
     if (item.separator || item.disabled) return 1
-    const element = itemRefs[index]
-    if (!element) return 1
+    const center = centers[index]
+    if (center == null) return 1
 
-    const rect = element.getBoundingClientRect()
-    const center = horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2
     const distance = Math.abs(cursor - center)
     if (distance >= radius) return 1
 
@@ -116,6 +128,39 @@ const tooltipOffset = computed(
       : 0) + 12,
 )
 
+/**
+ * Keep every item wrapper at fixed layout dimensions and push siblings apart
+ * with cumulative GPU `translate3d` offsets so the spring loop never mutates
+ * `width`/`height` on each frame.
+ */
+const layoutMetrics = computed(() => {
+  const list = items.value
+  const base = safeBaseSize.value
+  const currentScales = scales.value
+  const extras = list.map((item, index) => {
+    if (item.separator || item.disabled) return 0
+    return base * ((currentScales[index] ?? 1) - 1)
+  })
+  const totalExtra = extras.reduce((sum, value) => sum + value, 0)
+  let before = 0
+  const offsets = extras.map((extra) => {
+    const offset = Math.round((before + extra / 2 - totalExtra / 2) * 100) / 100
+    before += extra
+    return offset
+  })
+  return {
+    offsets,
+    totalExtra: Math.round(totalExtra * 100) / 100,
+  }
+})
+
+const rootStyle = computed<Record<string, string>>(() => ({
+  '--w-dock-size': `${safeBaseSize.value}px`,
+  '--w-dock-gap': `${safeGap.value}px`,
+  '--w-dock-max-scale': `${maxScale.value}`,
+  '--w-dock-expand': `${layoutMetrics.value.totalExtra}px`,
+}))
+
 function isActive(index: number): boolean {
   return activeIndex.value === index
 }
@@ -130,14 +175,14 @@ function itemStyle(index: number): Record<string, string> {
   }
 }
 
-/**
- * Reserve layout space for the scaled icon so neighbouring items are pushed
- * apart instead of being painted over. Both the box and transform share the
- * same spring value so they expand and contract in lockstep.
- */
 function itemWrapStyle(index: number): Record<string, string> {
-  const size = `${safeBaseSize.value * scaleFor(index)}px`
-  return isHorizontal.value ? { width: size } : { height: size }
+  const offset = layoutMetrics.value.offsets[index] ?? 0
+  if (offset === 0) return {}
+  return {
+    transform: isHorizontal.value
+      ? `translate3d(${offset}px, 0, 0)`
+      : `translate3d(0, ${offset}px, 0)`,
+  }
 }
 
 function fallbackInitial(label: string): string {
@@ -161,6 +206,10 @@ function setItemRef(el: Element | ComponentPublicInstance | null, index: number)
 }
 
 function onPointerMove(event: PointerEvent) {
+  const target = event.target instanceof Element ? event.target.closest('.w-dock__item') : null
+  if (!target || target.classList.contains('is-disabled')) {
+    hoverIndex.value = -1
+  }
   if (!props.magnification) return
   hovering.value = true
   pointerPosition = { x: event.clientX, y: event.clientY }
@@ -170,6 +219,7 @@ function onPointerMove(event: PointerEvent) {
 function handlePointerEnter(event: PointerEvent) {
   hovering.value = true
   if (!props.magnification) return
+  if (!spring.isAnimating.value) restingCenters = null
   pointerPosition = { x: event.clientX, y: event.clientY }
   spring.wake()
 }
@@ -178,7 +228,12 @@ function onPointerLeave() {
   pointerPosition = null
   hovering.value = false
   hoverIndex.value = -1
+  restingCenters = null
   spring.reset()
+}
+
+function handleItemPointerLeave(index: number) {
+  if (hoverIndex.value === index) hoverIndex.value = -1
 }
 
 function handleItemBlur(index: number) {
@@ -226,6 +281,7 @@ watch(
   () => {
     const len = items.value.length
     itemRefs.length = len
+    restingCenters = null
     if (hoverIndex.value >= len || items.value[hoverIndex.value]?.disabled) hoverIndex.value = -1
     if (focusIndex.value >= len || items.value[focusIndex.value]?.disabled) focusIndex.value = -1
     spring.resize(len)
@@ -240,6 +296,7 @@ watch(
 
 onBeforeUnmount(() => {
   pointerPosition = null
+  restingCenters = null
   spring.stop()
 })
 </script>
@@ -254,7 +311,12 @@ onBeforeUnmount(() => {
     @pointerleave="onPointerLeave"
   >
     <template v-for="(item, index) in items" :key="item.id ?? index">
-      <li v-if="item.separator" class="w-dock__separator" aria-hidden="true" />
+      <li
+        v-if="item.separator"
+        class="w-dock__separator"
+        :style="itemWrapStyle(index)"
+        aria-hidden="true"
+      />
       <li v-else class="w-dock__item-wrap" :style="itemWrapStyle(index)">
         <button
           :ref="(el) => setItemRef(el, index)"
@@ -264,6 +326,7 @@ onBeforeUnmount(() => {
           :disabled="item.disabled"
           :aria-label="item.label"
           @pointerenter="hoverIndex = index"
+          @pointerleave="handleItemPointerLeave(index)"
           @focus="focusIndex = index"
           @blur="handleItemBlur(index)"
           @click="activate(item, index, $event)"

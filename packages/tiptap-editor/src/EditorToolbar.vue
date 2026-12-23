@@ -4,7 +4,8 @@ import { vTooltip } from '@wuhu-vue-ui/tooltip'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import ImageForm from './ImageForm.vue'
 import ToolbarIcon from './ToolbarIcon.vue'
-import { computeFloatingPosition, type FloatingPosition } from './floating'
+import { sanitizeImageUrl, sanitizeUrl } from './extensions'
+import { computeFloatingPosition, resolveScopedTheme, type FloatingPosition } from './floating'
 import { TIPTAP_FONT_FAMILIES } from './fonts'
 import type { ToolbarIconName } from './icons'
 import type { TiptapEditorImageUpload, TiptapEditorLabels } from './types'
@@ -63,9 +64,11 @@ const isFloatingPopover = computed(() => FLOATING_KINDS.has(popover.value))
 const floatingRef = ref<HTMLElement>()
 const floatingAnchor = shallowRef<HTMLElement | null>(null)
 const floatingPos = ref<FloatingPosition>({ x: 0, y: 0, placement: 'bottom' })
+const scopedTheme = ref<'dark' | 'light' | undefined>(undefined)
 
 const linkValue = ref('')
 const linkEditingExisting = ref(false)
+const subbarError = ref('')
 const linkInput = ref<HTMLInputElement>()
 const videoInput = ref<HTMLInputElement>()
 const attachmentInput = ref<HTMLInputElement>()
@@ -89,13 +92,24 @@ function updateFloatingPosition() {
   })
 }
 
+function syncScopedTheme() {
+  scopedTheme.value = resolveScopedTheme(toolbarRef.value)
+}
+
+function canMutate(): boolean {
+  return !props.disabled && !props.editor.isDestroyed && props.editor.isEditable
+}
+
 function openFloating(kind: FloatingKind, triggerId: string) {
+  if (!canMutate()) return
+  subbarError.value = ''
   if (popover.value === kind) {
     popover.value = null
     floatingAnchor.value = null
     return
   }
 
+  syncScopedTheme()
   const trigger =
     toolbarRef.value?.querySelector<HTMLElement>(`[data-tool-id="${triggerId}"]`) ?? null
   floatingAnchor.value = trigger
@@ -120,7 +134,8 @@ function openFloating(kind: FloatingKind, triggerId: string) {
 function closePopover(focusEditor = false) {
   popover.value = null
   floatingAnchor.value = null
-  if (focusEditor) chain().run()
+  subbarError.value = ''
+  if (focusEditor && canMutate()) chain().run()
 }
 
 /**
@@ -195,6 +210,16 @@ function snapshotsEqual(a: ToolbarSnapshot, b: ToolbarSnapshot): boolean {
 
 const snapshot = shallowRef(readSnapshot())
 
+watch(
+  () => snapshot.value.editable && !props.disabled,
+  (canEdit) => {
+    if (!canEdit) {
+      closePopover(false)
+      stopFormatPainter()
+    }
+  },
+)
+
 function refresh() {
   if (refreshScheduled || unmounted) return
   refreshScheduled = true
@@ -217,8 +242,18 @@ function onDocumentPointerDown(event: PointerEvent) {
 
 function onDocumentKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
-  if (popover.value) closePopover(false)
-  if (paintedMarks.value) stopFormatPainter()
+  let handled = false
+  if (popover.value) {
+    closePopover(false)
+    handled = true
+  }
+  if (paintedMarks.value) {
+    stopFormatPainter()
+    handled = true
+  }
+  if (handled) {
+    event.stopImmediatePropagation()
+  }
 }
 
 function onViewportChange() {
@@ -226,8 +261,10 @@ function onViewportChange() {
 }
 
 onMounted(() => {
+  syncScopedTheme()
   props.editor.on('transaction', refresh)
   props.editor.on('selectionUpdate', refresh)
+  props.editor.on('update', refresh)
   document.addEventListener('pointerdown', onDocumentPointerDown)
   window.addEventListener('keydown', onDocumentKeydown)
   window.addEventListener('resize', onViewportChange, { passive: true })
@@ -242,6 +279,7 @@ onBeforeUnmount(() => {
   for (const cleanup of Array.from(printCleanups)) cleanup()
   props.editor.off('transaction', refresh)
   props.editor.off('selectionUpdate', refresh)
+  props.editor.off('update', refresh)
   stopFormatPainter()
   document.removeEventListener('pointerdown', onDocumentPointerDown)
   window.removeEventListener('keydown', onDocumentKeydown)
@@ -254,6 +292,7 @@ function chain() {
 }
 
 function runTool(item: ToolbarItem) {
+  if (!canMutate()) return
   if (popover.value && item.id !== popover.value) {
     closePopover(false)
   }
@@ -261,6 +300,8 @@ function runTool(item: ToolbarItem) {
 }
 
 function toggleSubbar(next: SubbarKind) {
+  if (!canMutate()) return
+  subbarError.value = ''
   floatingAnchor.value = null
   popover.value = popover.value === next ? null : next
 }
@@ -276,7 +317,8 @@ function onToolbarKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null
   if (
     !target?.classList.contains('w-tiptap-editor__tool') &&
-    !target?.classList.contains('w-tiptap-editor__select-trigger')
+    !target?.classList.contains('w-tiptap-editor__select-trigger') &&
+    !target?.classList.contains('w-tiptap-editor__split-caret')
   ) {
     return
   }
@@ -301,11 +343,13 @@ function onToolbarKeydown(event: KeyboardEvent) {
 }
 
 function toggleLink() {
+  if (!canMutate()) return
   if (popover.value === 'link') {
     closePopover(false)
     return
   }
 
+  subbarError.value = ''
   const isLink = props.editor.isActive('link')
   linkEditingExisting.value = isLink
   linkValue.value = isLink ? String(props.editor.getAttributes('link').href ?? '') : ''
@@ -315,10 +359,14 @@ function toggleLink() {
 }
 
 function normalizeHref(value: string): string {
-  return /^(https?:|mailto:|tel:|\/|#)/i.test(value) ? value : `https://${value}`
+  if (/^(\/(?!\/)|\.\/|\.\.\/|#)/.test(value)) return value
+  if (value.startsWith('//')) return value
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value
+  return `https://${value}`
 }
 
 function applyLink() {
+  if (!canMutate()) return
   const value = linkValue.value.trim()
   if (value) {
     chain()
@@ -332,6 +380,7 @@ function applyLink() {
 }
 
 function removeLink() {
+  if (!canMutate()) return
   chain().extendMarkRange('link').unsetLink().run()
   closePopover(false)
 }
@@ -372,22 +421,26 @@ const currentColor = computed(() => snapshot.value.color || '#0f172a')
 const currentHighlightColor = computed(() => snapshot.value.highlightColor || '#fef08a')
 
 function applyTextColor(value: string) {
+  if (!canMutate()) return
   if (value) chain().setColor(value).run()
   else chain().unsetColor().run()
   closePopover(false)
 }
 
 function handleCustomColorInput(event: Event) {
+  if (!canMutate()) return
   const value = (event.target as HTMLInputElement).value
-  chain().setColor(value).run()
+  props.editor.chain().setColor(value).run()
 }
 
 function toggleHighlightQuick() {
+  if (!canMutate()) return
   closePopover(false)
   chain().toggleHighlight().run()
 }
 
 function applyHighlightColor(value: string) {
+  if (!canMutate()) return
   if (value) chain().setHighlight({ color: value }).run()
   else chain().unsetHighlight().run()
   closePopover(false)
@@ -401,6 +454,7 @@ const currentFontLabel = computed(() => {
 })
 
 function selectFontFamily(value: string) {
+  if (!canMutate()) return
   if (value) chain().setFontFamily(value).run()
   else chain().unsetFontFamily().run()
   closePopover(false)
@@ -415,6 +469,7 @@ const currentFontSizeLabel = computed(() =>
 )
 
 function selectFontSize(value: string) {
+  if (!canMutate()) return
   if (value) chain().setFontSize(value).run()
   else chain().unsetFontSize().run()
   closePopover(false)
@@ -441,6 +496,7 @@ const currentBlockLabel = computed(() => {
 })
 
 function selectBlock(value: string) {
+  if (!canMutate()) return
   if (value === 'paragraph') {
     chain().setParagraph().run()
   } else {
@@ -477,6 +533,7 @@ function previewTableSize(rows: number, cols: number) {
 }
 
 function insertTable(rows: number, cols: number) {
+  if (!canMutate()) return
   chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run()
   closePopover(false)
 }
@@ -525,6 +582,7 @@ const EMOJIS = [
 ] as const
 
 function insertEmoji(emoji: string) {
+  if (!canMutate()) return
   chain().insertContent(emoji).run()
   closePopover(false)
 }
@@ -535,6 +593,7 @@ const attachmentName = ref('')
 const aiPrompt = ref('')
 
 function toggleVideoForm() {
+  if (!canMutate()) return
   if (popover.value === 'video') {
     closePopover(false)
     return
@@ -545,16 +604,23 @@ function toggleVideoForm() {
 }
 
 function applyVideo() {
+  if (!canMutate()) return
   const value = videoUrl.value.trim()
   if (!value) {
     videoInput.value?.focus()
     return
   }
-  chain().setVideo(normalizeHref(value)).run()
+  const applied = chain().setVideo(normalizeHref(value)).run()
+  if (!applied) {
+    subbarError.value = '无效的视频地址'
+    videoInput.value?.focus()
+    return
+  }
   closePopover(false)
 }
 
 function toggleAttachmentForm() {
+  if (!canMutate()) return
   if (popover.value === 'attachment') {
     closePopover(false)
     return
@@ -566,19 +632,26 @@ function toggleAttachmentForm() {
 }
 
 function applyAttachment() {
+  if (!canMutate()) return
   const href = attachmentUrl.value.trim()
   if (!href) {
     attachmentInput.value?.focus()
     return
   }
   const name = attachmentName.value.trim()
-  chain()
+  const applied = chain()
     .setAttachment({ href: normalizeHref(href), name: name || undefined })
     .run()
+  if (!applied) {
+    subbarError.value = '无效的附件地址'
+    attachmentInput.value?.focus()
+    return
+  }
   closePopover(false)
 }
 
 function toggleAiForm() {
+  if (!canMutate()) return
   if (popover.value === 'ai') {
     closePopover(false)
     return
@@ -589,6 +662,7 @@ function toggleAiForm() {
 }
 
 function applyAi() {
+  if (!canMutate()) return
   const prompt = aiPrompt.value.trim()
   if (!prompt) {
     aiInput.value?.focus()
@@ -599,8 +673,81 @@ function applyAi() {
 }
 
 function clearAllFormatting() {
-  const type = props.editor.isActive('heading') ? 'heading' : 'paragraph'
-  chain().unsetAllMarks().clearNodes().unsetTextAlign().updateAttributes(type, { indent: 0 }).run()
+  if (!canMutate()) return
+  chain()
+    .unsetAllMarks()
+    .clearNodes()
+    .unsetTextAlign()
+    .updateAttributes('paragraph', { indent: 0 })
+    .updateAttributes('heading', { indent: 0 })
+    .run()
+}
+
+const PRINT_FORBIDDEN_TAGS = new Set([
+  'script',
+  'style',
+  'iframe',
+  'frame',
+  'frameset',
+  'object',
+  'embed',
+  'applet',
+  'base',
+  'link',
+  'meta',
+  'form',
+  'noscript',
+  'template',
+  'svg',
+  'math',
+])
+
+const UNSAFE_PRINT_STYLE_PATTERN = /url\s*\(|expression\s*\(|@import|javascript:/i
+
+function sanitizePrintTree(root: Element) {
+  const elements = Array.from(root.querySelectorAll('*'))
+  for (const el of elements) {
+    const tag = el.tagName.toLowerCase()
+    if (PRINT_FORBIDDEN_TAGS.has(tag)) {
+      el.remove()
+      continue
+    }
+    for (const attr of Array.from(el.attributes)) {
+      const name = attr.name.toLowerCase()
+      if (
+        name.startsWith('on') ||
+        name === 'srcdoc' ||
+        name === 'formaction' ||
+        name === 'xlink:href'
+      ) {
+        el.removeAttribute(attr.name)
+        continue
+      }
+      if (name === 'style' && UNSAFE_PRINT_STYLE_PATTERN.test(attr.value)) {
+        el.removeAttribute(attr.name)
+        continue
+      }
+      if (name === 'href' || name === 'src' || name === 'poster' || name === 'action') {
+        let safe: string | null = null
+        if (name === 'src' && tag === 'img') {
+          safe = sanitizeImageUrl(attr.value)
+        } else if (name === 'poster' && tag === 'video') {
+          safe = sanitizeImageUrl(attr.value)
+        } else if (name === 'src' && tag === 'video') {
+          safe = sanitizeUrl(attr.value, { allowDataPrefix: 'data:video/' })
+        } else if (name === 'href' && tag === 'a') {
+          safe = sanitizeUrl(attr.value, { allowMailtoTel: true })
+        } else {
+          safe = sanitizeUrl(attr.value)
+        }
+        if (safe === null) {
+          el.removeAttribute(attr.name)
+        } else {
+          el.setAttribute(attr.name, safe)
+        }
+      }
+    }
+  }
 }
 
 function printContent() {
@@ -608,6 +755,7 @@ function printContent() {
 
   const iframe = document.createElement('iframe')
   iframe.setAttribute('aria-hidden', 'true')
+  iframe.setAttribute('sandbox', 'allow-modals allow-same-origin')
   iframe.style.position = 'fixed'
   iframe.style.right = '0'
   iframe.style.bottom = '0'
@@ -623,11 +771,22 @@ function printContent() {
     return
   }
 
-  frameDocument.open()
-  frameDocument.write(
-    `<!doctype html><html><head><meta charset="utf-8"><style>${PRINT_STYLES}</style></head><body>${props.editor.getHTML()}</body></html>`,
-  )
-  frameDocument.close()
+  const parsed = new DOMParser().parseFromString(props.editor.getHTML(), 'text/html')
+  sanitizePrintTree(parsed.body)
+
+  const head = frameDocument.head
+  head.textContent = ''
+  const meta = frameDocument.createElement('meta')
+  meta.setAttribute('charset', 'utf-8')
+  const style = frameDocument.createElement('style')
+  style.textContent = PRINT_STYLES
+  head.append(meta, style)
+
+  const body = frameDocument.body
+  body.textContent = ''
+  for (const node of Array.from(parsed.body.childNodes)) {
+    body.appendChild(frameDocument.importNode(node, true))
+  }
 
   let fallbackTimer: ReturnType<typeof setTimeout> | undefined
   let imgTimer: ReturnType<typeof setTimeout> | undefined
@@ -701,15 +860,62 @@ interface PaintedMark {
 const paintedMarks = shallowRef<PaintedMark[] | null>(null)
 const painterActive = computed(() => paintedMarks.value !== null)
 let painterSelection = { from: -1, to: -1 }
+let painterPointerSelecting = false
+let painterShiftSelecting = false
+let painterDom: HTMLElement | null = null
+
+function onPainterPointerDown() {
+  painterPointerSelecting = true
+}
+
+function onPainterPointerUp() {
+  if (!painterPointerSelecting) return
+  painterPointerSelecting = false
+  applyPaintedMarks()
+}
+
+function onPainterPointerCancel() {
+  painterPointerSelecting = false
+}
+
+function onPainterKeydown(event: KeyboardEvent) {
+  if (event.key === 'Shift') painterShiftSelecting = true
+}
+
+function onPainterKeyup(event: KeyboardEvent) {
+  if (event.key === 'Shift') {
+    painterShiftSelecting = false
+    applyPaintedMarks()
+  }
+}
+
+function onPainterSelectionUpdate() {
+  if (painterPointerSelecting || painterShiftSelecting) return
+  applyPaintedMarks()
+}
 
 function stopFormatPainter() {
   paintedMarks.value = null
-  props.editor.off('selectionUpdate', applyPaintedMarks)
+  painterPointerSelecting = false
+  painterShiftSelecting = false
+  props.editor.off('selectionUpdate', onPainterSelectionUpdate)
+  if (painterDom) {
+    painterDom.removeEventListener('pointerdown', onPainterPointerDown)
+    painterDom.removeEventListener('keydown', onPainterKeydown)
+    painterDom.removeEventListener('keyup', onPainterKeyup)
+    painterDom = null
+  }
+  window.removeEventListener('pointerup', onPainterPointerUp)
+  window.removeEventListener('pointercancel', onPainterPointerCancel)
 }
 
 function applyPaintedMarks() {
   const marks = paintedMarks.value
   if (!marks) return
+  if (!canMutate()) {
+    stopFormatPainter()
+    return
+  }
 
   const { selection } = props.editor.state
   if (selection.empty) return
@@ -722,6 +928,7 @@ function applyPaintedMarks() {
 }
 
 function toggleFormatPainter() {
+  if (!canMutate()) return
   if (paintedMarks.value) {
     stopFormatPainter()
     return
@@ -733,7 +940,15 @@ function toggleFormatPainter() {
     attrs: { ...mark.attrs },
   }))
   painterSelection = { from: state.selection.from, to: state.selection.to }
-  props.editor.on('selectionUpdate', applyPaintedMarks)
+  painterDom = props.editor.isDestroyed ? null : (props.editor.view.dom as HTMLElement)
+  props.editor.on('selectionUpdate', onPainterSelectionUpdate)
+  if (painterDom) {
+    painterDom.addEventListener('pointerdown', onPainterPointerDown)
+    painterDom.addEventListener('keydown', onPainterKeydown)
+    painterDom.addEventListener('keyup', onPainterKeyup)
+  }
+  window.addEventListener('pointerup', onPainterPointerUp)
+  window.addEventListener('pointercancel', onPainterPointerCancel)
 }
 
 const groups = computed<ToolbarItem[][]>(() => {
@@ -1080,7 +1295,15 @@ const groups = computed<ToolbarItem[][]>(() => {
   ]
 })
 
-const flatItems = computed(() => groups.value.flat())
+const flatItems = computed(() =>
+  groups.value
+    .flat()
+    .flatMap((item) =>
+      item.id === 'highlight'
+        ? [item, { id: 'highlight-color', label: `${item.label}颜色`, disabled: item.disabled }]
+        : [item],
+    ),
+)
 
 const tabbableId = computed(() => {
   const flat = flatItems.value
@@ -1183,11 +1406,13 @@ const tabbableId = computed(() => {
               type="button"
               class="w-tiptap-editor__split-caret"
               :class="{ 'is-open': popover === 'highlight' }"
+              data-tool-id="highlight-color"
               :aria-label="`${item.label}颜色`"
               aria-haspopup="true"
               :aria-expanded="popover === 'highlight'"
-              tabindex="-1"
+              :tabindex="tabbableId === 'highlight-color' ? 0 : -1"
               :disabled="item.disabled"
+              @focus="activeToolId = 'highlight-color'"
               @click="openFloating('highlight', 'highlight')"
             >
               <ToolbarIcon name="chevron-down" class="w-tiptap-editor__select-caret" />
@@ -1291,7 +1516,7 @@ const tabbableId = computed(() => {
         inputmode="url"
         :placeholder="labels.linkPlaceholder"
         :aria-label="labels.linkPlaceholder"
-        @keydown.esc.prevent="closePopover(true)"
+        @keydown.esc.prevent.stop="closePopover(true)"
       />
       <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.linkApply }}
@@ -1327,7 +1552,8 @@ const tabbableId = computed(() => {
         inputmode="url"
         :placeholder="labels.videoPlaceholder"
         :aria-label="labels.videoPlaceholder"
-        @keydown.esc.prevent="closePopover(true)"
+        @input="subbarError = ''"
+        @keydown.esc.prevent.stop="closePopover(true)"
       />
       <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.videoApply }}
@@ -1340,6 +1566,7 @@ const tabbableId = computed(() => {
       >
         {{ labels.videoCancel }}
       </button>
+      <p v-if="subbarError" class="w-tiptap-editor__error" role="alert">{{ subbarError }}</p>
     </form>
 
     <form
@@ -1355,7 +1582,8 @@ const tabbableId = computed(() => {
         inputmode="url"
         :placeholder="labels.attachmentUrlPlaceholder"
         :aria-label="labels.attachmentUrlPlaceholder"
-        @keydown.esc.prevent="closePopover(true)"
+        @input="subbarError = ''"
+        @keydown.esc.prevent.stop="closePopover(true)"
       />
       <input
         v-model="attachmentName"
@@ -1363,7 +1591,7 @@ const tabbableId = computed(() => {
         type="text"
         :placeholder="labels.attachmentNamePlaceholder"
         :aria-label="labels.attachmentNamePlaceholder"
-        @keydown.esc.prevent="closePopover(true)"
+        @keydown.esc.prevent.stop="closePopover(true)"
       />
       <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.attachmentApply }}
@@ -1376,6 +1604,7 @@ const tabbableId = computed(() => {
       >
         {{ labels.attachmentCancel }}
       </button>
+      <p v-if="subbarError" class="w-tiptap-editor__error" role="alert">{{ subbarError }}</p>
     </form>
 
     <form
@@ -1390,7 +1619,7 @@ const tabbableId = computed(() => {
         type="text"
         :placeholder="labels.aiPlaceholder"
         :aria-label="labels.aiPlaceholder"
-        @keydown.esc.prevent="closePopover(true)"
+        @keydown.esc.prevent.stop="closePopover(true)"
       />
       <button type="submit" class="w-tiptap-editor__link-action is-primary">
         {{ labels.aiApply }}
@@ -1421,6 +1650,7 @@ const tabbableId = computed(() => {
         v-if="isFloatingPopover"
         ref="floatingRef"
         class="w-tiptap-editor__floating"
+        :data-w-theme="scopedTheme"
         :data-placement="floatingPos.placement"
         :style="{ left: `${floatingPos.x}px`, top: `${floatingPos.y}px` }"
         @mousedown.prevent

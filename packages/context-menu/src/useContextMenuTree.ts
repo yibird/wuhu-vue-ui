@@ -120,13 +120,14 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
   const deepestLevel = computed(() => submenus.value.length)
   const hasOpenSubmenu = computed(() => submenus.value.length > 0)
 
-  const activeItemId = computed(() => {
-    const level = deepestLevel.value
+  function activeItemIdAt(level: number): string | undefined {
     const idx = getActiveIndex(level)
     if (idx === null) return undefined
     const item = levelEnabledItems(level)[idx]
     return item ? itemId(level, item) : undefined
-  })
+  }
+
+  const activeItemId = computed(() => activeItemIdAt(deepestLevel.value))
 
   function openSubmenuKeyAt(level: number): ContextMenuKey | null {
     return submenus.value[level]?.parentKey ?? null
@@ -185,7 +186,7 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
     const nextLevel: SubmenuLevel = {
       parentKey: item.key,
       label: item.label,
-      items: markRaw(item.children!),
+      items: markRaw(item.children!.slice()),
       activeIndex: focusFirst && childEnabled.length > 0 ? 0 : null,
       triggerRect: rect,
       position: { x: initial.x, y: initial.y },
@@ -239,6 +240,12 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
     if (level > 0 && closeTimer !== undefined) {
       clearTimeout(closeTimer)
       closeTimer = undefined
+      const parentLevel = level - 1
+      const parentKey = openSubmenuKeyAt(parentLevel)
+      if (parentKey !== null) {
+        const parentIdx = levelEnabledItems(parentLevel).findIndex((item) => item.key === parentKey)
+        if (parentIdx >= 0) setActiveIndex(parentLevel, parentIdx)
+      }
     }
   }
 
@@ -364,7 +371,7 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
       reconciled.push({
         ...level,
         label: match.label,
-        items: markRaw(match.children),
+        items: markRaw(match.children.slice()),
         activeIndex: nextActive,
       })
       parentItems = match.children
@@ -379,6 +386,7 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
     submenus,
     hasOpenSubmenu,
     activeItemId,
+    activeItemIdAt,
     itemId,
     getActiveIndex,
     openSubmenuKeyAt,

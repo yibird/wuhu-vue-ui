@@ -48,6 +48,26 @@ declare module '@tiptap/core' {
   }
 }
 
+const SAFE_IMAGE_DATA_PATTERN = /^data:image\/(png|jpe?g|gif|webp|avif);/i
+const SAFE_FONT_SIZE_PATTERN = /^\d+(\.\d+)?(px|em|rem|%)$/
+const UNSAFE_STYLE_PATTERN = /[;{}]|url\s*\(/i
+
+function sanitizeFontFamily(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed || UNSAFE_STYLE_PATTERN.test(trimmed)) return null
+  return trimmed
+}
+
+function sanitizeFontSize(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed || UNSAFE_STYLE_PATTERN.test(trimmed) || !SAFE_FONT_SIZE_PATTERN.test(trimmed)) {
+    return null
+  }
+  return trimmed
+}
+
 /**
  * Adds `fontFamily` to the `textStyle` mark. Tiptap ships this as a separate
  * package; the implementation is small enough to keep inside the component so
@@ -63,10 +83,10 @@ const FontFamily = Extension.create({
         attributes: {
           fontFamily: {
             default: null,
-            parseHTML: (element) => element.style.fontFamily || null,
+            parseHTML: (element) => sanitizeFontFamily(element.style.fontFamily),
             renderHTML: (attributes) => {
-              const fontFamily = attributes.fontFamily
-              if (typeof fontFamily !== 'string' || !fontFamily) return {}
+              const fontFamily = sanitizeFontFamily(attributes.fontFamily)
+              if (!fontFamily) return {}
               return { style: `font-family: ${fontFamily}` }
             },
           },
@@ -79,8 +99,11 @@ const FontFamily = Extension.create({
     return {
       setFontFamily:
         (fontFamily) =>
-        ({ chain }) =>
-          chain().setMark('textStyle', { fontFamily }).run(),
+        ({ chain }) => {
+          const safe = sanitizeFontFamily(fontFamily)
+          if (!safe) return false
+          return chain().setMark('textStyle', { fontFamily: safe }).run()
+        },
       unsetFontFamily:
         () =>
         ({ chain }) =>
@@ -103,10 +126,10 @@ const FontSize = Extension.create({
         attributes: {
           fontSize: {
             default: null,
-            parseHTML: (element) => element.style.fontSize || null,
+            parseHTML: (element) => sanitizeFontSize(element.style.fontSize),
             renderHTML: (attributes) => {
-              const fontSize = attributes.fontSize
-              if (typeof fontSize !== 'string' || !fontSize) return {}
+              const fontSize = sanitizeFontSize(attributes.fontSize)
+              if (!fontSize) return {}
               return { style: `font-size: ${fontSize}` }
             },
           },
@@ -119,8 +142,11 @@ const FontSize = Extension.create({
     return {
       setFontSize:
         (fontSize) =>
-        ({ chain }) =>
-          chain().setMark('textStyle', { fontSize }).run(),
+        ({ chain }) => {
+          const safe = sanitizeFontSize(fontSize)
+          if (!safe) return false
+          return chain().setMark('textStyle', { fontSize: safe }).run()
+        },
       unsetFontSize:
         () =>
         ({ chain }) =>
@@ -250,9 +276,9 @@ const Indent = Extension.create({
   },
 })
 
-function sanitizeUrl(
+export function sanitizeUrl(
   value: unknown,
-  options: { allowDataPrefix?: string; allowMailtoTel?: boolean } = {},
+  options: { allowDataPrefix?: string; allowDataPattern?: RegExp; allowMailtoTel?: boolean } = {},
 ): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
@@ -266,6 +292,9 @@ function sanitizeUrl(
   if (/^(\/(?!\/)|\.\/|\.\.\/|#)/.test(normalized)) return normalized
   if (/^(https?:|blob:)/i.test(normalized)) return normalized
   if (options.allowMailtoTel && /^(mailto:|tel:)/i.test(normalized)) return normalized
+  if (options.allowDataPattern && options.allowDataPattern.test(normalized)) {
+    return normalized
+  }
   if (
     options.allowDataPrefix &&
     normalized.toLowerCase().startsWith(options.allowDataPrefix.toLowerCase())
@@ -274,6 +303,56 @@ function sanitizeUrl(
   }
   return null
 }
+
+export function sanitizeImageUrl(value: unknown): string | null {
+  return sanitizeUrl(value, { allowDataPattern: SAFE_IMAGE_DATA_PATTERN })
+}
+
+const SafeImage = Image.extend({
+  parseHTML() {
+    return [
+      {
+        tag: this.options.allowBase64 ? 'img[src]' : 'img[src]:not([src^="data:"])',
+        getAttrs: (element) => {
+          const src = sanitizeImageUrl(element.getAttribute('src'))
+          if (!src) return false
+          return {
+            src,
+            alt: element.getAttribute('alt'),
+            title: element.getAttribute('title'),
+            width: element.getAttribute('width'),
+            height: element.getAttribute('height'),
+          }
+        },
+      },
+    ]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const safeSrc = sanitizeImageUrl(HTMLAttributes.src)
+    return [
+      'img',
+      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
+        src: safeSrc ?? undefined,
+      }),
+    ]
+  },
+
+  addCommands() {
+    return {
+      setImage:
+        (options) =>
+        ({ commands }) => {
+          const safeSrc = sanitizeImageUrl(options.src)
+          if (!safeSrc) return false
+          return commands.insertContent({
+            type: this.name,
+            attrs: { ...options, src: safeSrc },
+          })
+        },
+    }
+  },
+})
 
 const Video = Node.create({
   name: 'video',
@@ -297,7 +376,7 @@ const Video = Node.create({
           if (!src) return false
           return {
             src,
-            poster: sanitizeUrl(element.getAttribute('poster'), { allowDataPrefix: 'data:image/' }),
+            poster: sanitizeImageUrl(element.getAttribute('poster')),
           }
         },
       },
@@ -306,7 +385,7 @@ const Video = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     const safeSrc = sanitizeUrl(HTMLAttributes.src, { allowDataPrefix: 'data:video/' })
-    const safePoster = sanitizeUrl(HTMLAttributes.poster, { allowDataPrefix: 'data:image/' })
+    const safePoster = sanitizeImageUrl(HTMLAttributes.poster)
     const attrs: Record<string, unknown> = {
       ...HTMLAttributes,
       src: safeSrc ?? undefined,
@@ -427,7 +506,7 @@ export function createTiptapExtensions(
     Superscript,
     Indent,
     Highlight.configure({ multicolor: true }),
-    Image.configure({
+    SafeImage.configure({
       allowBase64: true,
       HTMLAttributes: { class: 'w-tiptap-editor__image' },
     }),

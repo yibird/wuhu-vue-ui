@@ -55,7 +55,6 @@ const wheelRef = shallowRef<HTMLElement | null>(null)
 const detectedTheme = ref<'light' | 'dark' | null>(null)
 const uid = useId()
 const activeGradientId = `w-radial-active-${uid}`
-const glowFilterId = `w-radial-glow-${uid}`
 const activeGradientStyle: CSSProperties = { fill: `url(#${activeGradientId})` }
 
 const {
@@ -341,13 +340,6 @@ defineExpose<RadialMenuExpose>({
               <stop offset="0%" class="w-radial-menu__grad-start" />
               <stop offset="100%" class="w-radial-menu__grad-end" />
             </linearGradient>
-            <filter :id="glowFilterId" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
 
           <circle
@@ -421,13 +413,10 @@ defineExpose<RadialMenuExpose>({
           </g>
 
           <!-- Glowing hub-rim indicator pointing at active primary sector -->
-          <path
-            v-if="indicatorPath"
-            class="w-radial-menu__indicator"
-            :d="indicatorPath"
-            :filter="`url(#${glowFilterId})`"
-            aria-hidden="true"
-          />
+          <g v-if="indicatorPath" class="w-radial-menu__indicator-group" aria-hidden="true">
+            <path class="w-radial-menu__indicator-glow" :d="indicatorPath" />
+            <path class="w-radial-menu__indicator" :d="indicatorPath" />
+          </g>
         </svg>
 
         <!-- Primary sector HTML content overlay -->

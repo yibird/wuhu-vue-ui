@@ -81,26 +81,28 @@ defineExpose({
       @compositionend="handleCompositionEnd"
     />
 
-    <button
-      v-if="query && !disabled"
-      type="button"
-      class="w-command-menu__clear"
-      :class="classes?.clear"
-      :style="styles?.clear"
-      :disabled="disabled"
-      aria-label="清除搜索"
-      v-tooltip="'清除搜索'"
-      @mousedown.prevent
-      @click="emit('clear')"
-    >
-      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="m4.25 4.25 7.5 7.5M11.75 4.25l-7.5 7.5"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-        />
-      </svg>
-    </button>
+    <Transition name="w-command-menu-clear">
+      <button
+        v-if="query && !disabled"
+        type="button"
+        class="w-command-menu__clear"
+        :class="classes?.clear"
+        :style="styles?.clear"
+        :disabled="disabled"
+        aria-label="清除搜索"
+        v-tooltip="'清除搜索'"
+        @mousedown.prevent
+        @click="emit('clear')"
+      >
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="m4.25 4.25 7.5 7.5M11.75 4.25l-7.5 7.5"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
+    </Transition>
   </div>
 </template>
