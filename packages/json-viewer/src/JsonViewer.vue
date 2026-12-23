@@ -253,6 +253,24 @@ const virtualRange = computed(() => {
   }
 })
 
+watch(
+  () => documentData.value.mode,
+  () => {
+    scrollTop.value = 0
+    if (bodyRef.value) bodyRef.value.scrollTop = 0
+  },
+)
+
+watch(
+  () => virtualRange.value.totalHeight,
+  (totalHeight) => {
+    if (scrollTop.value > totalHeight) {
+      scrollTop.value = 0
+      if (bodyRef.value) bodyRef.value.scrollTop = 0
+    }
+  },
+)
+
 const renderedRows = computed(() => {
   if (!isVirtualized.value) return rows.value
   return rows.value.slice(virtualRange.value.start, virtualRange.value.end)
@@ -384,15 +402,21 @@ function selectBreadcrumb(path: string) {
   const node = documentData.value.nodeMap.get(path)
   if (!node) return
   // Ensure ancestors are expanded before scrolling.
-  if (collapsedPaths.value.size > 0) {
+  if (collapsedPaths.value.size > 0 || (trimmedQuery.value && searchToggledPaths.value.size > 0)) {
     const next = new Set(collapsedPaths.value)
+    let nextOverrides: Map<string, boolean> | null = null
     let parent = node.parentPath
     let changed = false
     while (parent) {
       if (next.delete(parent)) changed = true
+      if (trimmedQuery.value && searchToggledPaths.value.has(parent)) {
+        nextOverrides ??= new Map(searchToggledPaths.value)
+        nextOverrides.delete(parent)
+      }
       parent = documentData.value.nodeMap.get(parent)?.parentPath ?? null
     }
     if (changed) collapsedPaths.value = next
+    if (nextOverrides) searchToggledPaths.value = nextOverrides
   }
   emitNodeSelect(node)
   void nextTick(() => scrollToPath(path))
@@ -414,7 +438,10 @@ function isStringTruncated(node: JsonTreeNode): boolean {
 function formatDisplayedString(node: JsonTreeNode): string {
   if (node.type !== 'string' || node.stringValue === undefined) return node.displayValue
   if (!isStringTruncated(node)) return node.displayValue
-  const sliced = node.stringValue.slice(0, props.maxStringLength)
+  let end = props.maxStringLength
+  const code = node.stringValue.charCodeAt(end - 1)
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1
+  const sliced = node.stringValue.slice(0, end)
   return `${JSON.stringify(sliced).slice(0, -1)}…"`
 }
 

@@ -10,6 +10,7 @@ import {
   descendants,
   firstChild,
   firstDescendant,
+  isOn,
   parseXml,
   value as xmlValue,
 } from './xml'
@@ -305,11 +306,12 @@ async function readStyles(zip: ZipReaderLike): Promise<Styles> {
 
     const fontsRoot = firstDescendant(document, 'fonts')
     for (const font of fontsRoot ? children(fontsRoot, 'font') : []) {
+      const underlineElement = firstChild(font, 'u')
       styles.fonts.push({
-        bold: Boolean(firstChild(font, 'b')),
-        italic: Boolean(firstChild(font, 'i')),
-        underline: Boolean(firstChild(font, 'u')),
-        strike: Boolean(firstChild(font, 'strike')),
+        bold: isOn(firstChild(font, 'b')),
+        italic: isOn(firstChild(font, 'i')),
+        underline: underlineElement ? (xmlValue(underlineElement) ?? 'single') !== 'none' : false,
+        strike: isOn(firstChild(font, 'strike')),
         color: colorValue(firstChild(font, 'color')),
         size: Number.parseFloat(xmlValue(firstChild(font, 'sz')) ?? '') || undefined,
         name: xmlValue(firstChild(font, 'name')),
@@ -742,6 +744,21 @@ function formatNumericCell(
   return { text: formatExcelNumber(value, code, locale), type: 'number' }
 }
 
+function toLinearChannel(part: string): number {
+  const channel = Number.parseInt(part, 16) / 255
+  return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+}
+
+function isDarkHexColor(hex: string): boolean {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
+  if (!match) return false
+  const luminance =
+    0.2126 * toLinearChannel(match[1]!) +
+    0.7152 * toLinearChannel(match[2]!) +
+    0.0722 * toLinearChannel(match[3]!)
+  return luminance < 0.25
+}
+
 function buildStyleCss(styles: Styles, styleIndex: number): string {
   const xf = styles.cellXfs[styleIndex]
   if (!xf) return ''
@@ -768,7 +785,13 @@ function buildStyleCss(styles: Styles, styleIndex: number): string {
   }
 
   const fill = styles.fills[xf.fillId]
-  if (fill) declarations.push(`background-color:${fill}`)
+  if (fill) {
+    declarations.push(`background-color:${fill}`)
+    if (!font?.color && isDarkHexColor(fill)) {
+      declarations.push('--w-cell-color:#f8fafc')
+      declarations.push('color:var(--w-cell-color, inherit)')
+    }
+  }
 
   const border = styles.borders[xf.borderId]
   if (border) {

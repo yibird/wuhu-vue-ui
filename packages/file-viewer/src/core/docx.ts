@@ -687,11 +687,12 @@ async function renderInlineNode(
     const anchor = attribute(child, 'anchor')
     const relationship = linkId ? context.relationships.get(linkId) : undefined
     const href = relationship?.external ? relationship.target : anchor ? `#${anchor}` : undefined
+    const safeHref = href ? sanitizeUrl(href) : null
     const inner = await renderInlineChildren(context, child, paragraphStyle)
 
-    if (href && /^(https?:|mailto:|tel:|#)/i.test(href)) {
+    if (safeHref && /^(https?:|mailto:|tel:|#)/i.test(safeHref)) {
       return {
-        html: `<a class="w-file-viewer__docx-link" href="${escapeAttribute(href)}"${
+        html: `<a class="w-file-viewer__docx-link" href="${escapeAttribute(safeHref)}"${
           relationship?.external ? ' target="_blank" rel="noopener noreferrer"' : ''
         }>${inner.html}</a>`,
         pageBreak: inner.pageBreak,

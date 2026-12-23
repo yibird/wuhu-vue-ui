@@ -31,7 +31,7 @@ const viewport = shallowRef<HTMLElement>()
 let disposed = false
 let parseToken = 0
 const viewportSize = ref({ width: 0, height: 0 })
-const objectUrls = createObjectUrlPool()
+let objectUrls = createObjectUrlPool()
 let observer: ResizeObserver | undefined
 
 const currentSlide = computed(() => {
@@ -67,13 +67,16 @@ const measureRaf = useRaf(measure)
 
 async function parse(): Promise<void> {
   const token = ++parseToken
-  objectUrls.clear()
+  const nextUrls = createObjectUrlPool()
   try {
     const zip = await ZipArchive.open(await props.source.getArrayBuffer())
-    if (disposed || token !== parseToken) return
+    if (disposed || token !== parseToken) {
+      nextUrls.clear()
+      return
+    }
     const resolveMedia = createZipMediaResolver(
       zip,
-      objectUrls,
+      nextUrls,
       () => disposed || token !== parseToken,
     ).resolve
 
@@ -83,7 +86,10 @@ async function parse(): Promise<void> {
         maxSlides: props.options.office?.maxPages,
         locale: props.locale,
       })
-      if (disposed || token !== parseToken) return
+      if (disposed || token !== parseToken) {
+        nextUrls.clear()
+        return
+      }
       slides.value = result.slides
       width.value = result.width
       height.value = result.height
@@ -94,12 +100,17 @@ async function parse(): Promise<void> {
         { maxSlides: props.options.office?.maxPages, locale: props.locale },
         resolveMedia,
       )
-      if (disposed || token !== parseToken) return
+      if (disposed || token !== parseToken) {
+        nextUrls.clear()
+        return
+      }
       slides.value = result.slides
       width.value = result.width
       height.value = result.height
     }
 
+    objectUrls.clear()
+    objectUrls = nextUrls
     loaded.value = true
     emit('ready', {
       pageCount: slides.value.length,
@@ -107,6 +118,7 @@ async function parse(): Promise<void> {
     })
     measure()
   } catch (cause) {
+    nextUrls.clear()
     if (disposed || token !== parseToken) return
     loaded.value = true
     emit('error', toRendererError(props.messages.renderers.pptx.parseError, cause))

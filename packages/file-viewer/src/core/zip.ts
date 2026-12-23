@@ -354,6 +354,10 @@ function readCentralDirectory(
     const utf8 = (flags & 0x0800) !== 0
 
     const nameStart = cursor + 46
+    const nextCursor = nameStart + nameLength + extraLength + commentLength
+    if (nextCursor > data.length) {
+      throw new Error('Invalid ZIP archive: truncated central directory entry.')
+    }
     const nameBytes = data.subarray(nameStart, nameStart + nameLength)
     let name = decodeName(nameBytes, utf8).replace(/\\/g, '/').replace(/^\/+/, '')
     if (!name) name = `entry-${index + 1}`
@@ -373,7 +377,7 @@ function readCentralDirectory(
       utf8,
     })
 
-    cursor = nameStart + nameLength + extraLength + commentLength
+    cursor = nextCursor
   }
 
   return entries

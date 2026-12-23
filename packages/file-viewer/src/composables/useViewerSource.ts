@@ -154,7 +154,8 @@ export function useViewerSource(options: UseViewerSourceOptions) {
       ...payload.capabilities,
     }
     if (options.pageCount.value > 0) {
-      options.applyPage(Math.min(options.page.value, options.pageCount.value), false)
+      const clamped = Math.min(options.page.value, options.pageCount.value)
+      options.applyPage(clamped, props.page !== undefined)
     } else {
       options.page.value = 1
       options.syncPageInput()

@@ -110,11 +110,14 @@ export function useViewerNavigation(options: UseViewerNavigationOptions) {
 
   function resetForSource() {
     pageCount.value = 0
-    page.value = Math.max(1, props.page ?? props.initialPage ?? 1)
+    const rawPage = props.page ?? props.initialPage ?? 1
+    page.value = Number.isFinite(rawPage) ? Math.max(1, Math.round(rawPage)) : 1
     syncPageInput()
     const [min, max] = zoomBounds()
-    zoom.value = clamp(props.zoom ?? props.initialZoom ?? 1, min, max)
-    rotation.value = normalizeRotation(props.rotation ?? props.initialRotation ?? 0)
+    const rawZoom = props.zoom ?? props.initialZoom ?? 1
+    zoom.value = clamp(Number.isFinite(rawZoom) ? rawZoom : 1, min, max)
+    const rawRotation = props.rotation ?? props.initialRotation ?? 0
+    rotation.value = normalizeRotation(Number.isFinite(rawRotation) ? rawRotation : 0)
   }
 
   function handleWheel(event: WheelEvent) {

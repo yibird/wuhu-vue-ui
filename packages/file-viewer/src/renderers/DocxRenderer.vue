@@ -25,7 +25,7 @@ const pageElements: Array<HTMLElement | null> = []
 let reportedPage = 1
 const loaded = ref(false)
 const scrollRef = shallowRef<HTMLElement>()
-const urls = createObjectUrlPool()
+let urls = createObjectUrlPool()
 let disposed = false
 let parseToken = 0
 
@@ -47,16 +47,21 @@ function decodeRtf(buffer: ArrayBuffer): string {
 
 async function parse(): Promise<void> {
   const token = ++parseToken
+  const nextUrls = createObjectUrlPool()
   let parsed = false
-  urls.clear()
   try {
     if (props.source.extension === 'rtf') {
       const [buffer, { parseRtf }] = await Promise.all([
         props.source.getArrayBuffer(),
         import('../core/rtf'),
       ])
-      if (disposed || token !== parseToken) return
+      if (disposed || token !== parseToken) {
+        nextUrls.clear()
+        return
+      }
       pages.value = [parseRtf(decodeRtf(buffer))]
+      urls.clear()
+      urls = nextUrls
       loaded.value = true
       emit('ready', {
         pageCount: 1,
@@ -69,11 +74,14 @@ async function parse(): Promise<void> {
         import('../core/zip'),
         import('../core/zip-media'),
       ])
-      if (disposed || token !== parseToken) return
+      if (disposed || token !== parseToken) {
+        nextUrls.clear()
+        return
+      }
       const zip = await ZipArchive.open(buffer)
       const resolveMedia = createZipMediaResolver(
         zip,
-        urls,
+        nextUrls,
         () => disposed || token !== parseToken,
       ).resolve
 
@@ -83,9 +91,14 @@ async function parse(): Promise<void> {
         : await (
             await import('../core/docx')
           ).parseDocx(zip, { maxPages: props.options.office?.maxPages }, resolveMedia)
-      if (disposed || token !== parseToken) return
+      if (disposed || token !== parseToken) {
+        nextUrls.clear()
+        return
+      }
 
       pages.value = result.pages
+      urls.clear()
+      urls = nextUrls
       loaded.value = true
       emit('ready', {
         pageCount: pages.value.length,
@@ -94,6 +107,7 @@ async function parse(): Promise<void> {
       parsed = true
     }
   } catch (cause) {
+    nextUrls.clear()
     if (disposed || token !== parseToken) return
     loaded.value = true
     emit('error', toRendererError(props.messages.renderers.docx.parseError, cause))

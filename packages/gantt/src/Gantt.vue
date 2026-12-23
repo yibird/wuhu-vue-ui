@@ -355,6 +355,10 @@ function barStyle(view: RowView): CSSProperties {
     props.taskHeight,
     rangeStartSerial.value,
   )
+  if (activeDrag.mode === 'move') {
+    const dx = layout.left - view.layout.left
+    return dx === 0 ? view.style : { ...view.style, transform: `translate3d(${dx}px, 0, 0)` }
+  }
   return buildBarStyle(layout, view.row.color, {
     textColor: view.row.task.textColor,
     progressColor: view.row.task.progressColor,
@@ -693,7 +697,7 @@ defineExpose({
                 }"
                 :style="{
                   height: `${rowHeight}px`,
-                  top: `${item.start - HEADER_HEIGHT}px`,
+                  transform: `translate3d(0, ${item.start - HEADER_HEIGHT}px, 0)`,
                 }"
                 role="row"
                 :aria-rowindex="view.row.index + 2"

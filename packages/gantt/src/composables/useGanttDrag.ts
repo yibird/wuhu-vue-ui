@@ -95,7 +95,9 @@ export function useGanttDrag(options: UseGanttDragOptions) {
     }
 
     if (delta !== 0) {
+      const before = scroll.scrollLeft
       scroll.scrollLeft += delta
+      if (scroll.scrollLeft === before) return
       updatePreviewAt(state.pointerX)
       autoScrollRaf.schedule()
     }
@@ -212,8 +214,11 @@ export function useGanttDrag(options: UseGanttDragOptions) {
 
     cleanupDragListeners(state.pointerId)
 
-    if (state.active && typeof document !== 'undefined') {
-      document.body.style.userSelect = previousUserSelect
+    if (state.active) {
+      if (typeof document !== 'undefined') {
+        document.body.style.userSelect = previousUserSelect
+      }
+      lastDragEndAt = Date.now()
     }
 
     const changed =
@@ -240,7 +245,6 @@ export function useGanttDrag(options: UseGanttDragOptions) {
         previousStart: state.originStart,
         previousEnd: state.originEnd,
       })
-      lastDragEndAt = Date.now()
     }
 
     dragState.value = null

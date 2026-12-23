@@ -94,7 +94,7 @@ defineSlots<{
       <span
         v-if="showProgress && view.row.progress > 0"
         class="w-gantt__bar-progress"
-        :style="{ width: `${view.row.progress}%` }"
+        :style="{ transform: `scaleX(${view.row.progress / 100})` }"
         aria-hidden="true"
       />
       <span class="w-gantt__bar-content">
@@ -121,7 +121,7 @@ defineSlots<{
     </template>
 
     <span
-      v-if="canResize"
+      v-if="canResize && view.layout.width >= 16"
       class="w-gantt__resize-handle is-start"
       data-w-gantt-handle="start"
       aria-hidden="true"

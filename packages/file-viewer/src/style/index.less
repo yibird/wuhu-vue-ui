@@ -57,6 +57,9 @@
   &__zoom-value:focus-visible,
   &__button:focus-visible,
   &__link-button:focus-visible,
+  &__page-input:focus-visible,
+  &__archive-row:focus-visible,
+  &__error-details summary:focus-visible,
   &__segmented button:focus-visible,
   &__sheet-tab:focus-visible,
   &__epub-toc-item:focus-visible {
@@ -97,7 +100,9 @@
     .w-file-viewer__archive-list,
     .w-file-viewer__archive-preview,
     .w-file-viewer__epub-toc,
-    .w-file-viewer__epub-scroll
+    .w-file-viewer__epub-scroll,
+    .w-file-viewer__info,
+    .w-file-viewer__notices
   ) {
     scrollbar-width: thin;
     scrollbar-color: var(--w-file-viewer-scrollbar) transparent;
@@ -292,6 +297,9 @@
     font: inherit;
     text-align: center;
     appearance: textfield;
+    transition:
+      border-color @fv-fast ease,
+      box-shadow @fv-fast ease;
 
     &::-webkit-inner-spin-button,
     &::-webkit-outer-spin-button {
@@ -368,6 +376,7 @@
     color: var(--w-file-viewer-text-secondary);
     font-size: 13px;
     backdrop-filter: blur(4px);
+    animation: w-file-viewer-fade-in @fv-fast @fv-ease;
   }
 
   &__drop-overlay {
@@ -386,6 +395,7 @@
     font-weight: 600;
     backdrop-filter: blur(4px);
     pointer-events: none;
+    animation: w-file-viewer-fade-in @fv-fast @fv-ease;
   }
 
   &__spinner {
@@ -433,6 +443,10 @@
       flex: none;
       padding: 24px;
     }
+  }
+
+  &__state {
+    animation: w-file-viewer-fade-in 180ms @fv-ease;
   }
 
   &__state.is-error &__state-icon {
@@ -552,6 +566,7 @@
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
+    transition: color @fv-fast ease;
 
     &:hover {
       text-decoration: underline;
@@ -671,6 +686,8 @@
     background: color-mix(in srgb, var(--w-file-viewer-surface) 94%, transparent);
     box-shadow: var(--w-file-viewer-page-shadow);
     backdrop-filter: blur(12px);
+    transform-origin: top right;
+    animation: w-file-viewer-panel-in 150ms @fv-ease;
 
     header {
       display: flex;
@@ -780,7 +797,7 @@
     button {
       height: 23px;
       padding: 0 10px;
-      border: 0;
+      border: 1px solid transparent;
       border-radius: @fv-r-sm;
       background: transparent;
       color: var(--w-file-viewer-text-secondary);
@@ -790,6 +807,7 @@
       cursor: pointer;
       transition:
         background-color @fv-fast ease,
+        border-color @fv-fast ease,
         color @fv-fast ease;
 
       &:hover {
@@ -1008,6 +1026,11 @@
 
     &.is-dragging {
       cursor: grabbing;
+
+      .w-file-viewer__image-frame img {
+        transition: none;
+        will-change: transform;
+      }
     }
 
     &.is-checkerboard {
@@ -1053,6 +1076,7 @@
       max-width: none;
       max-height: none;
       user-select: none;
+      transition: transform 180ms @fv-ease;
     }
   }
 
@@ -1646,7 +1670,7 @@
   }
 
   &.is-dark &__xlsx-table td:not([style*='background-color']):not(.is-error) {
-    color: var(--w-file-viewer-text) !important;
+    color: var(--w-file-viewer-text);
   }
 
   &.is-dark &__xlsx-table td[style*='background-color']:not(.is-error) {
@@ -2237,9 +2261,48 @@
   }
 }
 
+.file-viewer-dark-segmented-active() {
+  background: var(--w-file-viewer-surface-active);
+  border-color: var(--w-file-viewer-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.w-file-viewer.is-dark,
+.w-file-viewer[data-w-theme='dark'],
+.w-file-viewer[data-theme='dark'],
+[data-w-theme='dark'] .w-file-viewer:not(.is-light),
+[data-theme='dark'] .w-file-viewer:not(.is-light),
+.dark .w-file-viewer:not(.is-light) {
+  .w-file-viewer__segmented button.is-active {
+    .file-viewer-dark-segmented-active();
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-w-theme='light']):not([data-theme='light'])
+    .w-file-viewer:not(.is-light):not(.is-dark)
+    .w-file-viewer__segmented
+    button.is-active {
+    .file-viewer-dark-segmented-active();
+  }
+}
+
 @keyframes w-file-viewer-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes w-file-viewer-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes w-file-viewer-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
   }
 }
 
@@ -2257,7 +2320,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-file-viewer__spinner {
+  .w-file-viewer__spinner,
+  .w-file-viewer__loading,
+  .w-file-viewer__drop-overlay,
+  .w-file-viewer__state,
+  .w-file-viewer__info {
     animation: none;
   }
 
@@ -2265,6 +2332,10 @@
   .w-file-viewer-notice-leave-active,
   .w-file-viewer__icon-button,
   .w-file-viewer__button,
+  .w-file-viewer__link-button,
+  .w-file-viewer__page-input,
+  .w-file-viewer__segmented button,
+  .w-file-viewer__image-frame img,
   .w-file-viewer__epub-toc-item {
     transition: none;
   }

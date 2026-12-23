@@ -383,7 +383,7 @@ async function renderInline(node: Element, context: OdfContext, basePath: string
       }
       case 's': {
         const count = Number.parseInt(attribute(element, 'c') ?? '1', 10) || 1
-        html += ' '.repeat(Math.min(count, 100))
+        html += ' '.repeat(Math.min(Math.max(0, count), 100))
         break
       }
       case 'frame': {
