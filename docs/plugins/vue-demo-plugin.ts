@@ -341,9 +341,25 @@ function normalizeBase(raw = '/'): string {
   return trimmed ? `/${trimmed}/` : '/'
 }
 
+function readPublicEntries(): { dirs: string[]; files: string[] } {
+  const publicDir = path.join(DOCS_ROOT, 'public')
+  const dirs: string[] = []
+  const files: string[] = []
+
+  if (!existsSync(publicDir)) return { dirs, files }
+
+  for (const entry of readdirSync(publicDir, { withFileTypes: true })) {
+    if (entry.isDirectory()) dirs.push(entry.name)
+    else if (entry.isFile()) files.push(entry.name)
+  }
+
+  return { dirs, files }
+}
+
 export function pluginWuhuVueDemo(pluginOptions: WuhuVueDemoOptions = {}): RspressPlugin {
   const base = normalizeBase(pluginOptions.base)
   const workspaceEntries = buildWorkspaceSourceEntries()
+  const publicEntries = readPublicEntries()
   const monacoEnvDocs = path.resolve(DOCS_ROOT, 'theme/monaco-env.ts')
   const ignoredWatchDirs = [
     path.join(DOCS_ROOT, 'node_modules'),
@@ -446,7 +462,11 @@ export function pluginWuhuVueDemo(pluginOptions: WuhuVueDemoOptions = {}): Rspre
                 .test(/[\\/](?:docs[\\/]demos|playground[\\/]src[\\/]demos)[\\/].+\.vue$/)
                 .use('wuhu-vue-demo-base-loader')
                 .loader(DEMO_BASE_LOADER_PATH)
-                .options({ base })
+                .options({
+                  base,
+                  publicDirs: publicEntries.dirs,
+                  publicFiles: publicEntries.files,
+                })
             }
 
             chain.module
