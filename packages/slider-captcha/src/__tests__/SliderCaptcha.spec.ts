@@ -82,7 +82,9 @@ describe('SliderCaptcha', () => {
     ).toBe(true)
     expect(wrapper.get('.w-slider-captcha__tip-text').text()).toBe('验证通过')
     expect((slider.element as HTMLElement).style.transform).toBe('translate3d(276px, 0, 0)')
-    expect(wrapper.get('.w-slider-captcha__fill').attributes('style')).toContain('width: 298px')
+    expect(wrapper.get('.w-slider-captcha__fill').attributes('style')).toContain(
+      `scaleX(${298 / 320})`,
+    )
     // The ARIA value follows the handle's visual position after success.
     expect(slider.attributes('aria-valuenow')).toBe('276')
     expect((wrapper.vm as unknown as Exposed).offset).toBe(0)
@@ -295,6 +297,63 @@ describe('SliderCaptcha', () => {
 
     exposed.reset()
     expect(exposed.offset).toBe(0)
+    wrapper.unmount()
+  })
+
+  it('supports image-less slider mode where dragging to the right edge passes', async () => {
+    const wrapper = await mountCaptcha({ mode: 'slider', refreshOnFail: false })
+    const slider = wrapper.get('[role="slider"]')
+
+    expect(wrapper.classes()).toContain('is-slider-only')
+    expect(wrapper.find('.w-slider-captcha__image').exists()).toBe(false)
+    expect(wrapper.findAll('canvas')).toHaveLength(0)
+    expect(wrapper.get('.w-slider-captcha__tip').text()).toBe('向右拖动滑块完成验证')
+    expect(wrapper.attributes('aria-label')).toBe('滑块验证')
+    expect((wrapper.vm as unknown as Exposed).target).toEqual({ x: 276, y: 0 })
+
+    // Releasing halfway fails validation.
+    slider.element.dispatchEvent(
+      new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 0 }),
+    )
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 120 }))
+    window.dispatchEvent(new MouseEvent('pointerup'))
+    await nextTick()
+
+    expect(wrapper.emitted('fail')).toHaveLength(1)
+    expect(wrapper.classes()).toContain('is-error')
+
+    // Reset and drag all the way to the right edge to pass.
+    ;(wrapper.vm as unknown as Exposed).reset()
+    await nextTick()
+
+    slider.element.dispatchEvent(
+      new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 0 }),
+    )
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 300 }))
+    window.dispatchEvent(new MouseEvent('pointerup'))
+    await nextTick()
+
+    expect(wrapper.emitted('success')).toHaveLength(1)
+    expect(wrapper.classes()).toContain('is-success')
+    expect(slider.attributes('aria-valuenow')).toBe('276')
+
+    wrapper.unmount()
+  })
+
+  it('handles switching dynamically between puzzle and slider modes', async () => {
+    const wrapper = await mountCaptcha({ mode: 'puzzle' })
+    expect(wrapper.findAll('canvas')).toHaveLength(2)
+
+    await wrapper.setProps({ mode: 'slider' })
+    await nextTick()
+    expect(wrapper.findAll('canvas')).toHaveLength(0)
+    expect((wrapper.vm as unknown as Exposed).target).toEqual({ x: 276, y: 0 })
+
+    await wrapper.setProps({ mode: 'puzzle' })
+    await nextTick()
+    await nextTick()
+    expect(wrapper.findAll('canvas')).toHaveLength(2)
+
     wrapper.unmount()
   })
 })

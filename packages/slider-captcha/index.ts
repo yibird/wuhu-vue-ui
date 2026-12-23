@@ -5,6 +5,7 @@ export type {
   SliderCaptchaClasses,
   SliderCaptchaClassValue,
   SliderCaptchaFailEvent,
+  SliderCaptchaMode,
   SliderCaptchaProps,
   SliderCaptchaStyles,
   SliderCaptchaSuccessEvent,

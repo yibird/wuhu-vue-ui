@@ -35,14 +35,22 @@ export interface SliderCaptchaStyles {
   live?: StyleValue
 }
 
+export type SliderCaptchaMode = 'puzzle' | 'slider'
+
 export interface SliderCaptchaTarget {
-  /** Horizontal position of the puzzle cutout, in image pixels. */
+  /** Horizontal position of the puzzle cutout (or right edge in `slider` mode), in pixels. */
   x: number
   /** Vertical position of the puzzle cutout, in image pixels. */
   y: number
 }
 
 export interface SliderCaptchaProps {
+  /**
+   * Captcha interaction mode:
+   * - `'puzzle'`: Canvas puzzle cutout challenge (default).
+   * - `'slider'`: Track-only mode without an image; drag the handle all the way to the right.
+   */
+  mode?: SliderCaptchaMode
   /**
    * Background image URL, or a list of URLs. When a list is provided, every
    * refresh switches to a different image. When omitted, a generated gradient

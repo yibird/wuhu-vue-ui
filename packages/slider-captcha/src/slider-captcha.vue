@@ -18,6 +18,7 @@ import type {
 } from './types'
 
 const props = withDefaults(defineProps<SliderCaptchaProps>(), {
+  mode: 'puzzle',
   src: '',
   width: 320,
   height: 160,
@@ -25,7 +26,7 @@ const props = withDefaults(defineProps<SliderCaptchaProps>(), {
   tolerance: 6,
   disabled: false,
   crossOrigin: '',
-  text: '向右拖动滑块完成拼图',
+  text: undefined,
   successText: '验证通过',
   failText: '验证失败，请重试',
   loadingText: '拼图加载中…',
@@ -64,6 +65,11 @@ let dragStartX = 0
 let dragStartOffset = 0
 const failedSources = new Set<string>()
 
+const isSliderMode = computed(() => props.mode === 'slider')
+const ariaLabel = computed(() => (isSliderMode.value ? '滑块验证' : '滑块拼图验证'))
+const defaultText = computed(() =>
+  isSliderMode.value ? '向右拖动滑块完成验证' : '向右拖动滑块完成拼图',
+)
 const safeWidth = computed(() =>
   Number.isFinite(props.width) ? Math.max(1, Math.round(props.width)) : 320,
 )
@@ -102,9 +108,13 @@ const pieceStyle = computed<CSSProperties>(() => ({
 const handleStyle = computed<CSSProperties>(() => ({
   transform: `translate3d(${handleOffset.value}px, 0, 0)`,
 }))
-const fillStyle = computed<CSSProperties>(() => ({
-  width: `${handleOffset.value + HANDLE_SIZE / 2}px`,
-}))
+const fillStyle = computed<CSSProperties>(() => {
+  const ratio =
+    safeWidth.value > 0 ? clamp((handleOffset.value + HANDLE_SIZE / 2) / safeWidth.value, 0, 1) : 0
+  return {
+    transform: `scaleX(${ratio})`,
+  }
+})
 const statusKey = computed<'loading' | 'success' | 'error' | 'idle'>(() => {
   if (loading.value) return 'loading'
   if (solved.value) return 'success'
@@ -115,7 +125,7 @@ const statusText = computed(() => {
   if (loading.value) return props.loadingText
   if (solved.value) return props.successText
   if (failed.value) return props.failText
-  return props.text
+  return props.text ?? defaultText.value
 })
 
 function clamp(value: number, min: number, max: number) {
@@ -164,7 +174,7 @@ function createPuzzlePath(
 }
 
 function setupCanvas(canvas: HTMLCanvasElement, width: number, height: number) {
-  const dpr = Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, 2)
+  const dpr = Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, 3)
   canvas.width = Math.round(width * dpr)
   canvas.height = Math.round(height * dpr)
   canvas.style.width = `${width}px`
@@ -182,7 +192,7 @@ function drawArtwork(ctx: CanvasRenderingContext2D) {
   const width = safeWidth.value
   const height = safeHeight.value
 
-  if (image) {
+  if (image && image.naturalWidth > 0 && image.naturalHeight > 0) {
     const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight)
     const drawWidth = image.naturalWidth * scale
     const drawHeight = image.naturalHeight * scale
@@ -259,6 +269,11 @@ function render() {
 }
 
 function pickTarget() {
+  if (isSliderMode.value) {
+    target.value = { x: maxOffset.value, y: 0 }
+    return
+  }
+
   const width = safeWidth.value
   const height = safeHeight.value
   const pad = knob.value
@@ -335,6 +350,17 @@ function prepare(notify: boolean) {
   attempts.value = 0
   startedAt = 0
 
+  if (isSliderMode.value) {
+    loadToken += 1
+    image = null
+    loadedSrc = ''
+    loading.value = false
+    pickTarget()
+    ready.value = true
+    if (notify) emit('refresh')
+    return
+  }
+
   const source = pickSource()
 
   if (!source) {
@@ -371,7 +397,10 @@ function verify(): boolean {
 
   const duration = startedAt ? Math.round(performance.now() - startedAt) : 0
   attempts.value += 1
-  const passed = Math.abs(offset.value - target.value.x) <= Math.max(0, props.tolerance)
+  const tolerance = Math.max(0, props.tolerance)
+  const passed = isSliderMode.value
+    ? offset.value >= maxOffset.value - tolerance
+    : Math.abs(offset.value - target.value.x) <= tolerance
 
   if (passed) {
     solved.value = true
@@ -480,6 +509,7 @@ function handleKeydown(event: KeyboardEvent) {
 }
 
 function refresh() {
+  failedSources.clear()
   prepare(true)
 }
 
@@ -495,7 +525,11 @@ function reset() {
 }
 
 watch(
-  () => [Array.isArray(props.src) ? props.src.join('\0') : props.src, props.crossOrigin],
+  () => [
+    props.mode,
+    Array.isArray(props.src) ? props.src.join('\0') : props.src,
+    props.crossOrigin,
+  ],
   () => {
     failedSources.clear()
     loadedSrc = ''
@@ -507,7 +541,17 @@ watch(
 watch(
   () => [props.width, props.height, props.pieceSize],
   () => {
-    if (mounted) prepare(false)
+    if (!mounted || loading.value) return
+    clearResetTimer()
+    drag.stop()
+    dragging.value = false
+    offset.value = 0
+    solved.value = false
+    failed.value = false
+    attempts.value = 0
+    startedAt = 0
+    pickTarget()
+    if (!isSliderMode.value) nextTick(render)
   },
 )
 
@@ -516,7 +560,9 @@ watch(
 watch(
   () => props.disabled,
   (disabled) => {
-    if (!disabled || !dragging.value) return
+    if (!disabled) return
+    clearResetTimer()
+    if (!dragging.value) return
     drag.stop()
     dragging.value = false
     offset.value = 0
@@ -553,6 +599,7 @@ defineExpose({
     class="w-slider-captcha"
     :class="[
       {
+        'is-slider-only': isSliderMode,
         'is-loading': loading,
         'is-dragging': dragging,
         'is-success': solved,
@@ -563,10 +610,11 @@ defineExpose({
     ]"
     :style="[rootStyle, props.styles?.root]"
     role="group"
-    aria-label="滑块拼图验证"
+    :aria-label="ariaLabel"
     :aria-busy="loading || undefined"
   >
     <div
+      v-if="!isSliderMode"
       class="w-slider-captcha__image"
       :class="props.classes?.image"
       :style="[imageStyle, props.styles?.image]"
@@ -611,15 +659,17 @@ defineExpose({
         </svg>
       </button>
 
-      <div
-        v-if="loading"
-        class="w-slider-captcha__loading"
-        :class="props.classes?.loading"
-        :style="props.styles?.loading"
-        aria-hidden="true"
-      >
-        {{ loadingText }}
-      </div>
+      <Transition name="w-slider-captcha-fade">
+        <div
+          v-if="loading"
+          class="w-slider-captcha__loading"
+          :class="props.classes?.loading"
+          :style="props.styles?.loading"
+          aria-hidden="true"
+        >
+          {{ loadingText }}
+        </div>
+      </Transition>
     </div>
 
     <div
@@ -650,7 +700,7 @@ defineExpose({
         :style="[handleStyle, props.styles?.handle]"
         :tabindex="disabled ? -1 : 0"
         :disabled="disabled"
-        aria-label="滑块拼图验证"
+        :aria-label="ariaLabel"
         aria-valuemin="0"
         :aria-valuemax="maxOffset"
         :aria-valuenow="handleOffset"
