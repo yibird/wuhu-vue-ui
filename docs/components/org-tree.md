@@ -188,21 +188,25 @@ const expandKeys = ref<Array<string | number>>(['root'])
 
 组件自带亮/暗色独立令牌，不依赖外部主题文件，可直接在 `.w-org-tree` 上覆盖定制：
 
-| 变量                       | 亮色默认值               | 暗色默认值                  | 说明             |
-| -------------------------- | ------------------------ | --------------------------- | ---------------- |
-| `--w-org-tree-bg`          | `#ffffff`                | `#111114`                   | 画布背景色       |
-| `--w-org-tree-card-bg`     | `#ffffff`                | `#18181d`                   | 节点卡片背景色   |
-| `--w-org-tree-border`      | `rgba(15, 23, 42, 0.09)` | `rgba(255, 255, 255, 0.1)`  | 边框颜色         |
-| `--w-org-tree-text`        | `#18181b`                | `#f4f4f5`                   | 主文本颜色       |
-| `--w-org-tree-text-muted`  | `#71717a`                | `#9898a6`                   | 次要图标与提示色 |
-| `--w-org-tree-accent`      | `#4f46e5`                | `#818cf8`                   | 选中、焦点与落点 |
-| `--w-org-tree-line-color`  | `rgba(15, 23, 42, 0.16)` | `rgba(255, 255, 255, 0.18)` | 连线颜色         |
-| `--w-org-tree-radius`      | `10px`                   | `10px`                      | 节点卡片圆角     |
-| `--w-org-tree-shadow`      | 多层淡阴影               | 暗色阴影                    | 节点卡片阴影     |
-| `--w-org-tree-line-width`  | `1px`                    | `1px`                       | 连线宽度         |
-| `--w-org-tree-line-style`  | `solid`                  | `solid`                     | 连线样式         |
-| `--w-org-tree-line-length` | `44px`                   | `44px`                      | 连线长度         |
-| `--w-org-tree-node-gap`    | `20px`                   | `20px`                      | 同级节点间距     |
+| 变量                           | 亮色默认值                      | 暗色默认值                   | 说明             |
+| ------------------------------ | ------------------------------- | ---------------------------- | ---------------- |
+| `--w-org-tree-bg`              | `#ffffff`                       | `#141418`                    | 画布背景色       |
+| `--w-org-tree-card-bg`         | `#ffffff`                       | `#1e2028`                    | 节点卡片背景色   |
+| `--w-org-tree-border`          | `#dddddd`                       | `rgba(255, 255, 255, 0.12)`  | 容器边框颜色     |
+| `--w-org-tree-card-border`     | `transparent`                   | `rgba(255, 255, 255, 0.1)`   | 节点卡片边框色   |
+| `--w-org-tree-text`            | `#5e6d82`                       | `#e4e7ed`                    | 主文本颜色       |
+| `--w-org-tree-text-muted`      | `#999999`                       | `#9898a6`                    | 次要图标与提示色 |
+| `--w-org-tree-accent`          | `#108ffe`                       | `#3b9eff`                    | 选中、焦点与落点 |
+| `--w-org-tree-line-color`      | `#dddddd`                       | `rgba(255, 255, 255, 0.22)`  | 连线颜色         |
+| `--w-org-tree-toggle-border`   | `#cccccc`                       | `rgba(255, 255, 255, 0.26)`  | 展开按钮边框色   |
+| `--w-org-tree-toggle-color`    | `#a0a4ab`                       | `#a6aab8`                    | 展开按钮图标色   |
+| `--w-org-tree-toggle-hover-bg` | `#f5f7fa`                       | `#272a34`                    | 展开按钮悬停背景 |
+| `--w-org-tree-radius`          | `2px`                           | `2px`                        | 节点卡片圆角     |
+| `--w-org-tree-shadow`          | `0 1px 5px rgba(0, 0, 0, 0.15)` | `0 1px 5px rgba(0,0,0,0.45)` | 节点卡片阴影     |
+| `--w-org-tree-line-width`      | `1px`                           | `1px`                        | 连线宽度         |
+| `--w-org-tree-line-style`      | `solid`                         | `solid`                      | 连线样式         |
+| `--w-org-tree-line-length`     | `40px`                          | `40px`                       | 连线长度         |
+| `--w-org-tree-node-gap`        | `20px`                          | `20px`                       | 同级节点间距     |
 
 ### 类名
 

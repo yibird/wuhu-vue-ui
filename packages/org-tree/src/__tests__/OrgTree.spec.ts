@@ -714,4 +714,33 @@ describe('OrgTree', () => {
     expect((wrapper.vm as unknown as OrgTreeInstance).translate.x).toBe(beforeX)
     wrapper.unmount()
   })
+
+  it('keeps the toggled node anchored by compensating canvas translate on layout shift', async () => {
+    const wrapper = mountTree()
+    const vm = wrapper.vm as unknown as OrgTreeInstance
+    const nodeCard = card(wrapper, 'a').element as HTMLElement
+
+    let rect = { left: 100, top: 80, width: 80, height: 40 }
+    vi.spyOn(nodeCard, 'getBoundingClientRect').mockImplementation(
+      () =>
+        ({
+          ...rect,
+          right: rect.left + rect.width,
+          bottom: rect.top + rect.height,
+          x: rect.left,
+          y: rect.top,
+          toJSON: () => ({}),
+        }) as DOMRect,
+    )
+
+    const togglePromise = toggle(wrapper, 'a').trigger('click')
+    // Simulate subtree collapse shifting nodeCard right by 60px
+    rect = { left: 160, top: 80, width: 80, height: 40 }
+    await togglePromise
+    await flushPromises()
+
+    expect(vm.translate.x).toBe(-60)
+    expect(vm.translate.y).toBe(0)
+    wrapper.unmount()
+  })
 })

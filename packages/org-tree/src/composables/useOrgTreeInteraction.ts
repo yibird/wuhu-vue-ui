@@ -81,10 +81,14 @@ export function useOrgTreeInteraction(
     return entryFromElement(element)
   }
 
-  function isBlankViewportTarget(fallback: EventTarget | null): boolean {
-    if (typeof Element === 'undefined' || !(fallback instanceof Element)) return false
+  function isBlankViewportPoint(clientX: number, clientY: number): boolean {
     const el = viewportRef.value
-    return Boolean(el && el.contains(fallback) && !fallback.closest('.w-org-tree__node-card'))
+    if (!el) return false
+    const rect = el.getBoundingClientRect()
+    if (rect.width === 0 && rect.height === 0) return false
+    return (
+      clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
+    )
   }
 
   function canDrop(dragKey: string, entry: OrgTreeNodeEntry): boolean {
@@ -186,7 +190,11 @@ export function useOrgTreeInteraction(
     if (props.mutateData) {
       changed = parent ? reparentNode(node, key, parent) : moveNodeToRoot(node, key)
     } else {
-      changed = parent !== previousParent
+      const canMoveToRoot =
+        Array.isArray(props.data) &&
+        previousParent !== null &&
+        !(props.onlyOneNode && props.data.some((root) => root !== node))
+      changed = parent ? parent !== previousParent : canMoveToRoot
       if (changed) {
         emit('node-reparent', {
           id: nodeId(node, index.keys.value),
@@ -255,7 +263,7 @@ export function useOrgTreeInteraction(
 
     const { node, nodeKey: nodeKeyValue } = state
     const entry = resolveEntryAt(event.clientX, event.clientY, event.target)
-    const rootDrop = !entry && isBlankViewportTarget(event.target)
+    const rootDrop = !entry && isBlankViewportPoint(event.clientX, event.clientY)
     finishPointer()
 
     if (node && nodeKeyValue) {
@@ -361,6 +369,7 @@ export function useOrgTreeInteraction(
   function handleClick(event: MouseEvent) {
     const entry = resolveClickableEntry(event)
     if (!entry) return
+    focusEntry(entry)
     index.selectNode(entry.node)
     emit('node-click', entry.node, event)
   }

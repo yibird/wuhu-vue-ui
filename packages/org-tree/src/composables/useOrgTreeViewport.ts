@@ -1,5 +1,14 @@
 import { clamp } from '@wuhu-vue-ui/core'
-import { computed, nextTick, reactive, ref, watch, type CSSProperties, type Ref } from 'vue'
+import {
+  computed,
+  nextTick,
+  onScopeDispose,
+  reactive,
+  ref,
+  watch,
+  type CSSProperties,
+  type Ref,
+} from 'vue'
 import type { OrgTreeId, OrgTreeProps, OrgTreeZoomEvent } from '../types'
 import { nodeKey, orgTreeIdKey } from '../utils'
 import type { useOrgTreeIndex } from './useOrgTreeIndex'
@@ -14,6 +23,14 @@ interface CachedPanBounds {
 }
 
 export type OrgTreeIndexApi = ReturnType<typeof useOrgTreeIndex>
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
 
 export function useOrgTreeViewport(
   props: OrgTreeProps,
@@ -42,8 +59,52 @@ export function useOrgTreeViewport(
     x: props.defaultOffset?.x ?? 0,
     y: props.defaultOffset?.y ?? 0,
   })
+  const isPanning = ref(false)
+  const isZooming = ref(false)
+  const isAnimating = ref(false)
 
   let panBounds: CachedPanBounds | null = null
+  let zoomTimer: ReturnType<typeof setTimeout> | null = null
+  let animateTimer: ReturnType<typeof setTimeout> | null = null
+
+  function clearAnimation() {
+    isAnimating.value = false
+    if (animateTimer !== null) {
+      clearTimeout(animateTimer)
+      animateTimer = null
+    }
+  }
+
+  function triggerViewTransition() {
+    if (prefersReducedMotion()) {
+      clearAnimation()
+      return
+    }
+    isAnimating.value = true
+    if (animateTimer !== null) clearTimeout(animateTimer)
+    animateTimer = setTimeout(clearAnimation, 280)
+  }
+
+  function handleCanvasTransitionEnd(event: TransitionEvent) {
+    if (event.propertyName === 'transform') clearAnimation()
+  }
+
+  function markZooming() {
+    isZooming.value = true
+    if (zoomTimer !== null) clearTimeout(zoomTimer)
+    zoomTimer = setTimeout(() => {
+      isZooming.value = false
+      zoomTimer = null
+    }, 150)
+  }
+
+  onScopeDispose(() => {
+    clearAnimation()
+    if (zoomTimer !== null) {
+      clearTimeout(zoomTimer)
+      zoomTimer = null
+    }
+  })
 
   function measurePanBounds(): CachedPanBounds | null {
     const viewport = viewportRef.value
@@ -69,10 +130,13 @@ export function useOrgTreeViewport(
   }
 
   function beginPan() {
+    clearAnimation()
+    isPanning.value = true
     panBounds = measurePanBounds()
   }
 
   function endPan() {
+    isPanning.value = false
     panBounds = null
   }
 
@@ -95,6 +159,9 @@ export function useOrgTreeViewport(
     const [min, max] = scaleBounds()
     const clamped = clamp(nextScale, min, max)
     if (Math.abs(clamped - scale.value) < 0.0001) return
+
+    clearAnimation()
+    markZooming()
 
     const viewport = viewportRef.value
     if (!viewport || viewport.clientWidth <= 0 || viewport.clientHeight <= 0) {
@@ -128,6 +195,7 @@ export function useOrgTreeViewport(
     const width = viewport.clientWidth
     const height = viewport.clientHeight
     if (width <= 0 || height <= 0) return
+    if (notify) triggerViewTransition()
     translate.x = Math.round((width - canvas.offsetWidth * scale.value) / 2)
     translate.y = Math.round((height - canvas.offsetHeight * scale.value) / 2)
     if (notify) notifyZoom()
@@ -149,12 +217,14 @@ export function useOrgTreeViewport(
       (height - padding * 2) / contentHeight,
     )
     const [min, max] = scaleBounds()
+    triggerViewTransition()
     scale.value = clamp(next, min, max)
     center(false)
     notifyZoom()
   }
 
   function resetView() {
+    triggerViewTransition()
     scale.value = initialScale()
     translate.x = props.defaultOffset?.x ?? 0
     translate.y = props.defaultOffset?.y ?? 0
@@ -213,6 +283,7 @@ export function useOrgTreeViewport(
 
     const viewportRect = viewport.getBoundingClientRect()
     const cardRect = card.getBoundingClientRect()
+    triggerViewTransition()
     translate.x +=
       viewportRect.left + viewport.clientWidth / 2 - (cardRect.left + cardRect.width / 2)
     translate.y +=
@@ -221,19 +292,21 @@ export function useOrgTreeViewport(
   }
 
   const canvasStyle = computed<CSSProperties>(() => {
-    const x = Math.round(translate.x)
-    const y = Math.round(translate.y)
+    const active = isPanning.value || isZooming.value
+    const x = active ? translate.x : Math.round(translate.x)
+    const y = active ? translate.y : Math.round(translate.y)
     if (Math.abs(scale.value - 1) < 0.0001) {
-      return x === 0 && y === 0 ? {} : { transform: `translate(${x}px, ${y}px)` }
+      return x === 0 && y === 0 ? {} : { transform: `translate3d(${x}px, ${y}px, 0)` }
     }
     return {
-      transform: `translate(${x}px, ${y}px) scale(${scale.value})`,
+      transform: `translate3d(${x}px, ${y}px, 0) scale(${scale.value})`,
     }
   })
 
   return {
     scale,
     translate,
+    isAnimating,
     canvasStyle,
     beginPan,
     endPan,
@@ -244,6 +317,7 @@ export function useOrgTreeViewport(
     fit,
     resetView,
     handleWheel,
+    handleCanvasTransitionEnd,
     scrollToNode,
   }
 }

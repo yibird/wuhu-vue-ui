@@ -124,6 +124,30 @@ const contextMenu = useOrgTreeContextMenu(props, contextMenuRef, interaction.ent
 
 closeMenuBridge = contextMenu.closeMenu
 
+function toggleNodeWithAnchor(node: OrgTreeNode) {
+  const key = nodeKey(node, index.keys.value)
+  const cardBefore = index.getCardElement(key)
+  const beforeRect = cardBefore?.getBoundingClientRect()
+  const beforeCenterX = beforeRect ? beforeRect.left + beforeRect.width / 2 : 0
+  const beforeCenterY = beforeRect ? beforeRect.top + beforeRect.height / 2 : 0
+
+  index.toggleNode(node)
+
+  if (!beforeRect) return
+  void nextTick(() => {
+    if (unmounted.value) return
+    const cardAfter = index.getCardElement(key)
+    if (!cardAfter) return
+    const afterRect = cardAfter.getBoundingClientRect()
+    const dx = beforeCenterX - (afterRect.left + afterRect.width / 2)
+    const dy = beforeCenterY - (afterRect.top + afterRect.height / 2)
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      viewport.translate.x += dx
+      viewport.translate.y += dy
+    }
+  })
+}
+
 provide(ORG_TREE_CONTEXT_KEY, {
   keys: index.keys,
   byKey: computed(() => index.indexState.value.byKey),
@@ -138,7 +162,7 @@ provide(ORG_TREE_CONTEXT_KEY, {
   dropKey: interaction.dropKey,
   classes: computed(() => props.classes),
   styles: computed(() => props.styles),
-  onToggle: index.toggleNode,
+  onToggle: toggleNodeWithAnchor,
   registerCard: index.registerCard,
 })
 
@@ -225,8 +249,9 @@ defineExpose({
       <div
         ref="canvasRef"
         class="w-org-tree__canvas"
-        :class="classes?.canvas"
+        :class="[{ 'is-animating': viewport.isAnimating.value }, classes?.canvas]"
         :style="[viewport.canvasStyle.value, styles?.canvas]"
+        @transitionend="viewport.handleCanvasTransitionEnd"
       >
         <div
           v-if="index.visibleRootNodes.value.length > 0"

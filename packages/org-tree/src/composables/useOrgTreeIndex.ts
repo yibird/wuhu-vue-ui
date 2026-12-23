@@ -113,6 +113,7 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
   let expansionInitialized = false
   let knownBranchKeys = new Set<string>()
   const explicitExpandState = new Map<string, boolean | undefined>()
+  const pendingExpandKeys = new Set<string>()
 
   function serializeExpansion(set: ReadonlySet<string>): OrgTreeId[] {
     const currentKeys = keys.value
@@ -156,7 +157,7 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
       const explicit = typeof entry.node.expand === 'boolean' ? entry.node.expand : undefined
 
       if (!expansionInitialized || !knownBranchKeys.has(entry.key)) {
-        if (explicit === true) next.add(entry.key)
+        if (pendingExpandKeys.delete(entry.key) || explicit === true) next.add(entry.key)
         else if (explicit !== false && (defaults.has(entry.key) || entry.depth < defaultLevel)) {
           next.add(entry.key)
         }
@@ -208,8 +209,11 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
 
   const tabStopKey = computed(() => {
     const key = focusedKey.value
-    if (key && visibleIndexByKey.value.has(key)) return key
-    return visibleEntries.value[0]?.key ?? null
+    if (key) {
+      const entry = indexState.value.byKey.get(key)
+      if (entry && !entry.node.disabled && visibleIndexByKey.value.has(key)) return key
+    }
+    return visibleEntries.value.find((entry) => !entry.node.disabled)?.key ?? null
   })
 
   function isExpanded(entry: OrgTreeNodeEntry): boolean {
@@ -217,7 +221,7 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
   }
 
   function toggleNode(node: OrgTreeNode) {
-    if (props.disabled || !props.collapsable) return
+    if (props.disabled || node.disabled || !props.collapsable) return
     const key = nodeKey(node, keys.value)
     const entry = indexState.value.byKey.get(key)
     if (!entry || !entry.hasChildren) return
@@ -248,12 +252,26 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
   }
 
   function ensureParentExpanded(parent: OrgTreeNode) {
-    const parentEntry = indexState.value.byKey.get(nodeKey(parent, keys.value))
-    if (parentEntry?.hasChildren && !expandKeysSet.value.has(parentEntry.key)) {
-      const next = new Set(expandKeysSet.value)
-      next.add(parentEntry.key)
-      commitExpansion(next)
+    const key = nodeKey(parent, keys.value)
+    const parentEntry = indexState.value.byKey.get(key)
+    if (!parentEntry) return
+    if (parentEntry.hasChildren) {
+      if (!expandKeysSet.value.has(key)) {
+        const next = new Set(expandKeysSet.value)
+        next.add(key)
+        commitExpansion(next)
+      }
+      return
     }
+    if (expandControlled.value) {
+      if (!expandKeysSet.value.has(key)) {
+        const next = new Set(expandKeysSet.value)
+        next.add(key)
+        commitExpansion(next)
+      }
+      return
+    }
+    pendingExpandKeys.add(key)
   }
 
   /* Selection */

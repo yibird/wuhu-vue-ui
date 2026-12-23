@@ -128,16 +128,17 @@ function toggle() {
             aria-hidden="true"
             :aria-label="toggleLabel"
             :aria-expanded="expanded"
+            :disabled="isDisabled"
             @pointerdown.stop
             @click.stop="toggle"
           >
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M3.5 8h9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
               <path
                 class="w-org-tree__toggle-vertical"
                 d="M8 3.5v9"
                 stroke="currentColor"
-                stroke-width="1.6"
+                stroke-width="1.2"
                 stroke-linecap="round"
               />
             </svg>
