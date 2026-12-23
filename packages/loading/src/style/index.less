@@ -84,14 +84,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: calc(var(--w-loading-size) * 0.075);
+    gap: calc(var(--w-loading-size) * 0.1);
     width: 100%;
     height: 100%;
 
     span {
-      width: calc(var(--w-loading-size) * 0.14);
+      width: calc(var(--w-loading-size) * 0.11);
       height: calc(var(--w-loading-size) * 0.9);
-      border-radius: 999px;
+      border-radius: calc(var(--w-loading-size) * 0.04);
       background: var(--w-loading-primary);
       animation: w-loading-bars-jump var(--w-loading-bars-duration, 860ms) ease-in-out infinite;
 
@@ -122,30 +122,30 @@
     &::before,
     &::after {
       position: absolute;
-      left: 14%;
+      left: 8%;
       content: '';
     }
 
     &::before {
-      bottom: 0;
-      width: 72%;
+      bottom: -2px;
+      width: 84%;
       height: calc(var(--w-loading-size) * 0.14);
       border-radius: 50%;
       background: color-mix(in srgb, var(--w-loading-primary) 20%, transparent);
       transform-origin: center;
-      animation: w-loading-beat-shadow var(--w-loading-beat-duration, 580ms) ease-in-out infinite;
+      animation: w-loading-beat-shadow var(--w-loading-beat-duration, 480ms) ease-in-out infinite;
     }
 
     &::after {
-      top: 0;
-      width: 72%;
-      height: 72%;
+      top: -2px;
+      width: 84%;
+      height: 84%;
       border-radius: var(--w-loading-radius);
       background:
         linear-gradient(135deg, rgba(255, 255, 255, 0.24), transparent 45%),
         var(--w-loading-primary);
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-      animation: w-loading-beat-jump var(--w-loading-beat-duration, 580ms) ease-in-out infinite;
+      animation: w-loading-beat-jump var(--w-loading-beat-duration, 480ms) ease-in-out infinite;
     }
   }
 
@@ -158,17 +158,22 @@
     span {
       position: absolute;
       inset: 0;
-      border: 2px solid var(--w-loading-primary);
+      border: max(2px, calc(var(--w-loading-size) * 0.06)) solid var(--w-loading-primary);
       border-radius: 50%;
       opacity: 0;
-      animation: w-loading-pulse-wave var(--w-loading-pulse-duration, 1350ms) ease-out infinite;
+      animation: w-loading-pulse-wave var(--w-loading-pulse-duration, 1500ms) linear infinite;
 
       &:nth-child(2) {
-        animation-delay: var(--w-loading-pulse-delay-step, 280ms);
+        animation-delay: var(
+          --w-loading-pulse-delay-step,
+          calc(var(--w-loading-pulse-duration, 1500ms) / 3)
+        );
       }
 
       &:nth-child(3) {
-        animation-delay: calc(var(--w-loading-pulse-delay-step, 280ms) * 2);
+        animation-delay: calc(
+          var(--w-loading-pulse-delay-step, calc(var(--w-loading-pulse-duration, 1500ms) / 3)) * 2
+        );
       }
     }
   }
@@ -318,14 +323,17 @@
 
 @keyframes w-loading-pulse-wave {
   0% {
-    opacity: 0.72;
-    transform: scale(0.25);
+    opacity: 0.85;
+    transform: scale(0.2);
   }
 
-  85%,
+  70% {
+    opacity: 0.38;
+  }
+
   100% {
     opacity: 0;
-    transform: scale(1);
+    transform: scale(1.12);
   }
 }
 

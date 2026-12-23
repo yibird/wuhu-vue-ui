@@ -11,7 +11,7 @@ const props = withDefaults(defineProps<LoadingProps>(), {
   animation: 'ring',
   full: false,
   open: true,
-  size: 40,
+  size: 56,
   color: undefined,
   gradient: false,
   title: undefined,
