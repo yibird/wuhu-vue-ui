@@ -78,6 +78,19 @@ watch(
   },
 )
 
+function handlePointerLeave() {
+  const active = typeof document !== 'undefined' ? document.activeElement : null
+  if (active instanceof Node && rootRef.value?.contains(active)) {
+    const cardNodes = rootRef.value.querySelectorAll('.w-focus-cards__card')
+    const activeIdx = Array.from(cardNodes).findIndex((node) => node.contains(active))
+    if (activeIdx >= 0) {
+      setFocused(activeIdx)
+      return
+    }
+  }
+  clearFocused()
+}
+
 function handleFocusOut(event: FocusEvent) {
   const target = event.relatedTarget
   if (target instanceof Node && rootRef.value?.contains(target)) return
@@ -104,7 +117,7 @@ defineExpose<FocusCardsExpose>({
     :style="[gridStyle, props.styles?.root]"
     role="group"
     aria-label="聚焦卡片"
-    @pointerleave="clearFocused"
+    @pointerleave="handlePointerLeave"
     @focusout="handleFocusOut"
   >
     <button
@@ -112,31 +125,36 @@ defineExpose<FocusCardsExpose>({
       :key="card.id ?? `${card.title}-${index}`"
       type="button"
       class="w-focus-cards__card"
-      :class="[props.classes?.card, { 'is-dimmed': isDimmed(index) }]"
+      :class="[
+        props.classes?.card,
+        { 'is-dimmed': isDimmed(index), 'is-focused': focusedIndex === index },
+      ]"
       :style="props.styles?.card"
       :aria-label="card.title"
       @pointerenter="setFocused(index)"
       @focus="setFocused(index)"
       @click="handleSelect(card, index)"
     >
-      <slot name="card" :card="card" :index="index" :focused="focusedIndex === index">
-        <img
-          class="w-focus-cards__image"
-          :class="props.classes?.image"
-          :style="props.styles?.image"
-          :src="card.src"
-          :alt="card.alt ?? card.title"
-          :loading="index < 3 ? 'eager' : 'lazy'"
-          draggable="false"
-        />
-        <span
-          class="w-focus-cards__overlay"
-          :class="props.classes?.overlay"
-          :style="props.styles?.overlay"
-        >
-          <span class="w-focus-cards__title">{{ card.title }}</span>
-        </span>
-      </slot>
+      <span class="w-focus-cards__media">
+        <slot name="card" :card="card" :index="index" :focused="focusedIndex === index">
+          <img
+            class="w-focus-cards__image"
+            :class="props.classes?.image"
+            :style="props.styles?.image"
+            :src="card.src"
+            :alt="card.alt ?? card.title"
+            :loading="index < 3 ? 'eager' : 'lazy'"
+            draggable="false"
+          />
+          <span
+            class="w-focus-cards__overlay"
+            :class="props.classes?.overlay"
+            :style="props.styles?.overlay"
+          >
+            <span class="w-focus-cards__title">{{ card.title }}</span>
+          </span>
+        </slot>
+      </span>
     </button>
   </div>
 </template>

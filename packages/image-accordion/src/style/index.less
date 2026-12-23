@@ -23,12 +23,21 @@
     appearance: none;
     cursor: pointer;
     transition: flex-grow var(--w-image-accordion-duration, 460ms)
-      var(--w-image-accordion-ease, cubic-bezier(0.22, 1, 0.36, 1));
+      var(--w-image-accordion-collapse-ease, cubic-bezier(0.22, 1, 0.36, 1));
+
+    &.is-active {
+      transition-timing-function: var(--w-image-accordion-ease, cubic-bezier(0.22, 1, 0.36, 1));
+    }
 
     &:focus-visible {
       outline: 2px solid var(--w-image-accordion-focus-color, #4f46e5);
       outline-offset: var(--w-image-accordion-focus-offset, -3px);
     }
+  }
+
+  &:hover &__item,
+  &:focus-within &__item {
+    will-change: flex-grow;
   }
 
   & &__image {
@@ -40,8 +49,13 @@
     margin: 0;
     object-fit: cover;
     user-select: none;
-    transition: transform var(--w-image-accordion-image-duration, 600ms)
-      var(--w-image-accordion-ease, cubic-bezier(0.22, 1, 0.36, 1));
+    transition: transform var(--w-image-accordion-image-duration, 460ms)
+      var(--w-image-accordion-collapse-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+
+  &:hover &__image,
+  &:focus-within &__image {
+    will-change: transform;
   }
 
   &__item.is-active &__image {
@@ -51,7 +65,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .w-image-accordion__item,
-  .w-image-accordion__image {
+  .w-image-accordion__image,
+  .w-image-accordion:hover .w-image-accordion__item,
+  .w-image-accordion:focus-within .w-image-accordion__item,
+  .w-image-accordion:hover .w-image-accordion__image,
+  .w-image-accordion:focus-within .w-image-accordion__image {
     transition: none;
+    will-change: auto;
   }
 }

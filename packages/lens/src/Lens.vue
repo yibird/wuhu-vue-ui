@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<LensProps>(), {
   defaultPosition: undefined,
   isStatic: false,
   hovering: undefined,
-  duration: 0.1,
+  duration: 0.15,
   lensColor: 'black',
   showRing: true,
   disabled: false,
@@ -43,7 +43,7 @@ const resolvedLensSize = computed(() =>
 )
 
 const resolvedDuration = computed(() =>
-  Number.isFinite(props.duration) && props.duration >= 0 ? props.duration : 0.1,
+  Number.isFinite(props.duration) && props.duration >= 0 ? props.duration : 0.15,
 )
 
 const {

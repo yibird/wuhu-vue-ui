@@ -3,11 +3,16 @@
   --w-text-animate-easing: var(--w-easing-out, cubic-bezier(0.22, 1, 0.36, 1));
   --w-text-animate-spring-easing: var(--w-easing-emphasized, cubic-bezier(0.34, 1.56, 0.64, 1));
   --w-text-animate-distance: 20px;
-  --w-text-animate-blur: 10px;
+  --w-text-animate-blur: 5px;
   --w-text-animate-scale-up: 0.5;
   --w-text-animate-scale-down: 1.5;
 
   position: relative;
+
+  &--scale-up&--by-character {
+    --w-text-animate-spring-easing: cubic-bezier(0.22, 1.2, 0.36, 1);
+    --w-text-animate-scale-up: 0.78;
+  }
 
   &__sr-only {
     position: absolute;
@@ -50,6 +55,10 @@
     opacity: 0;
   }
 
+  .w-text-animate.is-waiting:not(.is-once):not(.is-disabled) .w-text-animate__segment {
+    transition: opacity 180ms ease-out;
+  }
+
   .w-text-animate.is-active:not(.is-disabled) .w-text-animate__segment {
     animation-duration: var(--w-text-animate-duration);
     animation-delay: var(--w-text-animate-segment-delay, 0ms);
@@ -73,15 +82,27 @@
     animation-name: w-text-animate-blur-in;
   }
 
-  .w-text-animate--blur-in.is-active:not(.is-complete):not(.is-disabled) .w-text-animate__segment {
+  .w-text-animate--blur-in:not(.w-text-animate--by-character).is-active:not(.is-complete):not(
+      .is-disabled
+    )
+    .w-text-animate__segment {
     will-change: filter, opacity;
+  }
+
+  .w-text-animate--blur-in.w-text-animate--by-character.is-active:not(.is-complete):not(
+      .is-disabled
+    )
+    .w-text-animate__segment {
+    will-change: opacity;
   }
 
   .w-text-animate--blur-in-up.is-active:not(.is-disabled) .w-text-animate__segment {
     animation-name: w-text-animate-blur-in-up;
   }
 
-  .w-text-animate--blur-in-up.is-active:not(.is-complete):not(.is-disabled)
+  .w-text-animate--blur-in-up:not(.w-text-animate--by-character).is-active:not(.is-complete):not(
+      .is-disabled
+    )
     .w-text-animate__segment {
     will-change: transform, filter, opacity;
   }
@@ -90,7 +111,9 @@
     animation-name: w-text-animate-blur-in-down;
   }
 
-  .w-text-animate--blur-in-down.is-active:not(.is-complete):not(.is-disabled)
+  .w-text-animate--blur-in-down:not(.w-text-animate--by-character).is-active:not(.is-complete):not(
+      .is-disabled
+    )
     .w-text-animate__segment {
     will-change: transform, filter, opacity;
   }

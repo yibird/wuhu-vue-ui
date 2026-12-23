@@ -114,7 +114,7 @@ const settleRaf = useRaf(() => {
 
 function digitTransform(digit: number, rightKey: number): string {
   const effectiveDigit = settledKeys.value.has(rightKey) ? digit : 0
-  return `translateY(-${effectiveDigit * 10}%)`
+  return `translate3d(0, -${effectiveDigit * 10}%, 0)`
 }
 
 watch(characters, (nextCharacters) => {
@@ -150,6 +150,7 @@ watch(
 watch(
   () => [props.locale, props.decimals, props.useGrouping],
   () => {
+    mountRaf.cancel()
     displayValue.value = props.value
   },
 )

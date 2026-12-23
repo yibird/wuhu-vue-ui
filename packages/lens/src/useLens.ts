@@ -72,6 +72,13 @@ interface BoxSize {
   height: number
 }
 
+interface LocalMetrics extends BoxSize {
+  scaleX: number
+  scaleY: number
+  clientLeft: number
+  clientTop: number
+}
+
 function clampToBounds(position: LensPosition, bounds: BoxSize | null): LensPosition {
   const normalized = normalizePosition(position)
   if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
@@ -95,6 +102,7 @@ export function useLens(options: UseLensOptions): UseLensReturn {
   const isDismissed = ref(false)
 
   let cachedRect: DOMRect | null = null
+  let cachedMetrics: LocalMetrics | null = null
   let resizeObserver: ResizeObserver | undefined
   let trackingGeometry = false
   let pointerInside = false
@@ -139,6 +147,7 @@ export function useLens(options: UseLensOptions): UseLensReturn {
 
   function invalidateRect() {
     cachedRect = null
+    cachedMetrics = null
   }
 
   function startGeometryTracking() {
@@ -160,6 +169,7 @@ export function useLens(options: UseLensOptions): UseLensReturn {
     if (!el) return null
     if (force || !cachedRect) {
       cachedRect = el.getBoundingClientRect()
+      cachedMetrics = null
     }
     return cachedRect
   }
@@ -173,7 +183,8 @@ export function useLens(options: UseLensOptions): UseLensReturn {
     }
   }
 
-  function getLocalMetrics(bounds: DOMRect) {
+  function getLocalMetrics(bounds: DOMRect): LocalMetrics {
+    if (cachedMetrics) return cachedMetrics
     const el = options.containerRef.value
     if (!el) {
       return {
@@ -191,7 +202,8 @@ export function useLens(options: UseLensOptions): UseLensReturn {
     const clientTop = el.clientTop || 0
     const width = el.clientWidth > 0 ? el.clientWidth : bounds.width / scaleX
     const height = el.clientHeight > 0 ? el.clientHeight : bounds.height / scaleY
-    return { width, height, scaleX, scaleY, clientLeft, clientTop }
+    cachedMetrics = { width, height, scaleX, scaleY, clientLeft, clientTop }
+    return cachedMetrics
   }
 
   function updateFromPointer(event: PointerEvent, forceMeasure = false) {
@@ -251,10 +263,12 @@ export function useLens(options: UseLensOptions): UseLensReturn {
     pointerInside = true
     isDismissed.value = false
     isKeyboardActive.value = false
-    startGeometryTracking()
-    updateFromPointer(event, true)
     const wasHovering = isHovering.value
     setHovering(true)
+    if (isHovering.value) {
+      startGeometryTracking()
+      updateFromPointer(event, true)
+    }
     if (!wasHovering) {
       options.onEnter?.(position.value)
     }
@@ -262,16 +276,23 @@ export function useLens(options: UseLensOptions): UseLensReturn {
 
   function handlePointerMove(event: PointerEvent) {
     if (isDisabled.value || isStatic.value) return
-    updateFromPointer(event, false)
     if (!pointerInside) {
       pointerInside = true
       isDismissed.value = false
-      startGeometryTracking()
-      if (!isHovering.value) {
+      const wasHovering = isHovering.value
+      if (!wasHovering) {
         setHovering(true)
-        options.onEnter?.(position.value)
+        if (isHovering.value) {
+          startGeometryTracking()
+          updateFromPointer(event, true)
+          options.onEnter?.(position.value)
+        }
+        return
       }
+      startGeometryTracking()
     }
+    if (!isHovering.value) return
+    updateFromPointer(event, false)
   }
 
   function handlePointerLeave() {
@@ -388,6 +409,15 @@ export function useLens(options: UseLensOptions): UseLensReturn {
       }
     },
   )
+
+  watch(isHovering, (hovering) => {
+    if (hovering && pointerInside) {
+      startGeometryTracking()
+    } else if (!hovering) {
+      stopGeometryTracking()
+      invalidateRect()
+    }
+  })
 
   watch(isDisabled, (disabled) => {
     if (!disabled) return

@@ -3,7 +3,7 @@
 .w-sliding-highlight {
   /* Motion */
   --w-sliding-highlight-duration-normal: 220ms;
-  --w-sliding-highlight-duration-slow: 400ms;
+  --w-sliding-highlight-duration-slow: 240ms;
   --w-sliding-highlight-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --w-sliding-highlight-easing-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -21,7 +21,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-sliding-highlight:not([data-w-theme='light']) {
+  :root:not([data-w-theme])
+    .w-sliding-highlight:not([data-w-theme='light']):not([data-w-theme='light'] *) {
     .w-sliding-highlight-dark-tokens();
   }
 }

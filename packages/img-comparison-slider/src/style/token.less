@@ -51,7 +51,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-img-comparison-slider {
+  :root:not([data-w-theme])
+    .w-img-comparison-slider:not([data-w-theme='light']):not([data-w-theme='light'] *) {
     .w-img-comparison-slider-dark-tokens();
   }
 }

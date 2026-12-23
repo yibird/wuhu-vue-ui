@@ -341,7 +341,7 @@ describe('Lens', () => {
     // Invalid numeric props fall back cleanly
     expect(rootEl.style.getPropertyValue('--w-lens-zoom')).toBe('1.3')
     expect(rootEl.style.getPropertyValue('--w-lens-size')).toBe('170px')
-    expect(rootEl.style.getPropertyValue('--w-lens-duration')).toBe('0.1s')
+    expect(rootEl.style.getPropertyValue('--w-lens-duration')).toBe('0.15s')
 
     wrapper.unmount()
   })

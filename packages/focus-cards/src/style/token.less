@@ -21,7 +21,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-focus-cards {
+  :root:not([data-w-theme])
+    .w-focus-cards:not([data-w-theme='light']):not([data-w-theme='light'] *) {
     .w-focus-cards-dark-tokens();
   }
 }

@@ -11,7 +11,8 @@
 
   /* Motion */
   --w-image-accordion-duration: 460ms;
-  --w-image-accordion-image-duration: 600ms;
+  --w-image-accordion-image-duration: 460ms;
+  --w-image-accordion-collapse-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-w-theme='dark'] .w-image-accordion {
@@ -19,7 +20,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-image-accordion {
+  :root:not([data-w-theme])
+    .w-image-accordion:not([data-w-theme='light']):not([data-w-theme='light'] *) {
     .w-image-accordion-dark-tokens();
   }
 }

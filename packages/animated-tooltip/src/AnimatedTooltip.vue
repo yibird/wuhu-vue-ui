@@ -91,9 +91,27 @@ watch(liveTransform, (value) => {
 watch(activeIndex, (nextIndex) => {
   if (nextIndex < 0) {
     spring.stop()
+    invalidateTriggerRect()
+    syncViewportTracking(false)
   }
   const nextItem = nextIndex >= 0 ? (items.value[nextIndex] ?? null) : null
   emit('active-change', nextItem, nextIndex)
+})
+
+watch([hoverIndex, focusIndex], () => {
+  let clearedHover = false
+  if (hoverId.value !== null && hoverIndex.value < 0) {
+    hoverId.value = null
+    clearedHover = true
+    invalidateTriggerRect()
+    syncViewportTracking(false)
+  }
+  if (focusId.value !== null && focusIndex.value < 0) {
+    focusId.value = null
+  }
+  if (clearedHover && focusIndex.value >= 0) {
+    spring.enter(0, enterOffsetY.value)
+  }
 })
 
 watch(items, (nextItems) => {
@@ -101,14 +119,6 @@ watch(items, (nextItems) => {
   const validIds = new Set(nextItems.map((item) => item.id))
   for (const id of frozenTransforms.keys()) {
     if (!validIds.has(id)) frozenTransforms.delete(id)
-  }
-  if (hoverId.value !== null && findActiveIndexById(hoverId.value) < 0) {
-    hoverId.value = null
-    invalidateTriggerRect()
-    syncViewportTracking(false)
-  }
-  if (focusId.value !== null && findActiveIndexById(focusId.value) < 0) {
-    focusId.value = null
   }
 })
 
@@ -210,9 +220,13 @@ function handlePointerLeave(item: AnimatedTooltipItem) {
     hoverId.value = null
     invalidateTriggerRect()
     syncViewportTracking(false)
-  }
-  if (focusIndex.value >= 0) {
-    spring.recenter()
+    if (focusIndex.value >= 0) {
+      if (focusId.value === item.id) {
+        spring.recenter()
+      } else {
+        spring.enter(0, enterOffsetY.value)
+      }
+    }
   }
 }
 
@@ -244,7 +258,9 @@ function handleFocus(item: AnimatedTooltipItem, event: FocusEvent) {
   }
 
   focusId.value = item.id
-  spring.enter(0, enterOffsetY.value)
+  if (hoverIndex.value < 0) {
+    spring.enter(0, enterOffsetY.value)
+  }
 }
 
 function handleBlur(item: AnimatedTooltipItem) {
@@ -256,13 +272,17 @@ function handleBlur(item: AnimatedTooltipItem) {
 
 function handleTooltipOpenChange(open: boolean, item: AnimatedTooltipItem) {
   if (!open) {
-    if (hoverId.value === item.id) {
+    const hadHover = hoverId.value === item.id
+    if (focusId.value === item.id) {
+      focusId.value = null
+    }
+    if (hadHover) {
       hoverId.value = null
       invalidateTriggerRect()
       syncViewportTracking(false)
-    }
-    if (focusId.value === item.id) {
-      focusId.value = null
+      if (focusIndex.value >= 0) {
+        spring.enter(0, enterOffsetY.value)
+      }
     }
   }
 }

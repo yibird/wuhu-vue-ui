@@ -29,30 +29,30 @@
     width var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-emphasized),
     height var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-emphasized),
     opacity var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-standard),
-    filter var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-standard);
-  will-change: transform;
+    scale var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-emphasized);
+  will-change: transform, opacity;
 }
 
 .w-sliding-highlight-enter-from,
 .w-sliding-highlight-leave-to {
   opacity: 0;
-  filter: blur(8px);
+  scale: 0.96;
 }
 
 /**
- * 进入时只做淡入与模糊收敛,
+ * 进入时只做淡入与轻微缩放收敛,
  * 避免高亮块从 (0, 0) 移动到目标位置。
  */
 .w-sliding-highlight-enter-active {
   transition:
     opacity var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-standard),
-    filter var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-standard);
+    scale var(--w-sliding-highlight-duration-normal) var(--w-sliding-highlight-easing-emphasized);
 }
 
 .w-sliding-highlight-leave-active {
   transition:
     opacity var(--w-sliding-highlight-duration-slow) var(--w-sliding-highlight-easing-standard),
-    filter var(--w-sliding-highlight-duration-slow) var(--w-sliding-highlight-easing-standard);
+    scale var(--w-sliding-highlight-duration-slow) var(--w-sliding-highlight-easing-standard);
 }
 
 :where(.w-sliding-highlight__pill) {
@@ -72,6 +72,6 @@
 
   .w-sliding-highlight-enter-from,
   .w-sliding-highlight-leave-to {
-    filter: none;
+    scale: 1;
   }
 }

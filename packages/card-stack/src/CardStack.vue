@@ -30,14 +30,25 @@ interface StackEntry {
 
 const rootRef = shallowRef<HTMLElement | null>(null)
 const entries = shallowRef<StackEntry[]>([])
+const isTransitioning = shallowRef(false)
 
 let timer: ReturnType<typeof setInterval> | undefined
+let transitionTimer: ReturnType<typeof setTimeout> | undefined
 let isHovered = false
 let isFocused = false
 let manualPaused = false
 let prefersReducedMotion = false
 let reducedMotionQuery: MediaQueryList | undefined
 let mounted = false
+let lastSourceKeys: string[] = []
+
+function sameKeyOrder(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
+}
 
 function toCssUnit(value: number | string, fallback: string): string {
   if (typeof value === 'number') {
@@ -75,8 +86,8 @@ const rootStyle = computed<CSSProperties>(() => ({
 
 function cardStyle(index: number): CSSProperties {
   return {
-    top: `${-index * safeOffset.value}px`,
-    transform: `scale(${Math.max(0.4, 1 - index * safeScaleFactor.value)})`,
+    transform: `translate3d(0, ${-index * safeOffset.value}px, 0) scale(${Math.max(0.4, 1 - index * safeScaleFactor.value)})`,
+    opacity: Math.max(0.4, 1 - index * 0.08),
     zIndex: entries.value.length - index,
   }
 }
@@ -85,12 +96,34 @@ function isActive(index: number): boolean {
   return index === 0
 }
 
+function clearTransitionTimer() {
+  if (transitionTimer !== undefined) {
+    clearTimeout(transitionTimer)
+    transitionTimer = undefined
+  }
+}
+
 function next() {
   if (entries.value.length < 2) return
 
   const current = entries.value
   const last = current[current.length - 1]
   if (!last) return
+
+  if (typeof document !== 'undefined') {
+    const active = document.activeElement
+    const frontCard = rootRef.value?.querySelector('.w-card-stack__card.is-active')
+    if (active instanceof Node && frontCard?.contains(active)) {
+      isFocused = false
+    }
+  }
+
+  isTransitioning.value = true
+  clearTransitionTimer()
+  transitionTimer = setTimeout(() => {
+    transitionTimer = undefined
+    isTransitioning.value = false
+  }, 480)
 
   entries.value = [last, ...current.slice(0, -1)]
   emit('change', last.item)
@@ -160,7 +193,18 @@ function handleReducedMotionChange(event: MediaQueryListEvent) {
 watch(
   () => [...props.items],
   (items) => {
-    entries.value = buildEntries(items)
+    const nextEntries = buildEntries(items)
+    const nextKeys = nextEntries.map((entry) => entry.key)
+    if (entries.value.length > 0 && sameKeyOrder(lastSourceKeys, nextKeys)) {
+      const byKey = new Map(nextEntries.map((entry) => [entry.key, entry.item]))
+      entries.value = entries.value.map((entry) => {
+        const updated = byKey.get(entry.key)
+        return updated ? { key: entry.key, item: updated } : entry
+      })
+      return
+    }
+    lastSourceKeys = nextKeys
+    entries.value = nextEntries
     startTimer()
   },
   { immediate: true },
@@ -198,6 +242,7 @@ onBeforeUnmount(() => {
     reducedMotionQuery = undefined
   }
   stopTimer()
+  clearTransitionTimer()
 })
 
 defineExpose<CardStackExpose>({
@@ -224,7 +269,10 @@ defineExpose<CardStackExpose>({
       v-for="(entry, index) in entries"
       :key="entry.key"
       class="w-card-stack__card"
-      :class="[props.classes?.card, { 'is-active': isActive(index) }]"
+      :class="[
+        props.classes?.card,
+        { 'is-active': isActive(index), 'is-transitioning': isTransitioning },
+      ]"
       :style="[cardStyle(index), props.styles?.card]"
       :aria-hidden="isActive(index) ? undefined : 'true'"
       :inert="!isActive(index) || undefined"

@@ -295,7 +295,7 @@ export function useTypingAnimation(options: UseTypingAnimationOptions): UseTypin
   }
 
   function resume() {
-    if (!isPaused.value) return
+    if (!isPaused.value || toValue(options.paused)) return
     isPaused.value = false
     if (isActive.value && phase.value !== 'complete') {
       start()

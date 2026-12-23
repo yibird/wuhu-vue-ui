@@ -59,11 +59,13 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-animated-tooltip:not([data-w-theme='light']) {
+  :root:not([data-w-theme])
+    .w-animated-tooltip:not([data-w-theme='light']):not([data-w-theme='light'] *) {
     .w-animated-tooltip-avatar-dark-tokens();
   }
 
-  :root:not([data-w-theme]) .w-animated-tooltip__card:not([data-w-theme='light']) {
+  :root:not([data-w-theme])
+    .w-animated-tooltip__card:not([data-w-theme='light']):not([data-w-theme='light'] *) {
     .w-animated-tooltip-card-dark-tokens();
   }
 }

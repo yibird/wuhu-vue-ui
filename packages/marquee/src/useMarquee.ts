@@ -74,7 +74,9 @@ export function useMarquee(rootRef: Ref<HTMLElement | null>, options: UseMarquee
 
   watch(options.repeat, (value) => {
     const minimum = normalizeRepeat(value)
-    copies.value = minimum
+    if (minimum > copies.value) {
+      copies.value = minimum
+    }
     scheduleMeasure()
   })
   watch([options.vertical, options.gap], scheduleMeasure)

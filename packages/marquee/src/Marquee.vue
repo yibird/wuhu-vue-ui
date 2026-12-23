@@ -36,7 +36,11 @@ function toCssTime(value: number | string): string {
     return Number.isFinite(value) ? `${Math.max(0, value)}s` : '40s'
   }
   const trimmed = value.trim()
-  return /^\d*\.?\d+$/.test(trimmed) ? `${trimmed}s` : trimmed || '40s'
+  if (/^-?\d*\.?\d+$/.test(trimmed)) {
+    const numeric = Number(trimmed)
+    return Number.isFinite(numeric) ? `${Math.max(0, numeric)}s` : '40s'
+  }
+  return trimmed || '40s'
 }
 
 function toCssLength(value: number | string): string {
@@ -44,7 +48,11 @@ function toCssLength(value: number | string): string {
     return Number.isFinite(value) ? `${Math.max(0, value)}px` : '0px'
   }
   const trimmed = value.trim()
-  return /^\d*\.?\d+$/.test(trimmed) ? `${trimmed}px` : trimmed || '0px'
+  if (/^-?\d*\.?\d+$/.test(trimmed)) {
+    const numeric = Number(trimmed)
+    return Number.isFinite(numeric) ? `${Math.max(0, numeric)}px` : '0px'
+  }
+  return trimmed || '0px'
 }
 
 const rootStyle = computed<Record<string, string>>(() => ({

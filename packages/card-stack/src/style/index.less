@@ -7,6 +7,7 @@
 
   &__card {
     position: absolute;
+    top: 0;
     right: 0;
     left: 0;
     box-sizing: border-box;
@@ -23,10 +24,12 @@
     box-shadow: var(--w-card-stack-shadow);
     transform-origin: top center;
     transition:
-      top var(--w-card-stack-duration) var(--w-card-stack-easing),
       transform var(--w-card-stack-duration) var(--w-card-stack-easing),
       opacity var(--w-card-stack-duration) var(--w-card-stack-easing);
-    will-change: transform;
+
+    &.is-transitioning {
+      will-change: transform, opacity;
+    }
   }
 
   &__content {

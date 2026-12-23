@@ -222,7 +222,9 @@ const afterClip = computed(() => {
 })
 
 const handleStyle = computed(() =>
-  isHorizontal.value ? { left: `${visualPosition.value}%` } : { top: `${visualPosition.value}%` },
+  isHorizontal.value
+    ? { transform: `translate3d(${round(visualPosition.value - 50)}%, 0, 0)` }
+    : { transform: `translate3d(0, ${round(visualPosition.value - 50)}%, 0)` },
 )
 
 const ariaOrientation = computed(() => (isHorizontal.value ? 'horizontal' : 'vertical'))
@@ -241,10 +243,14 @@ watch(
   },
 )
 
-watch(position, (next) => {
-  if (dragging.value || emittingFromFlick) return
-  physics.glideTo(next, false)
-})
+watch(
+  position,
+  (next) => {
+    if (dragging.value || emittingFromFlick) return
+    physics.glideTo(next, false)
+  },
+  { flush: 'sync' },
+)
 
 watch(
   () => props.direction,
@@ -356,9 +362,9 @@ function handlePointerCancel() {
   if (!dragging.value) return
 
   const restore = dragStartPosition
-  stopDragging()
   setPosition(restore)
   physics.snapTo(restore)
+  stopDragging()
   emit('dragend', position.value)
 }
 
@@ -486,6 +492,7 @@ defineExpose({
       preserveAspectRatio="none"
       aria-hidden="true"
     >
+      <path class="w-img-comparison-slider__curve-glow" :d="curveGeometry.dividerPath" />
       <path class="w-img-comparison-slider__curve-outline" :d="curveGeometry.dividerPath" />
       <path class="w-img-comparison-slider__curve-stroke" :d="curveGeometry.dividerPath" />
     </svg>

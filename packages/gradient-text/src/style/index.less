@@ -1,5 +1,11 @@
 @import './token.less';
 
+@property --w-gradient-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
 .w-gradient-text {
   display: inline;
   padding-block: 0.1em;
@@ -18,6 +24,11 @@
     animation-iteration-count: infinite;
     will-change: background-position;
   }
+
+  &.is-animated.is-conic {
+    animation-name: w-gradient-text-rotate;
+    will-change: auto;
+  }
 }
 
 @keyframes w-gradient-text-flow {
@@ -27,6 +38,16 @@
 
   to {
     background-position: 100% 100%;
+  }
+}
+
+@keyframes w-gradient-text-rotate {
+  from {
+    --w-gradient-angle: 0deg;
+  }
+
+  to {
+    --w-gradient-angle: 360deg;
   }
 }
 

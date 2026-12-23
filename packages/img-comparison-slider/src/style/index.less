@@ -29,12 +29,6 @@
     opacity: var(--w-img-comparison-slider-opacity-disabled);
   }
 
-  &:has(> .w-img-comparison-slider__handle:focus-visible) {
-    outline: var(--w-img-comparison-slider-focus-ring-width) solid
-      var(--w-img-comparison-slider-focus-ring-color);
-    outline-offset: var(--w-img-comparison-slider-focus-ring-offset);
-  }
-
   &__layer {
     position: absolute;
     inset: 0;
@@ -92,18 +86,24 @@
     pointer-events: none;
   }
 
+  &__curve-glow {
+    fill: none;
+    stroke: var(--w-img-comparison-slider-color-line-glow);
+    stroke-width: 10;
+    stroke-opacity: 0.28;
+  }
+
   &__curve-outline {
     fill: none;
     stroke: var(--w-img-comparison-slider-color-outline);
     stroke-width: 4;
-    stroke-opacity: 0.45;
+    stroke-opacity: 0.65;
   }
 
   &__curve-stroke {
     fill: none;
     stroke: var(--w-img-comparison-slider-line, #ffffff);
     stroke-width: 2;
-    filter: drop-shadow(0 0 6px var(--w-img-comparison-slider-color-line-glow));
   }
 
   &__handle {
@@ -111,8 +111,10 @@
     z-index: 4;
     top: 0;
     bottom: 0;
-    width: 0;
+    left: 0;
+    width: 100%;
     outline: none;
+    pointer-events: none;
     touch-action: none;
 
     /* Enlarge the pointer target along the divider strip without affecting layout. */
@@ -123,17 +125,18 @@
       left: 50%;
       width: 20px;
       content: '';
+      pointer-events: auto;
       transform: translateX(-50%);
     }
   }
 
   &--vertical &__handle {
-    top: auto;
+    top: 0;
     right: 0;
     bottom: auto;
     left: 0;
     width: auto;
-    height: 0;
+    height: 100%;
 
     &::before {
       top: 50%;
@@ -175,6 +178,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    pointer-events: auto;
     translate: -50% -50%;
 
     /* Enlarge the knob hit area for touch and pointer precision. */

@@ -7,6 +7,7 @@ import {
   defineComponent,
   onBeforeUnmount,
   onMounted,
+  onUpdated,
   ref,
   shallowRef,
   watch,
@@ -80,11 +81,16 @@ function extractTextFromVNodes(nodes: VNode[]): string {
 
 const SlotTextCapture = defineComponent({
   setup(_, { slots: innerSlots }) {
-    return () => {
-      const raw = extractTextFromVNodes(innerSlots.default?.() ?? []).trim()
-      if (slotText.value !== raw) {
-        slotText.value = raw
+    let latest = ''
+    const sync = () => {
+      if (slotText.value !== latest) {
+        slotText.value = latest
       }
+    }
+    onMounted(sync)
+    onUpdated(sync)
+    return () => {
+      latest = extractTextFromVNodes(innerSlots.default?.() ?? []).trim()
       return null
     }
   },
@@ -143,7 +149,12 @@ const isCursorVisible = computed(() => {
 })
 
 const shouldBlink = computed(
-  () => props.blinkCursor && !reducedMotion.value && (!isPaused.value || phase.value === 'idle'),
+  () =>
+    props.blinkCursor &&
+    !reducedMotion.value &&
+    phase.value !== 'typing' &&
+    phase.value !== 'deleting' &&
+    (!isPaused.value || phase.value === 'idle'),
 )
 
 const slotProps = computed<TypingAnimationSlotProps>(() => ({
@@ -261,16 +272,25 @@ defineExpose<TypingAnimationExpose>({
   isComplete,
   isPaused,
   start: () => {
+    const wasActive = canRun.value
     isInView.value = true
     disconnectObserver()
-    start()
+    if (wasActive) {
+      start()
+    }
   },
   pause,
   resume,
   restart: () => {
-    isInView.value = true
+    const wasActive = canRun.value
     disconnectObserver()
-    restart()
+    if (wasActive) {
+      isInView.value = true
+      restart()
+    } else {
+      restart()
+      isInView.value = true
+    }
   },
 })
 </script>

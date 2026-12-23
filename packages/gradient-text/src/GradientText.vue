@@ -17,6 +17,8 @@ defineSlots<{
   default?: (props: GradientTextSlotProps) => unknown
 }>()
 
+const isConicAnimated = computed(() => props.animate && props.type === 'conic' && !props.gradient)
+
 const backgroundImage = computed(() => {
   if (props.gradient) return props.gradient
 
@@ -30,22 +32,28 @@ const backgroundImage = computed(() => {
   if (props.type === 'radial') {
     return `radial-gradient(circle at 50% 50%, ${stops})`
   }
+  const angle = Number.isFinite(props.angle) ? props.angle : 90
   if (props.type === 'conic') {
-    return `conic-gradient(from ${props.angle}deg at 50% 50%, ${stops})`
+    const startAngle = props.animate ? `var(--w-gradient-angle, ${angle}deg)` : `${angle}deg`
+    return `conic-gradient(from ${startAngle} at 50% 50%, ${stops})`
   }
-  return `linear-gradient(${props.angle}deg, ${stops})`
+  return `linear-gradient(${angle}deg, ${stops})`
 })
 
 const style = computed(() => {
   const result: Record<string, string> = {
     backgroundImage: backgroundImage.value,
-    backgroundSize: props.animate ? '200% 200%' : 'auto',
+    backgroundSize: props.animate && !isConicAnimated.value ? '200% 200%' : 'auto',
   }
 
   if (props.animate) {
     const duration = Number.isFinite(props.duration) ? Math.max(0, props.duration) : 6000
     result.animationDuration = `${duration}ms`
     result.animationDirection = props.animationDirection
+    if (isConicAnimated.value) {
+      const angle = Number.isFinite(props.angle) ? props.angle : 90
+      result['--w-gradient-angle'] = `${angle}deg`
+    }
   }
 
   return result
@@ -57,7 +65,11 @@ const slotProps = computed<GradientTextSlotProps>(() => ({
 </script>
 
 <template>
-  <span class="w-gradient-text" :class="{ 'is-animated': animate }" :style="style">
+  <span
+    class="w-gradient-text"
+    :class="{ 'is-animated': animate, 'is-conic': isConicAnimated }"
+    :style="style"
+  >
     <slot v-bind="slotProps" />
   </span>
 </template>

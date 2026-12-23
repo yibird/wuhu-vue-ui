@@ -11,6 +11,40 @@
     flex-direction: column;
   }
 
+  &.is-edge-fade {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000000 var(--w-marquee-edge-fade, 10%),
+      #000000 calc(100% - var(--w-marquee-edge-fade, 10%)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000000 var(--w-marquee-edge-fade, 10%),
+      #000000 calc(100% - var(--w-marquee-edge-fade, 10%)),
+      transparent
+    );
+  }
+
+  &--vertical.is-edge-fade {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000000 var(--w-marquee-edge-fade, 10%),
+      #000000 calc(100% - var(--w-marquee-edge-fade, 10%)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000000 var(--w-marquee-edge-fade, 10%),
+      #000000 calc(100% - var(--w-marquee-edge-fade, 10%)),
+      transparent
+    );
+  }
+
   &__track {
     display: flex;
     flex: none;

@@ -1,5 +1,5 @@
 import { usePrefersReducedMotion } from '@wuhu-vue-ui/core'
-import { getCurrentScope, onScopeDispose, ref, type Ref } from 'vue'
+import { getCurrentScope, onScopeDispose, ref, watch, type Ref } from 'vue'
 
 /** Spring stiffness for the divider endpoints chasing the knob (Bencho tuning). */
 const SPRING_STIFFNESS = 620
@@ -94,6 +94,13 @@ export function useSliderPhysics(options: UseSliderPhysicsOptions): UseSliderPhy
 
   function tick(timestamp: number) {
     rafId = null
+    if (reducedMotion.value) {
+      const finalPercent = (glideTargetP ?? curP) * 100
+      const shouldEmit = glideTargetP !== null && glideEmits
+      snapTo(finalPercent)
+      if (shouldEmit) options.onFlickStep?.(finalPercent)
+      return
+    }
     const dt =
       prevFrameTime === 0
         ? 1 / 60
@@ -235,6 +242,13 @@ export function useSliderPhysics(options: UseSliderPhysicsOptions): UseSliderPhy
   }
 
   if (getCurrentScope()) {
+    watch(reducedMotion, (reduced) => {
+      if (!reduced) return
+      const finalPercent = (glideTargetP ?? curP) * 100
+      const shouldEmit = glideTargetP !== null && glideEmits
+      snapTo(finalPercent)
+      if (shouldEmit) options.onFlickStep?.(finalPercent)
+    })
     onScopeDispose(stop)
   }
 

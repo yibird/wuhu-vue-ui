@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, shallowRef } from 'vue'
+import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { Ref, ShallowRef } from 'vue'
 
 export interface AnimatedTooltipSpringState {
@@ -153,6 +153,10 @@ export function useAnimatedTooltipSpring(
 
   function step(now: number) {
     rafId = null
+    if (options.reducedMotion()) {
+      snapToRest()
+      return
+    }
 
     const dt =
       lastTime === null ? 1 / 60 : Math.min(Math.max((now - lastTime) / 1000, 0.001), MAX_FRAME_DT)
@@ -250,6 +254,12 @@ export function useAnimatedTooltipSpring(
     rotate.target = 0
     startLoop()
   }
+
+  watch(options.reducedMotion, (reduced) => {
+    if (reduced && isAnimating.value) {
+      snapToRest()
+    }
+  })
 
   onScopeDispose(stop)
 

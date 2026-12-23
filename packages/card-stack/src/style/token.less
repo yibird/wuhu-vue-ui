@@ -26,7 +26,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-card-stack {
+  :root:not([data-w-theme])
+    .w-card-stack:not([data-w-theme='light']):not([data-w-theme='light'] *) {
     .w-card-stack-dark-tokens();
   }
 }

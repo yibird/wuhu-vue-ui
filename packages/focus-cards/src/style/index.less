@@ -23,7 +23,6 @@
     cursor: pointer;
     isolation: isolate;
     transition:
-      filter var(--w-focus-cards-duration) var(--w-focus-cards-easing),
       transform var(--w-focus-cards-duration) var(--w-focus-cards-easing),
       opacity var(--w-focus-cards-duration) var(--w-focus-cards-easing);
 
@@ -34,14 +33,25 @@
 
     &.is-dimmed {
       opacity: 0.78;
-      filter: blur(var(--w-focus-cards-blur));
       transform: scale(var(--w-focus-cards-dim-scale));
     }
   }
 
+  &__media {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: filter var(--w-focus-cards-duration) var(--w-focus-cards-easing);
+  }
+
+  &__card.is-dimmed &__media {
+    filter: blur(var(--w-focus-cards-blur));
+  }
+
   &:hover &__card,
   &:focus-within &__card {
-    will-change: filter, transform, opacity;
+    will-change: transform, opacity;
   }
 
   & &__image {
@@ -52,6 +62,11 @@
     max-height: none;
     margin: 0;
     object-fit: cover;
+    transition: transform var(--w-focus-cards-duration) var(--w-focus-cards-easing);
+  }
+
+  &__card.is-focused &__image {
+    transform: scale(1.03);
   }
 
   &__overlay {
@@ -88,8 +103,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-focus-cards__card {
+  .w-focus-cards__card,
+  .w-focus-cards__media,
+  .w-focus-cards__image,
+  .w-focus-cards:hover .w-focus-cards__card,
+  .w-focus-cards:focus-within .w-focus-cards__card {
     transition: none;
     will-change: auto;
+  }
+
+  .w-focus-cards__card.is-focused .w-focus-cards__image {
+    transform: none;
   }
 }

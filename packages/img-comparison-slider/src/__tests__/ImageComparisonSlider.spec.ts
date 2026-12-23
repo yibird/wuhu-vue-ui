@@ -551,4 +551,55 @@ describe('ImageComparisonSlider', () => {
     cancelSpy.mockRestore()
     nowSpy.mockRestore()
   })
+
+  it('completes a flick-to-edge glide even when microtasks flush between animation frames', async () => {
+    const rafCallbacks: FrameRequestCallback[] = []
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafCallbacks.push(cb)
+      return rafCallbacks.length
+    })
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    let now = 1000
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => now)
+
+    const wrapper = mount(ImageComparisonSlider, {
+      attachTo: document.body,
+    })
+    const root = wrapper.get('.w-img-comparison-slider')
+    const handle = wrapper.get('.w-img-comparison-slider__handle')
+    ;(root.element as HTMLElement).getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 300,
+        height: 200,
+        right: 300,
+        bottom: 200,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect
+
+    handle.element.dispatchEvent(pointer('pointerdown', { clientX: 150 }))
+    now += 16
+    window.dispatchEvent(pointer('pointermove', { clientX: 210 }))
+    now += 8
+    window.dispatchEvent(pointer('pointerup', { clientX: 210 }))
+
+    let frameTime = 16
+    for (let i = 0; i < 160 && rafCallbacks.length > 0; i += 1) {
+      const cb = rafCallbacks.shift()!
+      frameTime += 16
+      cb(frameTime)
+      await nextTick()
+    }
+
+    expect(wrapper.get('[role="slider"]').attributes('aria-valuenow')).toBe('100')
+    expect(root.classes()).not.toContain('is-bent')
+
+    wrapper.unmount()
+    rafSpy.mockRestore()
+    cancelSpy.mockRestore()
+    nowSpy.mockRestore()
+  })
 })

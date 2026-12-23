@@ -2,6 +2,7 @@
 import { usePrefersReducedMotion } from '@wuhu-vue-ui/core'
 import {
   computed,
+  defineComponent,
   onBeforeUnmount,
   onMounted,
   onUpdated,
@@ -63,14 +64,38 @@ const playKey = shallowRef(0)
 
 let observer: IntersectionObserver | undefined
 let completeTimer: ReturnType<typeof setTimeout> | undefined
+let animationStartedAt = 0
 let hasTriggeredOnce = false
 let unmounted = false
 let lastAnimatedSignature = ''
+const slotVersion = shallowRef(0)
 
 const resolvedText = computed<string>(() => {
+  void slotVersion.value
   if (props.text !== undefined) return props.text
   const vnodes = slots.default?.()
   return Array.isArray(vnodes) ? extractSlotText(vnodes) : ''
+})
+
+// Tracks non-reactive slot replacements inside render phase so `resolvedText`
+// stays fresh without invoking `slots.default()` outside render.
+const SlotTextTracker = defineComponent({
+  setup(_, { slots: innerSlots }) {
+    let latest = ''
+    const sync = () => {
+      if (props.text === undefined && latest !== resolvedText.value) {
+        slotVersion.value += 1
+      }
+    }
+    onUpdated(sync)
+    return () => {
+      if (props.text === undefined) {
+        const vnodes = innerSlots.default?.()
+        latest = Array.isArray(vnodes) ? extractSlotText(vnodes) : ''
+      }
+      return null
+    }
+  },
 })
 
 const segments = computed<TextAnimateSegment[]>(() =>
@@ -100,6 +125,7 @@ const rootClasses = computed(() => [
     'is-active': isActive.value && !props.disabled,
     'is-complete': isComplete.value,
     'is-disabled': props.disabled,
+    'is-once': props.once,
   },
 ])
 
@@ -167,6 +193,7 @@ function activate(restart = false) {
 
   hasTriggeredOnce = true
   lastAnimatedSignature = getCurrentSignature()
+  animationStartedAt = Date.now()
   isComplete.value = false
   if (restart || isActive.value) {
     playKey.value += 1
@@ -191,6 +218,7 @@ function activate(restart = false) {
 
 function deactivate() {
   clearCompleteTimer()
+  animationStartedAt = 0
   isActive.value = false
   isComplete.value = false
 }
@@ -335,7 +363,9 @@ watch(
   ([totalMs, reduced]) => {
     if (!hasMounted.value || props.disabled || !isActive.value || isComplete.value) return
     clearCompleteTimer()
-    if (reduced || totalMs <= 0) {
+    const elapsed = animationStartedAt > 0 ? Math.max(0, Date.now() - animationStartedAt) : 0
+    const remainingMs = totalMs - elapsed
+    if (reduced || remainingMs <= 0) {
       isComplete.value = true
       emit('complete')
       return
@@ -345,7 +375,7 @@ watch(
       if (unmounted) return
       isComplete.value = true
       emit('complete')
-    }, totalMs)
+    }, remainingMs)
   },
 )
 
@@ -388,6 +418,7 @@ defineExpose<TextAnimateExpose>({
 
 <template>
   <component :is="as" ref="rootRef" :class="rootClasses" :style="rootStyle">
+    <SlotTextTracker v-if="text === undefined"><slot /></SlotTextTracker>
     <span class="w-text-animate__sr-only">{{ resolvedText }}</span>
     <span :key="playKey" class="w-text-animate__visual" aria-hidden="true">
       <template v-for="item in segments" :key="item.key">
