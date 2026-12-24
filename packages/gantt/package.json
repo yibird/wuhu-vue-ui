@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/gantt",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Extensible, interactive Gantt chart for Vue 3.",
   "keywords": [
     "component",

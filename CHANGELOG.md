@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.3 (2026-12-24)
+
+### 破坏性变更
+
+- **主题属性统一**：将全仓库亮/暗主题属性从 `data-w-theme` 迁移为 `data-theme`，覆盖所有组件 `token.less`、运行时主题读取与 Teleport 层镜像逻辑、文档、Playground、主题令牌契约测试及设计系统规范。
+
+### 工具链与依赖升级
+
+- **构建与测试**：升级 `vite`（`^7.3.7` → `^8.4.5`）、`vite-plugin-dts`（`^4.5.4` → `^5.1.2`）、`vite-plus`（`^1.3.0` → `^1.11.1`）、`@vitejs/plugin-vue`（`^6.0.10` → `^6.1.2`）、`@vue/test-utils`（`^2.5.1` → `^2.6.0`）、`vue-tsc`（`^3.3.13` → `^3.4.4`）与 `vue`（`^3.5.44` → `^3.5.48`）。
+- **构建配置适配**：`scripts/vite.library.ts` 迁移至 Vite 8 API（`transformWithEsbuild` → `minify`、`outDir` → `outDirs`、`rollupOptions` → `rolldownOptions`）。
+- **文档与运行时依赖**：升级 `@rspress/core`（`^2.1.6` → `^2.2.0`）、`monaco-editor`（`^0.57.0` → `^0.58.0`）、`antdv-next`（`^1.7.0` → `^1.8.7`）、`pdfjs-dist`（`^6.4.299` → `^6.5.438`）、`@tanstack/vue-virtual`（`^3.13.47` → `^3.14.4`）、`@tiptap/*`（`^3.32.0` → `^3.35.3`）与 `@floating-ui/vue`（`^2.0.1` → `^2.0.2`）。
+
 ## 0.0.2 (2026-12-23)
 
 ### 新特性与优化

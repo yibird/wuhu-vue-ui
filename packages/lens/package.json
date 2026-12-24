@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/lens",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Interactive magnifying lens component for zooming into images and arbitrary content in Vue 3.",
   "keywords": [
     "component",

@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/sliding-highlight",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Animated sliding indicator navigation for Vue 3.",
   "keywords": [
     "component",

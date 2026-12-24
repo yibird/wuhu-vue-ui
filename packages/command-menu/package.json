@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/command-menu",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Searchable command palette with a custom filter hook for Vue 3.",
   "keywords": [
     "command-palette",

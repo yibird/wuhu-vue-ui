@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/file-viewer",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "A themeable, internationalized file preview component for Vue 3.",
   "keywords": [
     "document-viewer",
