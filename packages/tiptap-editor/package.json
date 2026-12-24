@@ -50,17 +50,17 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "@tiptap/core": "^3.32.0",
-    "@tiptap/extension-highlight": "^3.32.0",
-    "@tiptap/extension-image": "^3.32.0",
-    "@tiptap/extension-placeholder": "^3.32.0",
-    "@tiptap/extension-table": "^3.32.0",
-    "@tiptap/extension-task-item": "^3.32.0",
-    "@tiptap/extension-task-list": "^3.32.0",
-    "@tiptap/extension-text-align": "^3.32.0",
-    "@tiptap/extension-text-style": "^3.32.0",
-    "@tiptap/starter-kit": "^3.32.0",
-    "@tiptap/vue-3": "^3.32.0",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-highlight": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-placeholder": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/extension-task-item": "^3.35.3",
+    "@tiptap/extension-task-list": "^3.35.3",
+    "@tiptap/extension-text-align": "^3.35.3",
+    "@tiptap/extension-text-style": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "@tiptap/vue-3": "^3.35.3",
     "@wuhu-vue-ui/tooltip": "workspace:*"
   },
   "peerDependencies": {

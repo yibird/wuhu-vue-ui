@@ -47,7 +47,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "@tanstack/vue-virtual": "^3.13.47",
+    "@tanstack/vue-virtual": "^3.14.4",
     "@wuhu-vue-ui/context-menu": "workspace:*",
     "@wuhu-vue-ui/core": "workspace:*",
     "@wuhu-vue-ui/empty": "workspace:*",

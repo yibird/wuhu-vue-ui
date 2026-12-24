@@ -49,7 +49,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "@floating-ui/vue": "^2.0.1"
+    "@floating-ui/vue": "^2.0.2"
   },
   "peerDependencies": {
     "vue": "^3.5.0"

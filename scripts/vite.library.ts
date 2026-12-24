@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig, transformWithEsbuild, type Plugin } from 'vite'
+import { defineConfig, minify, type Plugin } from 'vite'
 import dts from 'vite-plugin-dts'
 
 /**
@@ -14,20 +14,20 @@ function finalizeLibrary(outDir: string): Plugin {
     name: 'wuhu:finalize-library',
     apply: 'build',
     async renderChunk(code, chunk) {
-      const result = await transformWithEsbuild(code, chunk.fileName, {
-        target: 'es2022',
-        format: 'esm',
-        minifySyntax: true,
-        minifyIdentifiers: true,
-        minifyWhitespace: false,
+      const result = await minify(chunk.fileName, code, {
+        compress: true,
+        mangle: true,
+        codegen: { removeWhitespace: false },
         sourcemap: true,
       })
       return {
         code: result.code,
-        map: {
-          ...result.map,
-          sourcesContent: result.map.sourcesContent?.map((item) => item ?? ''),
-        },
+        map: result.map
+          ? {
+              ...result.map,
+              sourcesContent: result.map.sourcesContent?.map((item) => item ?? ''),
+            }
+          : null,
       }
     },
     writeBundle(options, bundle) {
@@ -176,11 +176,10 @@ export function createLibraryConfig(packageDir: string, options: LibraryConfigOp
       dts({
         tsconfigPath: resolve(packageDir, '../../tsconfig.json'),
         entryRoot: declarationRoot,
-        outDir,
+        outDirs: outDir,
         include: [entryFile, resolve(srcDir, '**/*.ts'), resolve(srcDir, '**/*.vue')],
         cleanVueFileName: true,
         copyDtsFiles: false,
-        logLevel: 'warn',
       }),
       finalizeLibrary(outDir),
     ],
@@ -198,7 +197,7 @@ export function createLibraryConfig(packageDir: string, options: LibraryConfigOp
         fileName: 'index',
         cssFileName: 'style',
       },
-      rollupOptions: {
+      rolldownOptions: {
         external: ['vue', /^vue\//, /^@vue\//, ...declaredExternal, ...(options.external ?? [])],
         output: {
           exports: 'named',

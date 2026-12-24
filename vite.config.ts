@@ -1,9 +1,11 @@
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite-plus'
+import { defineConfig, type UserConfig } from 'vite-plus'
 import { workspaceSource } from './scripts/workspace-source'
 
+type RootPlugin = NonNullable<UserConfig['plugins']>[number]
+
 export default defineConfig({
-  plugins: [workspaceSource(), vue()],
+  plugins: [workspaceSource(), vue() as unknown as RootPlugin],
 
   test: {
     environment: 'jsdom',
