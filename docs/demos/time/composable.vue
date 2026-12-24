@@ -15,9 +15,7 @@ const staticText = formatRelativeTime(Date.now() - 2 * 60 * 60_000)
 <template>
   <div class="wrap">
     <div class="bar">
-      <span
-        >useRelativeTime：<strong>{{ relative }}</strong></span
-      >
+      <span>useRelativeTime：<strong>{{ relative }}</strong></span>
       <Button @click="refresh">refresh()</Button>
       <Button @click="stop">stop()</Button>
     </div>

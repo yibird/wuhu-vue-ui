@@ -37,12 +37,12 @@
   --w-view-focus-ring-offset: 2px;
 }
 
-:where([data-w-theme='dark']) @{w-view-token-roots} {
+:where([data-theme='dark']) @{w-view-token-roots} {
   .w-view-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :where(:root:not([data-w-theme='light'])) @{w-view-token-roots} {
+  :where(:root:not([data-theme='light'])) @{w-view-token-roots} {
     .w-view-dark-tokens();
   }
 }

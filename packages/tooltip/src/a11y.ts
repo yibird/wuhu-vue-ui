@@ -26,11 +26,11 @@ export function removeDescribedBy(element: HTMLElement | null | undefined, id: s
 }
 
 /**
- * Mirrors a scoped `data-w-theme` onto the teleported layer. When the theme is
+ * Mirrors a scoped `data-theme` onto the teleported layer. When the theme is
  * set on `<html>` the descendant rule already matches, so this is harmless.
  */
 export function resolveTheme(element: HTMLElement | null | undefined): string | null {
-  const scope = element?.closest('[data-w-theme]')
-  const theme = scope?.getAttribute('data-w-theme')
+  const scope = element?.closest('[data-theme]')
+  const theme = scope?.getAttribute('data-theme')
   return theme === 'dark' || theme === 'light' ? theme : null
 }

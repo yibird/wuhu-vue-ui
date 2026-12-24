@@ -11,12 +11,12 @@
   --w-count-down-color-text-secondary: #cbd5e1;
 }
 
-[data-w-theme='dark'] .w-count-down {
+[data-theme='dark'] .w-count-down {
   .w-count-down-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']) .w-count-down {
+  :root:not([data-theme='light']) .w-count-down {
     .w-count-down-dark-tokens();
   }
 }

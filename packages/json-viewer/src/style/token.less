@@ -129,17 +129,14 @@
 }
 
 .w-json-viewer.is-dark,
-.w-json-viewer[data-w-theme='dark'],
 .w-json-viewer[data-theme='dark'],
-[data-w-theme='dark'] .w-json-viewer:not(.is-light),
 [data-theme='dark'] .w-json-viewer:not(.is-light),
 .dark .w-json-viewer:not(.is-light) {
   .w-json-viewer-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']):not([data-theme='light'])
-    .w-json-viewer:not(.is-light):not(.is-dark) {
+  :root:not([data-theme='light']) .w-json-viewer:not(.is-light):not(.is-dark) {
     .w-json-viewer-dark-tokens();
   }
 }

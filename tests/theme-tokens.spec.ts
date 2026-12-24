@@ -45,10 +45,10 @@ describe('theme tokens', () => {
     const offenders = sources
       .filter(
         ({ content }) =>
-          // Bare `:root {` / `:root,` blocks and bare `[data-w-theme='dark'] {`
+          // Bare `:root {` / `:root,` blocks and bare `[data-theme='dark'] {`
           // blocks are app-level themes. Scoped descendants such as
-          // `[data-w-theme='dark'] .w-dock` are allowed.
-          /^:root\s*[,{]/m.test(content) || /^\[data-w-theme=['"][a-z]+['"]\]\s*\{/m.test(content),
+          // `[data-theme='dark'] .w-dock` are allowed.
+          /^:root\s*[,{]/m.test(content) || /^\[data-theme=['"][a-z]+['"]\]\s*\{/m.test(content),
       )
       .map(({ pkg, file }) => `${pkg}/${file}`)
 

@@ -112,17 +112,17 @@ describe('FileViewer', () => {
     }
   })
 
-  it('follows an explicit app data-w-theme when theme is auto', async () => {
-    document.documentElement.setAttribute('data-w-theme', 'dark')
+  it('follows an explicit app data-theme when theme is auto', async () => {
+    document.documentElement.setAttribute('data-theme', 'dark')
     const wrapper = mount(FileViewer, { props: { theme: 'auto' } })
     await flushPromises()
     expect(wrapper.classes()).toContain('is-dark')
     wrapper.unmount()
-    document.documentElement.removeAttribute('data-w-theme')
+    document.documentElement.removeAttribute('data-theme')
   })
 
   it('re-resolves auto when the theme prop is applied again', async () => {
-    document.documentElement.setAttribute('data-w-theme', 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
     const wrapper = mount(FileViewer, { props: { theme: 'light' } })
     await flushPromises()
     expect(wrapper.classes()).toContain('is-light')
@@ -132,7 +132,7 @@ describe('FileViewer', () => {
     expect(wrapper.classes()).toContain('is-dark')
 
     wrapper.unmount()
-    document.documentElement.removeAttribute('data-w-theme')
+    document.documentElement.removeAttribute('data-theme')
   })
 
   it('defers the previous object URL revocation until after the next tick', async () => {
@@ -378,19 +378,19 @@ describe('FileViewer', () => {
     wrapper.unmount()
   })
 
-  it('reacts to runtime data-w-theme mutations when theme is auto', async () => {
-    document.documentElement.setAttribute('data-w-theme', 'light')
+  it('reacts to runtime data-theme mutations when theme is auto', async () => {
+    document.documentElement.setAttribute('data-theme', 'light')
     const wrapper = mount(FileViewer, { props: { theme: 'auto' } })
     await flushPromises()
     expect(wrapper.classes()).toContain('is-light')
 
-    document.documentElement.setAttribute('data-w-theme', 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
     await flushPromises()
     await nextTick()
     expect(wrapper.classes()).toContain('is-dark')
 
     wrapper.unmount()
-    document.documentElement.removeAttribute('data-w-theme')
+    document.documentElement.removeAttribute('data-theme')
   })
 
   it('clamps zoom on minZoom/maxZoom changes and disables toolbar zoom buttons at bounds', async () => {

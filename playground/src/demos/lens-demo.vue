@@ -71,9 +71,7 @@ function handleMove(pos: LensPosition) {
       </Lens>
 
       <div class="lens-demo__meta">
-        <span
-          >状态：<strong>{{ isHovering ? '放大中' : '待机' }}</strong></span
-        >
+        <span>状态：<strong>{{ isHovering ? '放大中' : '待机' }}</strong></span>
         <span>
           坐标：<strong>{{ Math.round(pointerPos.x) }}, {{ Math.round(pointerPos.y) }}</strong>
         </span>

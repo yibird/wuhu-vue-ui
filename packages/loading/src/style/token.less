@@ -42,12 +42,12 @@
   --w-loading-mask-blur-alpha: 64%;
 }
 
-[data-w-theme='dark'] .w-loading {
+[data-theme='dark'] .w-loading {
   .w-loading-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']) .w-loading {
+  :root:not([data-theme='light']) .w-loading {
     .w-loading-dark-tokens();
   }
 }

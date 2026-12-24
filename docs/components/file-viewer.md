@@ -18,7 +18,7 @@ Office、PDF、EPUB、图片、音视频、Markdown、代码与压缩包统一�
 
 `themeVars` 可在实例级覆盖品牌色与圆角。
 
-`theme="auto"`（默认）会在初始化或 `theme` prop 重新应用时读取应用根节点的 `data-w-theme="light" | "dark"`，未设置时回退到 `prefers-color-scheme`；组件不监听后续主题变化。暗色样式同时支持 `.is-dark` 与 `[data-w-theme='dark']` 选择器。
+`theme="auto"`（默认）会在初始化或 `theme` prop 重新应用时读取应用根节点的 `data-theme="light" | "dark"`，未设置时回退到 `prefers-color-scheme`；组件不监听后续主题变化。暗色样式同时支持 `.is-dark` 与 `[data-theme='dark']` 选择器。
 
 <demo vue="../demos/file-viewer/theme.vue" />
 
@@ -91,45 +91,45 @@ ZIP、TAR 会展示目录结构，文本和图片条目可以直接在组件内�
 
 ### Props
 
-| 属性               | 类型                                                           | 默认值    | 说明                                                                |
-| ------------------ | -------------------------------------------------------------- | --------- | ------------------------------------------------------------------- |
-| `src`              | `string`                                                       | `''`      | 远程 URL 或 data URL                                                |
-| `file`             | `File \| Blob \| null`                                         | `null`    | 本地文件 / Blob，优先于 `src`                                       |
-| `name`             | `string`                                                       | `''`      | 覆盖显示名与格式检测名                                              |
-| `type`             | `string`                                                       | `''`      | 覆盖 MIME 类型                                                      |
-| `size`             | `number`                                                       | —         | 覆盖文件字节大小                                                    |
-| `options`          | `FileViewerOptions`                                            | `{}`      | PDF / Office / 文本 / CSV / 图片 / 压缩包等渲染器选项               |
-| `locale`           | `string`                                                       | `'en'`    | UI 语言，内置 `en`、`zh-CN`                                         |
-| `messages`         | `FileViewerMessagesInput`                                      | `{}`      | 语言文案深度局部覆盖                                                |
-| `title`            | `string`                                                       | `''`      | 工具栏标题，默认文件名                                              |
-| `width`            | `string \| number`                                             | `'100%'`  | 组件宽度                                                            |
-| `height`           | `string \| number`                                             | `'600px'` | 组件高度                                                            |
-| `theme`            | `'light' \| 'dark' \| 'auto'`                                  | `'auto'`  | 主题；`auto` 初始化时解析 `data-w-theme` 或系统偏好，不监听后续变化 |
-| `themeVars`        | `Record<string, string>`                                       | `{}`      | CSS 变量覆盖                                                        |
-| `showToolbar`      | `boolean`                                                      | `true`    | 显示工具栏                                                          |
-| `showStatusBar`    | `boolean`                                                      | `true`    | 显示底部状态栏                                                      |
-| `showFileInfo`     | `boolean`                                                      | `true`    | 显示文件信息                                                        |
-| `showThemeToggle`  | `boolean`                                                      | `true`    | 显示主题切换按钮                                                    |
-| `allowDownload`    | `boolean`                                                      | `true`    | 允许下载                                                            |
-| `allowPrint`       | `boolean`                                                      | `true`    | 允许打印                                                            |
-| `allowOpen`        | `boolean`                                                      | `true`    | 允许新标签页打开                                                    |
-| `allowFullscreen`  | `boolean`                                                      | `true`    | 允许全屏                                                            |
-| `allowZoom`        | `boolean`                                                      | `true`    | 允许缩放（渲染器支持时）                                            |
-| `allowRotate`      | `boolean`                                                      | `true`    | 允许旋转（渲染器支持时）                                            |
-| `watermark`        | `string`                                                       | `''`      | 水印文本                                                            |
-| `watermarkOptions` | `FileViewerWatermarkOptions`                                   | `{}`      | 水印透明度、字号、颜色与旋转角                                      |
-| `page`             | `number`                                                       | —         | 受控当前页                                                          |
-| `initialPage`      | `number`                                                       | `1`       | 非受控初始页                                                        |
-| `zoom`             | `number`                                                       | —         | 受控缩放，`1` = 100%                                                |
-| `initialZoom`      | `number`                                                       | `1`       | 非受控初始缩放                                                      |
-| `rotation`         | `number`                                                       | —         | 受控旋转角度                                                        |
-| `initialRotation`  | `number`                                                       | `0`       | 非受控初始旋转                                                      |
-| `minZoom`          | `number`                                                       | `0.25`    | 最小缩放                                                            |
-| `maxZoom`          | `number`                                                       | `4`       | 最大缩放                                                            |
-| `zoomStep`         | `number`                                                       | `0.25`    | 缩放步长                                                            |
-| `renderers`        | `Partial<Record<FileViewerKind, FileViewerRendererComponent>>` | `{}`      | 覆盖或扩展渲染器                                                    |
-| `keyboard`         | `boolean`                                                      | `true`    | 启用键盘快捷键                                                      |
-| `wheelZoom`        | `boolean`                                                      | `true`    | Ctrl / Cmd + 滚轮缩放                                               |
+| 属性               | 类型                                                           | 默认值    | 说明                                                              |
+| ------------------ | -------------------------------------------------------------- | --------- | ----------------------------------------------------------------- |
+| `src`              | `string`                                                       | `''`      | 远程 URL 或 data URL                                              |
+| `file`             | `File \| Blob \| null`                                         | `null`    | 本地文件 / Blob，优先于 `src`                                     |
+| `name`             | `string`                                                       | `''`      | 覆盖显示名与格式检测名                                            |
+| `type`             | `string`                                                       | `''`      | 覆盖 MIME 类型                                                    |
+| `size`             | `number`                                                       | —         | 覆盖文件字节大小                                                  |
+| `options`          | `FileViewerOptions`                                            | `{}`      | PDF / Office / 文本 / CSV / 图片 / 压缩包等渲染器选项             |
+| `locale`           | `string`                                                       | `'en'`    | UI 语言，内置 `en`、`zh-CN`                                       |
+| `messages`         | `FileViewerMessagesInput`                                      | `{}`      | 语言文案深度局部覆盖                                              |
+| `title`            | `string`                                                       | `''`      | 工具栏标题，默认文件名                                            |
+| `width`            | `string \| number`                                             | `'100%'`  | 组件宽度                                                          |
+| `height`           | `string \| number`                                             | `'600px'` | 组件高度                                                          |
+| `theme`            | `'light' \| 'dark' \| 'auto'`                                  | `'auto'`  | 主题；`auto` 初始化时解析 `data-theme` 或系统偏好，不监听后续变化 |
+| `themeVars`        | `Record<string, string>`                                       | `{}`      | CSS 变量覆盖                                                      |
+| `showToolbar`      | `boolean`                                                      | `true`    | 显示工具栏                                                        |
+| `showStatusBar`    | `boolean`                                                      | `true`    | 显示底部状态栏                                                    |
+| `showFileInfo`     | `boolean`                                                      | `true`    | 显示文件信息                                                      |
+| `showThemeToggle`  | `boolean`                                                      | `true`    | 显示主题切换按钮                                                  |
+| `allowDownload`    | `boolean`                                                      | `true`    | 允许下载                                                          |
+| `allowPrint`       | `boolean`                                                      | `true`    | 允许打印                                                          |
+| `allowOpen`        | `boolean`                                                      | `true`    | 允许新标签页打开                                                  |
+| `allowFullscreen`  | `boolean`                                                      | `true`    | 允许全屏                                                          |
+| `allowZoom`        | `boolean`                                                      | `true`    | 允许缩放（渲染器支持时）                                          |
+| `allowRotate`      | `boolean`                                                      | `true`    | 允许旋转（渲染器支持时）                                          |
+| `watermark`        | `string`                                                       | `''`      | 水印文本                                                          |
+| `watermarkOptions` | `FileViewerWatermarkOptions`                                   | `{}`      | 水印透明度、字号、颜色与旋转角                                    |
+| `page`             | `number`                                                       | —         | 受控当前页                                                        |
+| `initialPage`      | `number`                                                       | `1`       | 非受控初始页                                                      |
+| `zoom`             | `number`                                                       | —         | 受控缩放，`1` = 100%                                              |
+| `initialZoom`      | `number`                                                       | `1`       | 非受控初始缩放                                                    |
+| `rotation`         | `number`                                                       | —         | 受控旋转角度                                                      |
+| `initialRotation`  | `number`                                                       | `0`       | 非受控初始旋转                                                    |
+| `minZoom`          | `number`                                                       | `0.25`    | 最小缩放                                                          |
+| `maxZoom`          | `number`                                                       | `4`       | 最大缩放                                                          |
+| `zoomStep`         | `number`                                                       | `0.25`    | 缩放步长                                                          |
+| `renderers`        | `Partial<Record<FileViewerKind, FileViewerRendererComponent>>` | `{}`      | 覆盖或扩展渲染器                                                  |
+| `keyboard`         | `boolean`                                                      | `true`    | 启用键盘快捷键                                                    |
+| `wheelZoom`        | `boolean`                                                      | `true`    | Ctrl / Cmd + 滚轮缩放                                             |
 
 ### Emits
 

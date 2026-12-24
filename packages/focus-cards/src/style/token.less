@@ -16,13 +16,12 @@
   --w-focus-cards-dim-scale: 0.98;
 }
 
-[data-w-theme='dark'] .w-focus-cards {
+[data-theme='dark'] .w-focus-cards {
   .w-focus-cards-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme])
-    .w-focus-cards:not([data-w-theme='light']):not([data-w-theme='light'] *) {
+  :root:not([data-theme]) .w-focus-cards:not([data-theme='light']):not([data-theme='light'] *) {
     .w-focus-cards-dark-tokens();
   }
 }

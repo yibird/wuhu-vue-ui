@@ -12,13 +12,12 @@
   --w-gradient-text-to: #0369a1;
 }
 
-[data-w-theme='dark'] .w-gradient-text {
+[data-theme='dark'] .w-gradient-text {
   .w-gradient-text-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme])
-    .w-gradient-text:not([data-w-theme='light']):not([data-w-theme='light'] *) {
+  :root:not([data-theme]) .w-gradient-text:not([data-theme='light']):not([data-theme='light'] *) {
     .w-gradient-text-dark-tokens();
   }
 }

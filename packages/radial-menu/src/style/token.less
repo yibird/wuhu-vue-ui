@@ -82,14 +82,13 @@
 }
 
 .w-radial-menu.is-dark,
-[data-w-theme='dark'] .w-radial-menu:not(.is-light),
 [data-theme='dark'] .w-radial-menu:not(.is-light),
 .dark .w-radial-menu:not(.is-light) {
   .w-radial-menu-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']):not([data-theme='light']) .w-radial-menu:not(.is-light) {
+  :root:not([data-theme='light']) .w-radial-menu:not(.is-light) {
     .w-radial-menu-dark-tokens();
   }
 }

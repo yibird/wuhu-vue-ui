@@ -34,12 +34,12 @@
   --w-empty-illustration-dot: #64748b;
 }
 
-[data-w-theme='dark'] .w-empty {
+[data-theme='dark'] .w-empty {
   .w-empty-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']) .w-empty {
+  :root:not([data-theme='light']) .w-empty {
     .w-empty-dark-tokens();
   }
 }

@@ -18,7 +18,6 @@ function getVm(wrapper: ReturnType<typeof mount>): JsonViewerExpose {
 }
 
 afterEach(() => {
-  document.documentElement.removeAttribute('data-w-theme')
   document.documentElement.removeAttribute('data-theme')
   document.documentElement.classList.remove('dark')
   vi.restoreAllMocks()
@@ -312,7 +311,7 @@ describe('JsonViewer', () => {
   })
 
   it('supports auto, light, dark and legacy vs/vs-dark themes with reactive toggling', async () => {
-    document.documentElement.setAttribute('data-w-theme', 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
     const wrapper = mount(JsonViewer, { props: { value: { a: 1 } } })
     const vm = getVm(wrapper)
 

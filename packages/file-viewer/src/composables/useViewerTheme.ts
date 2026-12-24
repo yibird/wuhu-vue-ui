@@ -7,9 +7,8 @@ import type { FileViewerResolvedTheme, FileViewerTheme } from '../types'
 export function readAutoTheme(): FileViewerResolvedTheme {
   if (typeof document !== 'undefined') {
     const explicit =
-      document.documentElement.getAttribute('data-w-theme') ??
-      document.body?.getAttribute('data-w-theme') ??
       document.documentElement.getAttribute('data-theme') ??
+      document.body?.getAttribute('data-theme') ??
       (document.documentElement.classList.contains('dark') ? 'dark' : null)
     if (explicit === 'light' || explicit === 'dark') return explicit
   }
@@ -62,10 +61,10 @@ export function useViewerTheme(options: UseViewerThemeOptions) {
     syncAutoTheme()
     if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(syncAutoTheme)
-      const attrFilter = ['data-w-theme', 'data-theme', 'class']
+      const attrFilter = ['data-theme', 'class']
       observer.observe(document.documentElement, { attributes: true, attributeFilter: attrFilter })
       if (document.body) {
-        observer.observe(document.body, { attributes: true, attributeFilter: ['data-w-theme'] })
+        observer.observe(document.body, { attributes: true, attributeFilter: ['data-theme'] })
       }
     }
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {

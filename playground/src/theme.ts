@@ -10,13 +10,13 @@ function initialTheme(): DocsTheme {
 export const theme = ref<DocsTheme>(initialTheme())
 
 if (typeof document !== 'undefined') {
-  document.documentElement.dataset.wTheme = theme.value
+  document.documentElement.dataset.theme = theme.value
 }
 
 export function setTheme(next: DocsTheme) {
   theme.value = next
   if (typeof document !== 'undefined') {
-    document.documentElement.dataset.wTheme = next
+    document.documentElement.dataset.theme = next
   }
 }
 

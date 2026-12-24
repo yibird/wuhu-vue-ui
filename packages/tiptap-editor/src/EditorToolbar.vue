@@ -1650,7 +1650,7 @@ const tabbableId = computed(() => {
         v-if="isFloatingPopover"
         ref="floatingRef"
         class="w-tiptap-editor__floating"
-        :data-w-theme="scopedTheme"
+        :data-theme="scopedTheme"
         :data-placement="floatingPos.placement"
         :style="{ left: `${floatingPos.x}px`, top: `${floatingPos.y}px` }"
         @mousedown.prevent

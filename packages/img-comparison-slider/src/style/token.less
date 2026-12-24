@@ -46,13 +46,13 @@
   --w-img-comparison-slider-easing-overshoot: cubic-bezier(0.24, 1.34, 0.38, 1);
 }
 
-[data-w-theme='dark'] .w-img-comparison-slider {
+[data-theme='dark'] .w-img-comparison-slider {
   .w-img-comparison-slider-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme])
-    .w-img-comparison-slider:not([data-w-theme='light']):not([data-w-theme='light'] *) {
+  :root:not([data-theme])
+    .w-img-comparison-slider:not([data-theme='light']):not([data-theme='light'] *) {
     .w-img-comparison-slider-dark-tokens();
   }
 }

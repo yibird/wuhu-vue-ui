@@ -5,17 +5,17 @@
  * Keeping a single source of truth means a new token only has to be added once.
  */
 :root,
-[data-w-theme='light'] {
+[data-theme='light'] {
   .w-light-tokens(#5a54f9);
 }
 
-[data-w-theme='dark'],
+[data-theme='dark'],
 html.rp-dark {
   .w-dark-tokens(#8b86fb);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]):not(.rp-light) {
+  :root:not([data-theme]):not(.rp-light) {
     .w-dark-tokens(#8b86fb);
   }
 }

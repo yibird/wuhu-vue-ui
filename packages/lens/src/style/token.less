@@ -27,12 +27,12 @@
   --w-lens-opacity-disabled: 0.55;
 }
 
-[data-w-theme='dark'] .w-lens {
+[data-theme='dark'] .w-lens {
   .w-lens-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-lens:not([data-w-theme='light']):not([data-w-theme='light'] *) {
+  :root:not([data-theme]) .w-lens:not([data-theme='light']):not([data-theme='light'] *) {
     .w-lens-dark-tokens();
   }
 }

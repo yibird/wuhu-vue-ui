@@ -86,7 +86,7 @@ export interface JsonViewerProps {
   /** Container width. Numbers are treated as pixels. Defaults to `'100%'`. */
   width?: string | number
   /**
-   * Color theme. `'auto'` follows host `[data-w-theme]` / `.dark` or OS
+   * Color theme. `'auto'` follows host `[data-theme]` / `.dark` or OS
    * preference. `'vs'` and `'vs-dark'` are supported aliases for `'light'` and
    * `'dark'`.
    */

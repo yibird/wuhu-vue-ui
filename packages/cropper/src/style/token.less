@@ -36,12 +36,12 @@
   --w-cropper-shadow-md: 0 2px 6px rgba(2, 6, 23, 0.45), 0 10px 28px -10px rgba(2, 6, 23, 0.72);
 }
 
-[data-w-theme='dark'] .w-cropper {
+[data-theme='dark'] .w-cropper {
   .w-cropper-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-cropper:not([data-w-theme='light']) {
+  :root:not([data-theme]) .w-cropper:not([data-theme='light']) {
     .w-cropper-dark-tokens();
   }
 }

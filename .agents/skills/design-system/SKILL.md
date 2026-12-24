@@ -18,7 +18,7 @@ description: Wuhu Vue UI 的设计系统与样式规范。使用设计令牌、�
 2. **令牌必须有 fallback**：`var(--w-color-primary, #4f46e5)`，保证组件在未加载主题文件时仍可独立使用。
 3. **不硬编码颜色**：唯一例外是 token 定义本身和 `fallback`。
 4. **组件私有变量用 `--w-<component>-*`**，例如 `--w-command-menu-active-bg`。
-5. **组件包不声明全局主题**：不写 `:root` / 裸 `[data-w-theme]` 主题块。组件只读取应用提供的共享令牌，并用 fallback 保证独立可用；组件私有令牌（`--w-<component>-*`）声明在组件根选择器上，暗色变体同样限定在组件根。共享主题的唯一来源是 `playground/src/tokens.less` 的 `.w-light-tokens()` / `.w-dark-tokens()` mixin。
+5. **组件包不声明全局主题**：不写 `:root` / 裸 `[data-theme]` 主题块。组件只读取应用提供的共享令牌，并用 fallback 保证独立可用；组件私有令牌（`--w-<component>-*`）声明在组件根选择器上，暗色变体同样限定在组件根。共享主题的唯一来源是 `playground/src/tokens.less` 的 `.w-light-tokens()` / `.w-dark-tokens()` mixin。
 6. **elevated 表面上的 hover 用前景色状态层**：`color-mix(in srgb, var(--w-color-text) 6%, var(--w-color-surface-elevated))`。不要用 `--w-color-surface-hover` 叠在 elevated 面板上——暗色下它会比面板更暗。
 
 ## 令牌速查
@@ -92,7 +92,7 @@ docs/.vitepress/theme/tokens.less      # 复用 playground mixin，只覆盖品�
 ## 主题
 
 - 共享主题令牌由应用提供，组件通过 `var(--w-*, fallback)` 读取；未加载主题文件时仍使用 fallback 独立渲染。
-- 组件私有令牌声明在组件根节点；暗色变体用 `[data-w-theme='dark'] .w-foo` 与 `@media (prefers-color-scheme: dark) :root:not([data-w-theme]) .w-foo`，不要写全局暗色覆盖。
+- 组件私有令牌声明在组件根节点；暗色变体用 `[data-theme='dark'] .w-foo` 与 `@media (prefers-color-scheme: dark) :root:not([data-theme]) .w-foo`，不要写全局暗色覆盖。
 - 新增共享令牌时，只改 `playground/src/tokens.less` 的亮/暗 mixin，并同步文档；不要往组件包里复制主题块。
 - 浮层/菜单的 hover 使用前景色状态层（见核心原则 6），保证亮暗都有正确方向。
 
@@ -121,7 +121,7 @@ docs/.vitepress/theme/tokens.less      # 复用 playground mixin，只覆盖品�
 
 ## 完成前检查
 
-- [ ] 组件包内没有 `:root` / 裸 `[data-w-theme]` 主题块
+- [ ] 组件包内没有 `:root` / 裸 `[data-theme]` 主题块
 - [ ] 没有硬编码颜色/圆角/阴影/动效时长（fallback 除外）
 - [ ] 每个 `var(--w-*)` 都有 fallback
 - [ ] 亮色与暗色主题均正常

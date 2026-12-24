@@ -2268,9 +2268,7 @@
 }
 
 .w-file-viewer.is-dark,
-.w-file-viewer[data-w-theme='dark'],
 .w-file-viewer[data-theme='dark'],
-[data-w-theme='dark'] .w-file-viewer:not(.is-light),
 [data-theme='dark'] .w-file-viewer:not(.is-light),
 .dark .w-file-viewer:not(.is-light) {
   .w-file-viewer__segmented button.is-active {
@@ -2279,7 +2277,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']):not([data-theme='light'])
+  :root:not([data-theme='light'])
     .w-file-viewer:not(.is-light):not(.is-dark)
     .w-file-viewer__segmented
     button.is-active {

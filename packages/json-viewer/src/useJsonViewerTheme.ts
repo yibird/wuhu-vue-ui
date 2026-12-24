@@ -13,11 +13,7 @@ function readHostTheme(): JsonViewerResolvedTheme | null {
   const root = document.documentElement
   const body = document.body
 
-  const explicit =
-    root.getAttribute('data-w-theme') ??
-    body?.getAttribute('data-w-theme') ??
-    root.getAttribute('data-theme') ??
-    body?.getAttribute('data-theme')
+  const explicit = root.getAttribute('data-theme') ?? body?.getAttribute('data-theme')
 
   if (explicit === 'dark') return 'dark'
   if (explicit === 'light') return 'light'
@@ -33,7 +29,7 @@ export interface UseJsonViewerThemeOptions {
 /**
  * Resolves light/dark mode for `JsonViewer`:
  * - Explicit `light`/`dark` (and legacy `vs`/`vs-dark` aliases) force that scheme.
- * - `'auto'` reacts live to host `[data-w-theme]` / `[data-theme]` / `.dark`
+ * - `'auto'` reacts live to host `[data-theme]` / `.dark`
  *   attributes and OS `prefers-color-scheme: dark` changes.
  */
 export function useJsonViewerTheme(options: UseJsonViewerThemeOptions) {
@@ -82,7 +78,7 @@ export function useJsonViewerTheme(options: UseJsonViewerThemeOptions) {
     observer = new MutationObserver(syncHostTheme)
     const config: MutationObserverInit = {
       attributes: true,
-      attributeFilter: ['data-w-theme', 'data-theme', 'class'],
+      attributeFilter: ['data-theme', 'class'],
     }
     observer.observe(document.documentElement, config)
     if (document.body) observer.observe(document.body, config)

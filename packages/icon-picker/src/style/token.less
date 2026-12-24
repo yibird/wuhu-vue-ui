@@ -82,12 +82,12 @@
   --w-icon-picker-scrollbar-thumb: rgba(226, 232, 240, 0.24);
 }
 
-[data-w-theme='dark'] .w-icon-picker {
+[data-theme='dark'] .w-icon-picker {
   .w-icon-picker-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-icon-picker {
+  :root:not([data-theme]) .w-icon-picker {
     .w-icon-picker-dark-tokens();
   }
 }

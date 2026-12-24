@@ -107,14 +107,9 @@ function detectScopedTheme(anchor?: Element | null) {
     detectedTheme.value = null
     return
   }
-  const themed = start.closest('[data-w-theme], [data-theme], .dark')
+  const themed = start.closest('[data-theme], .dark')
   if (!themed || themed === document.documentElement) {
     detectedTheme.value = null
-    return
-  }
-  const wTheme = themed.getAttribute('data-w-theme')
-  if (wTheme === 'dark' || wTheme === 'light') {
-    detectedTheme.value = wTheme
     return
   }
   const dataTheme = themed.getAttribute('data-theme')

@@ -176,15 +176,15 @@ describe('CodeEditor', () => {
     wrapper.unmount()
   })
 
-  it('resolves theme auto from data-w-theme', async () => {
-    document.documentElement.setAttribute('data-w-theme', 'dark')
+  it('resolves theme auto from data-theme', async () => {
+    document.documentElement.setAttribute('data-theme', 'dark')
     try {
       const wrapper = await mountReady({ theme: 'auto' })
 
       const options = monacoMock.module.editor.create.mock.calls[0]?.[1] ?? {}
       expect(options).toMatchObject({ theme: 'vs-dark' })
 
-      document.documentElement.setAttribute('data-w-theme', 'light')
+      document.documentElement.setAttribute('data-theme', 'light')
       await wrapper.setProps({ theme: 'vs-dark' })
       await wrapper.setProps({ theme: 'auto' })
       await flushPromises()
@@ -192,7 +192,7 @@ describe('CodeEditor', () => {
 
       wrapper.unmount()
     } finally {
-      document.documentElement.removeAttribute('data-w-theme')
+      document.documentElement.removeAttribute('data-theme')
     }
   })
 

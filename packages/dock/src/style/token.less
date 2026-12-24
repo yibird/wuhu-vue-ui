@@ -39,12 +39,12 @@
   --w-dock-duration-fast: 120ms;
 }
 
-[data-w-theme='dark'] .w-dock {
+[data-theme='dark'] .w-dock {
   .w-dock-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .w-dock:not([data-w-theme='light']) {
+  :root:not([data-theme]) .w-dock:not([data-theme='light']) {
     .w-dock-dark-tokens();
   }
 }

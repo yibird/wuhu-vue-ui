@@ -323,34 +323,34 @@ const testimonials = [
   --marquee-demo-tone-soft: var(--w-color-danger-soft, rgba(220, 38, 38, 0.1));
 }
 
-[data-w-theme='dark'] .marquee-demo__chip[data-tone='primary'],
-[data-w-theme='dark'] .marquee-demo__avatar[data-tone='primary'] {
+[data-theme='dark'] .marquee-demo__chip[data-tone='primary'],
+[data-theme='dark'] .marquee-demo__avatar[data-tone='primary'] {
   --marquee-demo-tone: #c7d2fe;
 }
 
-[data-w-theme='dark'] .marquee-demo__chip[data-tone='warning'],
-[data-w-theme='dark'] .marquee-demo__avatar[data-tone='warning'] {
+[data-theme='dark'] .marquee-demo__chip[data-tone='warning'],
+[data-theme='dark'] .marquee-demo__avatar[data-tone='warning'] {
   --marquee-demo-tone: var(--w-color-warning, #fbbf24);
 }
 
-[data-w-theme='dark'] .marquee-demo__chip[data-tone='danger'],
-[data-w-theme='dark'] .marquee-demo__avatar[data-tone='danger'] {
+[data-theme='dark'] .marquee-demo__chip[data-tone='danger'],
+[data-theme='dark'] .marquee-demo__avatar[data-tone='danger'] {
   --marquee-demo-tone: #fca5a5;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) .marquee-demo__chip[data-tone='primary'],
-  :root:not([data-w-theme]) .marquee-demo__avatar[data-tone='primary'] {
+  :root:not([data-theme]) .marquee-demo__chip[data-tone='primary'],
+  :root:not([data-theme]) .marquee-demo__avatar[data-tone='primary'] {
     --marquee-demo-tone: #c7d2fe;
   }
 
-  :root:not([data-w-theme]) .marquee-demo__chip[data-tone='warning'],
-  :root:not([data-w-theme]) .marquee-demo__avatar[data-tone='warning'] {
+  :root:not([data-theme]) .marquee-demo__chip[data-tone='warning'],
+  :root:not([data-theme]) .marquee-demo__avatar[data-tone='warning'] {
     --marquee-demo-tone: var(--w-color-warning, #fbbf24);
   }
 
-  :root:not([data-w-theme]) .marquee-demo__chip[data-tone='danger'],
-  :root:not([data-w-theme]) .marquee-demo__avatar[data-tone='danger'] {
+  :root:not([data-theme]) .marquee-demo__chip[data-tone='danger'],
+  :root:not([data-theme]) .marquee-demo__avatar[data-tone='danger'] {
     --marquee-demo-tone: #fca5a5;
   }
 }

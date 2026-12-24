@@ -285,7 +285,7 @@ onBeforeUnmount(() => {
         :class="{ 'has-arrow': arrow, 'is-ready': layerReady }"
         role="tooltip"
         :data-placement="placement"
-        :data-w-theme="mirroredTheme ?? undefined"
+        :data-theme="mirroredTheme ?? undefined"
         :style="floatingStyles"
       >
         <div class="w-tooltip__surface">

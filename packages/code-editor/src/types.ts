@@ -22,7 +22,7 @@ export interface CodeEditorProps {
   language?: string
   /**
    * Monaco theme identifier, e.g. `vs` or `vs-dark`, or `auto` to resolve from
-   * the app's `data-w-theme` attribute / `prefers-color-scheme`. `auto` is
+   * the app's `data-theme` attribute / `prefers-color-scheme`. `auto` is
    * resolved when the theme is applied; no theme listeners are registered.
    * Monaco themes are global: changing this value affects every editor instance.
    */

@@ -109,10 +109,10 @@ function handleChange(itemId: string, optionId: string) {
 
   <DemoCard
     title="暗黑模式"
-    description="将 Notch 放入 data-w-theme='dark' 容器即切换为暗色外壳；系统暗色偏好下也会自动生效。"
+    description="将 Notch 放入 data-theme='dark' 容器即切换为暗色外壳；系统暗色偏好下也会自动生效。"
     wide
   >
-    <div class="notch-demo notch-demo--dark" data-w-theme="dark">
+    <div class="notch-demo notch-demo--dark" data-theme="dark">
       <div class="notch-demo__preview" :style="darkPreviewStyle">
         <div class="notch-demo__content">
           <strong>Dynamic Island · Dark</strong>

@@ -47,20 +47,20 @@
   --w-code-editor-focus-ring-color: #8e98f9;
 }
 
-[data-w-theme='dark'] .w-code-editor {
+[data-theme='dark'] .w-code-editor {
   .w-code-editor-dark-tokens();
 }
 
-[data-w-theme='light'] .w-code-editor {
+[data-theme='light'] .w-code-editor {
   .w-code-editor-light-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']) .w-code-editor {
+  :root:not([data-theme='light']) .w-code-editor {
     .w-code-editor-dark-tokens();
   }
 
-  :root:not([data-w-theme='light']) [data-w-theme='light'] .w-code-editor {
+  :root:not([data-theme='light']) [data-theme='light'] .w-code-editor {
     .w-code-editor-light-tokens();
   }
 }

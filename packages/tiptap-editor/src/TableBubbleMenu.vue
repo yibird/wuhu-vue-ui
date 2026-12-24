@@ -193,7 +193,7 @@ const bubbleOptions = {
     <div
       v-show="!suppressed"
       class="w-tiptap-editor__table-menu"
-      :data-w-theme="scopedTheme"
+      :data-theme="scopedTheme"
       role="toolbar"
       :aria-label="labels.table"
     >

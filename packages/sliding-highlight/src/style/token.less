@@ -16,13 +16,13 @@
   --w-sliding-highlight-bg: rgba(148, 163, 184, 0.18);
 }
 
-[data-w-theme='dark'] .w-sliding-highlight {
+[data-theme='dark'] .w-sliding-highlight {
   .w-sliding-highlight-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme])
-    .w-sliding-highlight:not([data-w-theme='light']):not([data-w-theme='light'] *) {
+  :root:not([data-theme])
+    .w-sliding-highlight:not([data-theme='light']):not([data-theme='light'] *) {
     .w-sliding-highlight-dark-tokens();
   }
 }

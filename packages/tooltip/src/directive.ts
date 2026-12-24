@@ -249,7 +249,7 @@ function display(el: HTMLElement, state: DirectiveState) {
     floating.appendChild(surfaceEl)
 
     const theme = resolveTheme(el)
-    if (theme) floating.setAttribute('data-w-theme', theme)
+    if (theme) floating.setAttribute('data-theme', theme)
 
     document.body.appendChild(floating)
     state.floating = floating
@@ -403,8 +403,8 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
       state.contentEl.textContent = state.options.content
       syncArrowElement(state, state.options.arrow)
       const theme = resolveTheme(el)
-      if (theme) state.floating.setAttribute('data-w-theme', theme)
-      else state.floating.removeAttribute('data-w-theme')
+      if (theme) state.floating.setAttribute('data-theme', theme)
+      else state.floating.removeAttribute('data-theme')
       updatePosition(el, state)
     }
   },

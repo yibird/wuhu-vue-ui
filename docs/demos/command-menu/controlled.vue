@@ -35,9 +35,7 @@ function toggle() {
     <button type="button" class="command-menu-controlled__trigger" @click="toggle">
       {{ open ? '关闭面板' : '打开面板' }}
     </button>
-    <span
-      >open：<strong>{{ open }}</strong></span
-    >
+    <span>open：<strong>{{ open }}</strong></span>
     <span>{{ message }}</span>
   </div>
 </template>

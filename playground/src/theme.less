@@ -5,16 +5,16 @@
  * apps copy the same three blocks and pass their own primary ramp.
  */
 :root,
-[data-w-theme='light'] {
+[data-theme='light'] {
   .w-light-tokens();
 }
 
-[data-w-theme='dark'] {
+[data-theme='dark'] {
   .w-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme]) {
+  :root:not([data-theme]) {
     .w-dark-tokens();
   }
 }

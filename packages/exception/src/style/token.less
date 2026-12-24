@@ -37,12 +37,12 @@
   --w-exception-color-info-soft: rgba(56, 189, 248, 0.14);
 }
 
-[data-w-theme='dark'] .w-exception {
+[data-theme='dark'] .w-exception {
   .w-exception-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']) .w-exception {
+  :root:not([data-theme='light']) .w-exception {
     .w-exception-dark-tokens();
   }
 }

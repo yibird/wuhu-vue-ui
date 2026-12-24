@@ -115,11 +115,9 @@ function syncInheritedTheme(target: HTMLElement | null) {
     inheritedTheme.value = undefined
     return
   }
-  const themed = target?.closest('[data-w-theme], [data-theme], .dark')
+  const themed = target?.closest('[data-theme], .dark')
   if (themed && themed !== document.documentElement) {
-    if (themed.hasAttribute('data-w-theme')) {
-      inheritedTheme.value = themed.getAttribute('data-w-theme') ?? undefined
-    } else if (themed.hasAttribute('data-theme')) {
+    if (themed.hasAttribute('data-theme')) {
       inheritedTheme.value = themed.getAttribute('data-theme') ?? undefined
     } else if (themed.classList.contains('dark')) {
       inheritedTheme.value = 'dark'
@@ -359,7 +357,7 @@ defineExpose<ContextMenuExpose>({
         :class="[`w-context-menu--${props.size}`, attrs.class, props.classes?.root]"
         :style="[menuStyle, attrs.style, props.styles?.root]"
         :data-placement="placement"
-        :data-w-theme="inheritedTheme"
+        :data-theme="inheritedTheme"
         role="menu"
         aria-orientation="vertical"
         :aria-activedescendant="tree.activeItemIdAt(0)"
@@ -397,7 +395,7 @@ defineExpose<ContextMenuExpose>({
         <div
           :ref="setSubmenuRef"
           :data-submenu-depth="depth"
-          :data-w-theme="inheritedTheme"
+          :data-theme="inheritedTheme"
           class="w-context-menu w-context-menu--submenu"
           :class="[`w-context-menu--${props.size}`, props.classes?.root, props.classes?.submenu]"
           :style="[

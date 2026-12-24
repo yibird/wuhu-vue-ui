@@ -119,7 +119,7 @@ import { vTooltip } from '@wuhu-vue-ui/tooltip'
 | `.w-tooltip__arrow`    | 指向触发元素的三角形箭头            |
 | `.w-tooltip__trigger`  | 组件模式的触发包裹层（inline-flex） |
 
-浮层带有 `data-placement`（最终方向）与 `role="tooltip"`；`data-w-theme` 会从触发元素最近的 `[data-w-theme]` 祖先镜像到浮层。
+浮层带有 `data-placement`（最终方向）与 `role="tooltip"`；`data-theme` 会从触发元素最近的 `[data-theme]` 祖先镜像到浮层。
 
 ### CSS 变量
 
@@ -145,4 +145,4 @@ import { vTooltip } from '@wuhu-vue-ui/tooltip'
 - 浮层使用 `role="tooltip"`，并通过 `aria-describedby` 与触发元素关联。
 - 支持悬浮与键盘聚焦触发；`Esc` 关闭。
 - 遵循 `prefers-reduced-motion`，关闭动画。
-- Teleport 后主题作用域仍生效：浮层从触发元素最近的 `[data-w-theme]` 继承亮暗主题。
+- Teleport 后主题作用域仍生效：浮层从触发元素最近的 `[data-theme]` 继承亮暗主题。

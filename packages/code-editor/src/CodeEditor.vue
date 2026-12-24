@@ -83,7 +83,7 @@ function toCssSize(value: string | number): string {
 }
 
 /**
- * Resolve the `auto` theme from the app's explicit `data-w-theme` attribute or,
+ * Resolve the `auto` theme from the app's explicit `data-theme` attribute or,
  * when it is absent, from the OS colour scheme. Any other value is a Monaco
  * theme identifier and is forwarded unchanged.
  */
@@ -91,8 +91,8 @@ function resolveTheme(theme: string): string {
   if (theme !== 'auto') return theme
 
   if (typeof document !== 'undefined') {
-    const scoped = rootRef.value?.closest('[data-w-theme]')?.getAttribute('data-w-theme')
-    const explicit = scoped ?? document.documentElement.getAttribute('data-w-theme')
+    const scoped = rootRef.value?.closest('[data-theme]')?.getAttribute('data-theme')
+    const explicit = scoped ?? document.documentElement.getAttribute('data-theme')
     if (explicit === 'dark') return 'vs-dark'
     if (explicit === 'light') return 'vs'
   }
@@ -134,13 +134,13 @@ function syncThemeObservers() {
     themeObserver = new MutationObserver(handleSystemThemeChange)
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-w-theme'],
+      attributeFilter: ['data-theme'],
     })
-    const scoped = rootRef.value?.closest('[data-w-theme]')
+    const scoped = rootRef.value?.closest('[data-theme]')
     if (scoped && scoped !== document.documentElement) {
       themeObserver.observe(scoped, {
         attributes: true,
-        attributeFilter: ['data-w-theme'],
+        attributeFilter: ['data-theme'],
       })
     }
   }

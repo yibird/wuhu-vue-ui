@@ -24,12 +24,12 @@
   --w-scrollbar-scrollbar-thumb-active: rgba(226, 232, 240, 0.5);
 }
 
-[data-w-theme='dark'] .w-scrollbar {
+[data-theme='dark'] .w-scrollbar {
   .w-scrollbar-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-w-theme='light']) .w-scrollbar {
+  :root:not([data-theme='light']) .w-scrollbar {
     .w-scrollbar-dark-tokens();
   }
 }

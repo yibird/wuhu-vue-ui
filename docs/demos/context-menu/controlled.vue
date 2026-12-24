@@ -38,9 +38,7 @@ function handleSelect({ item }: ContextMenuSelectDetails) {
 
   <div class="context-menu-controlled">
     <button type="button" @click="openMenu">在点击位置打开</button>
-    <span
-      >open：<strong>{{ open }}</strong></span
-    >
+    <span>open：<strong>{{ open }}</strong></span>
     <span>{{ message }}</span>
   </div>
 </template>

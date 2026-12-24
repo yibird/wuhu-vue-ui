@@ -293,7 +293,7 @@ export interface FileViewerProps {
   /** CSS height. Defaults to 600px. */
   height?: string | number
   /**
-   * Light, dark, or `auto`. `auto` is resolved once from `data-w-theme` /
+   * Light, dark, or `auto`. `auto` is resolved once from `data-theme` /
    * `prefers-color-scheme` when initialized or when the prop is reapplied; no
    * theme listeners are registered.
    */

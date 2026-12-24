@@ -38,27 +38,19 @@ const gap = ref(8)
       <div class="image-accordion-demo">
         <div class="image-accordion-demo__controls">
           <label class="image-accordion-demo__control">
-            <span
-              >展开 open <strong>{{ open }}</strong></span
-            >
+            <span>展开 open <strong>{{ open }}</strong></span>
             <input v-model.number="open" type="range" min="0" max="100" step="1" />
           </label>
           <label class="image-accordion-demo__control">
-            <span
-              >扩散 reach <strong>{{ reach }}</strong></span
-            >
+            <span>扩散 reach <strong>{{ reach }}</strong></span>
             <input v-model.number="reach" type="range" min="0" max="100" step="1" />
           </label>
           <label class="image-accordion-demo__control">
-            <span
-              >回弹 bounce <strong>{{ bounce }}</strong></span
-            >
+            <span>回弹 bounce <strong>{{ bounce }}</strong></span>
             <input v-model.number="bounce" type="range" min="0" max="100" step="1" />
           </label>
           <label class="image-accordion-demo__control">
-            <span
-              >间距 gap <strong>{{ gap }}</strong></span
-            >
+            <span>间距 gap <strong>{{ gap }}</strong></span>
             <input v-model.number="gap" type="range" min="0" max="20" step="1" />
           </label>
         </div>
