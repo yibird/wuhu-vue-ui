@@ -54,7 +54,7 @@ export function useDismissable(options: UseDismissableOptions): UseDismissableRe
   }
 
   const handleKeydown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return
+    if (event.isComposing || event.key !== 'Escape') return
     options.onDismiss('escape', event)
   }
 

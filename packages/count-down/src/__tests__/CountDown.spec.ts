@@ -359,4 +359,22 @@ describe('CountDown', () => {
 
     wrapper.unmount()
   })
+
+  it('finishes immediately without emitting start when duration is zero', () => {
+    const wrapper = mount(CountDown, { props: { duration: 0 } })
+    const vm = getVm(wrapper)
+
+    expect(vm.running).toBe(false)
+    expect(vm.finished).toBe(true)
+    expect(wrapper.emitted('start')).toBeUndefined()
+    expect(wrapper.emitted('finish')).toHaveLength(1)
+    expect(wrapper.emitted('change')).toHaveLength(1)
+    expect(wrapper.emitted('change')?.[0]?.[0]).toMatchObject({
+      remaining: 0,
+      running: false,
+      finished: true,
+    })
+
+    wrapper.unmount()
+  })
 })

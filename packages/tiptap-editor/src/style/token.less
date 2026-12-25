@@ -3,6 +3,81 @@
 // package's variables are required.
 .w-tiptap-editor-light-tokens() {
   color-scheme: light;
+  --w-tiptap-editor-shadow-md:
+    0 4px 12px -2px rgba(0, 0, 0, 0.08), 0 16px 36px -12px rgba(0, 0, 0, 0.16);
+  --w-tiptap-editor-color-primary: #5a54f9;
+  --w-tiptap-editor-color-primary-hover: #4943e8;
+  --w-tiptap-editor-on-primary: #ffffff;
+  --w-tiptap-editor-surface: #ffffff;
+  --w-tiptap-editor-shell-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --w-tiptap-editor-border: #e5e7eb;
+  --w-tiptap-editor-toolbar-border: #e5e7eb;
+  --w-tiptap-editor-border-subtle: #f3f4f6;
+  --w-tiptap-editor-blockquote-border: color-mix(in srgb, #111827 40%, #ffffff);
+  --w-tiptap-editor-text: #111827;
+  --w-tiptap-editor-text-secondary: #374151;
+  --w-tiptap-editor-muted: #6b7280;
+  --w-tiptap-editor-placeholder: #6b7280;
+  --w-tiptap-editor-tool-color: #111827;
+  --w-tiptap-editor-tool-hover: #f5f5f5;
+  --w-tiptap-editor-tool-active: #ebebeb;
+  --w-tiptap-editor-tool-active-text: #111827;
+  --w-tiptap-editor-tool-disabled: color-mix(in srgb, #111827 40%, transparent);
+  --w-tiptap-editor-code-surface: #f3f4f6;
+  --w-tiptap-editor-code-text: #111827;
+  --w-tiptap-editor-link: #111827;
+  --w-tiptap-editor-focus-ring: #374151;
+  --w-tiptap-editor-focus-color: #5a54f9;
+  --w-tiptap-editor-focus-soft: rgba(90, 84, 249, 0.12);
+  --w-tiptap-editor-highlight: #fef08a;
+  --w-tiptap-editor-danger: #dc2626;
+  --w-tiptap-editor-danger-soft: rgba(220, 38, 38, 0.1);
+  --w-tiptap-editor-status-bg: rgba(17, 24, 39, 0.94);
+  --w-tiptap-editor-status-text: #ffffff;
+  --w-tiptap-editor-scrollbar-thumb: #8e8e93;
+  --w-tiptap-editor-scrollbar-thumb-hover: #737373;
+}
+
+.w-tiptap-editor-dark-tokens() {
+  color-scheme: dark;
+  --w-tiptap-editor-color-primary: #8b86fb;
+  --w-tiptap-editor-color-primary-hover: #9f9bfc;
+  --w-tiptap-editor-on-primary: #111827;
+  --w-tiptap-editor-surface: #0b0d12;
+  --w-tiptap-editor-shell-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
+  --w-tiptap-editor-border: #374151;
+  --w-tiptap-editor-toolbar-border: #1f2937;
+  --w-tiptap-editor-border-subtle: #1f2937;
+  --w-tiptap-editor-blockquote-border: color-mix(in srgb, #f9fafb 40%, #0b0d12);
+  --w-tiptap-editor-text: #f9fafb;
+  --w-tiptap-editor-text-secondary: #d1d5db;
+  --w-tiptap-editor-muted: #9ca3af;
+  --w-tiptap-editor-placeholder: #9ca3af;
+  --w-tiptap-editor-tool-color: #f9fafb;
+  --w-tiptap-editor-tool-hover: #1f2937;
+  --w-tiptap-editor-tool-active: #374151;
+  --w-tiptap-editor-tool-active-text: #f9fafb;
+  --w-tiptap-editor-tool-disabled: color-mix(in srgb, #f9fafb 42%, transparent);
+  --w-tiptap-editor-code-surface: #111827;
+  --w-tiptap-editor-code-text: #f9fafb;
+  --w-tiptap-editor-link: #f9fafb;
+  --w-tiptap-editor-focus-ring: #d1d5db;
+  --w-tiptap-editor-focus-color: #8b86fb;
+  --w-tiptap-editor-focus-soft: rgba(139, 134, 251, 0.24);
+  --w-tiptap-editor-highlight: rgba(250, 204, 21, 0.28);
+  --w-tiptap-editor-danger: #f87171;
+  --w-tiptap-editor-danger-soft: rgba(248, 113, 113, 0.16);
+  --w-tiptap-editor-status-bg: rgba(243, 244, 246, 0.96);
+  --w-tiptap-editor-status-text: #111827;
+  --w-tiptap-editor-shadow-md:
+    0 4px 12px -2px rgba(0, 0, 0, 0.45), 0 18px 40px -12px rgba(0, 0, 0, 0.65);
+  --w-tiptap-editor-scrollbar-thumb: #636366;
+  --w-tiptap-editor-scrollbar-thumb-hover: #7c7c80;
+}
+
+.w-tiptap-editor,
+.w-tiptap-editor__floating,
+.w-tiptap-editor__table-handles {
   --w-tiptap-editor-font-family: inherit;
   --w-tiptap-editor-font-family-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   --w-tiptap-editor-font-size-md: 14px;
@@ -10,9 +85,9 @@
   --w-tiptap-editor-font-size-xs: 12px;
   --w-tiptap-editor-font-size-2xs: 11px;
   --w-tiptap-editor-font-weight-medium: 500;
-  --w-tiptap-editor-line-height-normal: 1.6;
-  --w-tiptap-editor-duration-fast: 120ms;
-  --w-tiptap-editor-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --w-tiptap-editor-line-height-normal: 1.5;
+  --w-tiptap-editor-duration-fast: 150ms;
+  --w-tiptap-editor-easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --w-tiptap-editor-z-overlay: 2000;
   --w-tiptap-editor-z-floating: 2010;
   --w-tiptap-editor-radius: 8px;
@@ -20,100 +95,80 @@
   --w-tiptap-editor-radius-xs: 4px;
   --w-tiptap-editor-radius-full: 9999px;
   --w-tiptap-editor-disabled-opacity: 0.55;
-  --w-tiptap-editor-shadow-md:
-    0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 16px 36px -12px rgba(15, 23, 42, 0.18);
-
-  --w-tiptap-editor-color-primary: #5a54f9;
-  --w-tiptap-editor-color-primary-hover: #4943e8;
-  --w-tiptap-editor-on-primary: #ffffff;
-  --w-tiptap-editor-surface: #ffffff;
-  --w-tiptap-editor-toolbar-surface: #f6f8fb;
-  --w-tiptap-editor-border: #e2e8f0;
-  --w-tiptap-editor-border-subtle: #e9eef5;
-  --w-tiptap-editor-text: #0f172a;
-  --w-tiptap-editor-text-secondary: #475569;
-  --w-tiptap-editor-muted: #64748b;
-  --w-tiptap-editor-placeholder: #64748b;
-  --w-tiptap-editor-tool-hover: #eef2f6;
-  --w-tiptap-editor-tool-active: rgba(90, 84, 249, 0.1);
-  --w-tiptap-editor-tool-active-text: #5a54f9;
-  --w-tiptap-editor-code-surface: #f8fafc;
-  --w-tiptap-editor-code-text: #0f172a;
-  --w-tiptap-editor-link: #5a54f9;
-  --w-tiptap-editor-focus-color: #5a54f9;
-  --w-tiptap-editor-focus-soft: rgba(90, 84, 249, 0.1);
-  --w-tiptap-editor-highlight: #fef08a;
-  --w-tiptap-editor-danger: #dc2626;
-  --w-tiptap-editor-danger-soft: rgba(220, 38, 38, 0.1);
-  --w-tiptap-editor-status-bg: rgba(15, 23, 42, 0.94);
-  --w-tiptap-editor-status-text: #ffffff;
-}
-
-.w-tiptap-editor-dark-tokens() {
-  color-scheme: dark;
-  --w-tiptap-editor-color-primary: #8b86fb;
-  --w-tiptap-editor-color-primary-hover: #9f9bfc;
-  --w-tiptap-editor-on-primary: #0f172a;
-  --w-tiptap-editor-surface: #0f172a;
-  --w-tiptap-editor-toolbar-surface: #162033;
-  --w-tiptap-editor-border: #2a3a55;
-  --w-tiptap-editor-border-subtle: #1d2a40;
-  --w-tiptap-editor-text: #e2e8f0;
-  --w-tiptap-editor-text-secondary: #cbd5e1;
-  --w-tiptap-editor-muted: #94a3b8;
-  --w-tiptap-editor-placeholder: #94a3b8;
-  --w-tiptap-editor-tool-hover: color-mix(in srgb, var(--w-tiptap-editor-text) 8%, transparent);
-  --w-tiptap-editor-tool-active: rgba(139, 134, 251, 0.16);
-  --w-tiptap-editor-tool-active-text: #a5a1fc;
-  --w-tiptap-editor-code-surface: #141d2f;
-  --w-tiptap-editor-code-text: #e2e8f0;
-  --w-tiptap-editor-link: #a5a1fc;
-  --w-tiptap-editor-focus-color: #8b86fb;
-  --w-tiptap-editor-focus-soft: rgba(139, 134, 251, 0.22);
-  --w-tiptap-editor-highlight: rgba(250, 204, 21, 0.28);
-  --w-tiptap-editor-danger: #f87171;
-  --w-tiptap-editor-danger-soft: rgba(248, 113, 113, 0.16);
-  --w-tiptap-editor-status-bg: rgba(226, 232, 240, 0.96);
-  --w-tiptap-editor-status-text: #0f172a;
-  --w-tiptap-editor-shadow-md:
-    0 4px 12px -2px rgba(0, 0, 0, 0.35), 0 18px 40px -12px rgba(0, 0, 0, 0.55);
-}
-
-.w-tiptap-editor,
-.w-tiptap-editor__floating,
-.w-tiptap-editor__table-menu {
-  .w-tiptap-editor-light-tokens();
-}
-
-[data-theme='dark'] .w-tiptap-editor,
-[data-theme='dark'] .w-tiptap-editor__floating,
-[data-theme='dark'] .w-tiptap-editor__table-menu,
-.dark .w-tiptap-editor,
-.dark .w-tiptap-editor__floating,
-.dark .w-tiptap-editor__table-menu,
-.w-tiptap-editor__floating[data-theme='dark'],
-.w-tiptap-editor__table-menu[data-theme='dark'] {
-  .w-tiptap-editor-dark-tokens();
-}
-
-[data-theme='light'] .w-tiptap-editor,
-[data-theme='light'] .w-tiptap-editor__floating,
-[data-theme='light'] .w-tiptap-editor__table-menu,
-.w-tiptap-editor__floating[data-theme='light'],
-.w-tiptap-editor__table-menu[data-theme='light'] {
+  --w-tiptap-editor-tool-size: 36px;
+  --w-tiptap-editor-icon-size: 20px;
+  --w-tiptap-editor-prose-size: 1rem;
+  --w-tiptap-editor-prose-leading: 1.5;
+  --w-tiptap-editor-prose-border: color-mix(
+    in srgb,
+    var(--w-tiptap-editor-text, #111827) 15%,
+    var(--w-tiptap-editor-surface, #ffffff)
+  );
+  --w-tiptap-editor-heading-1: 2.5em;
+  --w-tiptap-editor-heading-2: 1.875em;
+  --w-tiptap-editor-heading-3: 1.5em;
+  --w-tiptap-editor-toolbar-surface: var(--w-tiptap-editor-surface, #ffffff);
+  --w-tiptap-editor-scrollbar-track: transparent;
   .w-tiptap-editor-light-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .w-tiptap-editor,
-  :root:not([data-theme='light']) .w-tiptap-editor__floating,
-  :root:not([data-theme='light']) .w-tiptap-editor__table-menu {
+  :where(:root:not([data-theme='light']))
+    :is(.w-tiptap-editor, .w-tiptap-editor__floating, .w-tiptap-editor__table-handles) {
     .w-tiptap-editor-dark-tokens();
+  }
+}
+
+:is([data-theme='dark'], .dark)
+  :is(.w-tiptap-editor, .w-tiptap-editor__floating, .w-tiptap-editor__table-handles),
+.w-tiptap-editor.w-tiptap-editor[data-theme='dark'],
+.w-tiptap-editor__floating.w-tiptap-editor__floating[data-theme='dark'],
+.w-tiptap-editor__table-handles.w-tiptap-editor__table-handles[data-theme='dark'] {
+  .w-tiptap-editor-dark-tokens();
+}
+
+[data-theme='light']
+  :is(.w-tiptap-editor, .w-tiptap-editor__floating, .w-tiptap-editor__table-handles),
+.w-tiptap-editor.w-tiptap-editor[data-theme='light'],
+.w-tiptap-editor__floating.w-tiptap-editor__floating[data-theme='light'],
+.w-tiptap-editor__table-handles.w-tiptap-editor__table-handles[data-theme='light'] {
+  .w-tiptap-editor-light-tokens();
+}
+
+@media (prefers-contrast: more) {
+  .w-tiptap-editor,
+  .w-tiptap-editor__floating,
+  [data-theme='light'] .w-tiptap-editor,
+  [data-theme='light'] .w-tiptap-editor__floating,
+  .w-tiptap-editor__floating[data-theme='light'] {
+    --w-tiptap-editor-scrollbar-thumb: #000000;
+    --w-tiptap-editor-scrollbar-thumb-hover: #000000;
+    --w-tiptap-editor-scrollbar-track: #ffffff;
+  }
+
+  [data-theme='dark'] .w-tiptap-editor,
+  [data-theme='dark'] .w-tiptap-editor__floating,
+  .dark .w-tiptap-editor,
+  .dark .w-tiptap-editor__floating,
+  .w-tiptap-editor__floating[data-theme='dark'] {
+    --w-tiptap-editor-scrollbar-thumb: #ffffff;
+    --w-tiptap-editor-scrollbar-thumb-hover: #ffffff;
+    --w-tiptap-editor-scrollbar-track: #0b0d12;
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  :root:not([data-theme='light']) .w-tiptap-editor,
+  :root:not([data-theme='light']) .w-tiptap-editor__floating {
+    --w-tiptap-editor-scrollbar-thumb: #ffffff;
+    --w-tiptap-editor-scrollbar-thumb-hover: #ffffff;
+    --w-tiptap-editor-scrollbar-track: #0b0d12;
   }
 
   :root:not([data-theme='light']) [data-theme='light'] .w-tiptap-editor,
-  :root:not([data-theme='light']) .w-tiptap-editor__floating[data-theme='light'],
-  :root:not([data-theme='light']) .w-tiptap-editor__table-menu[data-theme='light'] {
-    .w-tiptap-editor-light-tokens();
+  :root:not([data-theme='light']) .w-tiptap-editor__floating[data-theme='light'] {
+    --w-tiptap-editor-scrollbar-thumb: #000000;
+    --w-tiptap-editor-scrollbar-thumb-hover: #000000;
+    --w-tiptap-editor-scrollbar-track: #ffffff;
   }
 }

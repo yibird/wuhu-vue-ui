@@ -434,4 +434,47 @@ describe('CommandMenu (modal)', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Duplicate item key'))
     warn.mockRestore()
   })
+
+  it('hides empty list wrapper, mirrors ancestor theme, and preserves highlight key across item updates', async () => {
+    const scopedHost = document.createElement('div')
+    scopedHost.setAttribute('data-theme', 'dark')
+    const trigger = document.createElement('button')
+    scopedHost.append(trigger)
+    document.body.append(scopedHost)
+    trigger.focus()
+
+    const wrapper = mountMenu({ open: true })
+    await flush()
+
+    const overlay = document.querySelector<HTMLElement>('.w-command-menu')!
+    expect(overlay.getAttribute('data-theme')).toBe('dark')
+
+    await press(getInput(), 'ArrowDown')
+    await press(getInput(), 'ArrowDown')
+    expect(getActiveLabel()).toBe('用户管理')
+
+    // Prepending an item keeps highlight on "用户管理" instead of jumping index.
+    await wrapper.setProps({
+      items: [{ key: 'prepended', label: '新增顶部项' }, ...baseItems],
+    })
+    await flush()
+    expect(getActiveLabel()).toBe('用户管理')
+
+    // Filtering to zero results hides the empty list wrapper.
+    await setInputValue('不存在')
+    const list = panel()!.querySelector<HTMLElement>('.w-command-menu__list')!
+    expect(list.style.display).toBe('none')
+  })
+
+  it('ignores select when the menu is closed', async () => {
+    const wrapper = mountMenu({ open: true })
+    await flush()
+
+    const firstOption = getOptions()[0]!
+    await wrapper.setProps({ open: false })
+    firstOption.click()
+    await flush()
+
+    expect(wrapper.emitted('select')).toBeUndefined()
+  })
 })

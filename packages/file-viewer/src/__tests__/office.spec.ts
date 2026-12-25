@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { parseDocx } from '../core/docx'
 import { parseEpub, renderEpubChapter } from '../core/epub'
-import { parseOds } from '../core/odf'
+import { parseOds, parseOdt } from '../core/odf'
 import { parsePptx } from '../core/pptx'
 import { parseXlsx } from '../core/xlsx'
 import type { ZipReaderLike } from '../core/zip'
@@ -180,6 +180,42 @@ describe('DOCX parser', () => {
     expect(result.pages[0]).toContain('Merged')
     expect(result.pages[1]).toContain('Second page')
   })
+
+  it('keeps sdt content in order, truncates maxPages, resets auto color, and renders table list markers', async () => {
+    const zip = createZip({
+      'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="${WORD_NS}">
+  <w:body>
+    <w:p><w:r><w:t>Before</w:t></w:r></w:p>
+    <w:sdt><w:sdtContent><w:p><w:r><w:t>InsideSDT</w:t></w:r></w:p></w:sdtContent></w:sdt>
+    <w:p><w:r><w:t>After</w:t></w:r></w:p>
+    <w:p><w:pPr><w:pStyle w:val="RedStyle"/></w:pPr><w:r><w:rPr><w:color w:val="auto"/></w:rPr><w:t>AutoColor</w:t></w:r></w:p>
+    <w:tbl><w:tr><w:tc><w:p><w:pPr><w:numPr><w:numId w:val="1"/><w:ilvl w:val="0"/></w:numPr></w:pPr><w:r><w:t>CellBullet</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    <w:p><w:r><w:br w:type="page"/></w:r><w:t>Page2</w:t></w:p>
+    <w:p><w:r><w:br w:type="page"/></w:r><w:t>Page3</w:t></w:p>
+  </w:body>
+</w:document>`,
+      'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<w:styles xmlns:w="${WORD_NS}">
+  <w:style w:type="paragraph" w:styleId="RedStyle"><w:rPr><w:color w:val="FF0000"/></w:rPr></w:style>
+</w:styles>`,
+      'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<w:numbering xmlns:w="${WORD_NS}">
+  <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl></w:abstractNum>
+  <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+</w:numbering>`,
+    })
+    const result = await parseDocx(zip, { maxPages: 2 }, async () => null)
+    expect(result.pages).toHaveLength(2)
+    expect(result.pages[0]).toContain('Before')
+    expect(result.pages[0]).toContain('InsideSDT')
+    expect(result.pages[0]).toContain('After')
+    expect(result.pages[0]!.indexOf('Before')).toBeLessThan(result.pages[0]!.indexOf('InsideSDT'))
+    expect(result.pages[0]!.indexOf('InsideSDT')).toBeLessThan(result.pages[0]!.indexOf('After'))
+    expect(result.pages[0]).not.toContain('color:#FF0000')
+    expect(result.pages[0]).toContain('w-file-viewer__docx-marker')
+    expect(result.pages[1]).not.toContain('Page3')
+  })
 })
 
 describe('XLSX parser', () => {
@@ -198,6 +234,54 @@ describe('XLSX parser', () => {
     expect(sheet?.html).not.toMatch(/(?:^|;)color:#1E1B4B/)
     expect(sheet?.rowCount).toBe(3)
   })
+
+  it('adjusts 1900 dates < 60, formats [h]:mm minutes, skips veryHidden sheets, and ignores empty trailing cells', async () => {
+    const zip = createZip({
+      'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <workbookPr/>
+  <sheets>
+    <sheet name="Hidden" sheetId="1" state="veryHidden" r:id="rId1"/>
+    <sheet name="Visible" sheetId="2"/>
+  </sheets>
+</workbook>`,
+      'xl/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts>
+    <numFmt numFmtId="164" formatCode="yyyy-mm-dd"/>
+    <numFmt numFmtId="165" formatCode="[h]:mm"/>
+  </numFmts>
+  <fonts><font/></fonts><fills><fill><patternFill patternType="none"/></fill></fills><borders><border/></borders>
+  <cellXfs>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="0"/>
+    <xf numFmtId="165" fontId="0" fillId="0" borderId="0"/>
+  </cellXfs>
+</styleSheet>`,
+      'xl/worksheets/sheet2.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>
+    <row r="1">
+      <c r="A1" s="1"><v>1</v></c>
+      <c r="B1" s="1"><v>59</v></c>
+      <c r="C1" s="2"><v>1.25</v></c>
+      <c r="XFD1"/>
+    </row>
+  </sheetData>
+  <mergeCells><mergeCell ref="A1:XFD1048576"/></mergeCells>
+</worksheet>`,
+    })
+    const result = await parseXlsx(zip, { locale: 'en-US' })
+    expect(result.sheets).toHaveLength(1)
+    const sheet = result.sheets[0]
+    expect(sheet?.name).toBe('Visible')
+    expect(sheet?.html).toContain('1900-01-01')
+    expect(sheet?.html).toContain('1900-02-28')
+    expect(sheet?.html).toContain('30:00')
+    expect(sheet?.rowCount).toBe(1)
+    expect(sheet?.columnCount).toBe(3)
+    expect(sheet?.truncated).toBe(false)
+  })
 })
 
 describe('ODS parser', () => {
@@ -209,6 +293,63 @@ describe('ODS parser', () => {
     expect(sheet?.html).toContain('color:var(--w-cell-color, inherit)')
     expect(sheet?.html).toContain('font-weight:600')
     expect(sheet?.html).not.toMatch(/(?:^|;)color:#1E1B4B/)
+  })
+
+  it('skips trailing empty repeated rows/cols and advances column count over covered cells', async () => {
+    const zip = createZip({
+      'content.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content
+  xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+  office:version="1.2">
+  <office:body>
+    <office:spreadsheet>
+      <table:table table:name="Sheet1">
+        <table:table-row>
+          <table:covered-table-cell table:number-columns-repeated="2"/>
+          <table:table-cell office:value-type="string"><text:p>After</text:p></table:table-cell>
+          <table:table-cell table:number-columns-repeated="16380"/>
+        </table:table-row>
+        <table:table-row table:number-rows-repeated="1048575">
+          <table:table-cell table:number-columns-repeated="16384"/>
+        </table:table-row>
+      </table:table>
+    </office:spreadsheet>
+  </office:body>
+</office:document-content>`,
+    })
+    const result = await parseOds(zip, { maxColumns: 3 })
+    const sheet = result.sheets[0]
+    expect(sheet?.rowCount).toBe(1)
+    expect(sheet?.columnCount).toBe(3)
+    expect(sheet?.truncated).toBe(false)
+    expect(sheet?.html).toContain('After')
+  })
+
+  it('keeps ODT blocks in one page across sections and skips tracked-changes', async () => {
+    const zip = createZip({
+      'content.xml': `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content
+  xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  office:version="1.2">
+  <office:body>
+    <office:text>
+      <text:tracked-changes><text:changed-region><text:p>Secret</text:p></text:changed-region></text:tracked-changes>
+      <text:p>One</text:p>
+      <text:section><text:p>Two</text:p></text:section>
+      <text:p>Three</text:p>
+    </office:text>
+  </office:body>
+</office:document-content>`,
+    })
+    const result = await parseOdt(zip, async () => null)
+    expect(result.pages).toHaveLength(1)
+    expect(result.pages[0]).toContain('One')
+    expect(result.pages[0]).toContain('Two')
+    expect(result.pages[0]).toContain('Three')
+    expect(result.pages[0]).not.toContain('Secret')
   })
 })
 

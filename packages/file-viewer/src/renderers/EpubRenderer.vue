@@ -170,7 +170,7 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <div v-if="showContents" class="w-file-viewer__epub-toc">
+      <div v-if="showContents" class="w-file-viewer__epub-toc w-file-viewer__scroll">
         <button
           v-for="(chapter, index) in chapters"
           :key="`${chapter.path}-${index}`"
@@ -187,7 +187,11 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div ref="scroller" class="w-file-viewer__epub-scroll" @click="handleContentClick">
+      <div
+        ref="scroller"
+        class="w-file-viewer__epub-scroll w-file-viewer__scroll"
+        @click="handleContentClick"
+      >
         <div v-if="chapterLoading" class="w-file-viewer__chapter-loading">
           {{ messages.viewer.loading }}
         </div>

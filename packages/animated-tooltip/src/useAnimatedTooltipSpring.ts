@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { Ref, ShallowRef } from 'vue'
 
 export interface AnimatedTooltipSpringState {
@@ -261,7 +261,9 @@ export function useAnimatedTooltipSpring(
     }
   })
 
-  onScopeDispose(stop)
+  if (getCurrentScope()) {
+    onScopeDispose(stop)
+  }
 
   return {
     state,

@@ -125,7 +125,7 @@ describe('Notch', () => {
     await nextTick()
 
     expect(wrapper.find('.w-notch__panel').exists()).toBe(false)
-    expect((document.activeElement as HTMLElement | null)?.getAttribute('aria-label')).toBe('主题')
+    expect((document.activeElement as HTMLElement | null)?.dataset.notchTriggerId).toBe('theme')
 
     await trigger.trigger('click')
     await nextTick()

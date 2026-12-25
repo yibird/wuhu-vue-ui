@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="viewport"
-    class="w-file-viewer__image-viewport"
+    class="w-file-viewer__image-viewport w-file-viewer__scroll"
     :class="[backgroundClass, { 'is-dragging': dragging }]"
     @pointerdown="handlePointerDown"
     @pointermove="handlePointerMove"

@@ -40,6 +40,12 @@ const triggerLabel = computed(() => {
   return loading.value ? '复制中' : '复制'
 })
 
+const statusMessage = computed(() => {
+  if (copied.value) return '复制成功'
+  if (error.value) return '复制失败'
+  return ''
+})
+
 const rootClasses = computed(() => ({
   'is-copied': copied.value,
   'is-loading': loading.value,
@@ -110,5 +116,7 @@ defineExpose({
       </slot>
     </template>
     <slot v-else name="suffix" />
+
+    <span class="w-copy__sr-only" role="status" aria-live="polite">{{ statusMessage }}</span>
   </span>
 </template>

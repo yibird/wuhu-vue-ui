@@ -170,7 +170,6 @@
     top: 0;
     right: 0;
     left: 0;
-    will-change: transform;
 
     &--group-start {
       padding-top: 6px;
@@ -418,6 +417,7 @@
 }
 
 .w-command-menu-leave-active {
+  pointer-events: none;
   transition: visibility 110ms linear;
 
   .w-command-menu__backdrop {

@@ -34,7 +34,9 @@ const backgroundImage = computed(() => {
   }
   const angle = Number.isFinite(props.angle) ? props.angle : 90
   if (props.type === 'conic') {
-    const startAngle = props.animate ? `var(--w-gradient-angle, ${angle}deg)` : `${angle}deg`
+    const startAngle = props.animate
+      ? `calc(var(--w-gradient-angle-base, ${angle}deg) + var(--w-gradient-angle, 0deg))`
+      : `${angle}deg`
     return `conic-gradient(from ${startAngle} at 50% 50%, ${stops})`
   }
   return `linear-gradient(${angle}deg, ${stops})`
@@ -43,7 +45,6 @@ const backgroundImage = computed(() => {
 const style = computed(() => {
   const result: Record<string, string> = {
     backgroundImage: backgroundImage.value,
-    backgroundSize: props.animate && !isConicAnimated.value ? '200% 200%' : 'auto',
   }
 
   if (props.animate) {
@@ -52,7 +53,7 @@ const style = computed(() => {
     result.animationDirection = props.animationDirection
     if (isConicAnimated.value) {
       const angle = Number.isFinite(props.angle) ? props.angle : 90
-      result['--w-gradient-angle'] = `${angle}deg`
+      result['--w-gradient-angle-base'] = `${angle}deg`
     }
   }
 

@@ -68,14 +68,9 @@ let animationStartedAt = 0
 let hasTriggeredOnce = false
 let unmounted = false
 let lastAnimatedSignature = ''
-const slotVersion = shallowRef(0)
+const slotText = shallowRef('')
 
-const resolvedText = computed<string>(() => {
-  void slotVersion.value
-  if (props.text !== undefined) return props.text
-  const vnodes = slots.default?.()
-  return Array.isArray(vnodes) ? extractSlotText(vnodes) : ''
-})
+const resolvedText = computed<string>(() => props.text ?? slotText.value)
 
 // Tracks non-reactive slot replacements inside render phase so `resolvedText`
 // stays fresh without invoking `slots.default()` outside render.
@@ -83,15 +78,18 @@ const SlotTextTracker = defineComponent({
   setup(_, { slots: innerSlots }) {
     let latest = ''
     const sync = () => {
-      if (props.text === undefined && latest !== resolvedText.value) {
-        slotVersion.value += 1
+      if (slotText.value !== latest) {
+        slotText.value = latest
       }
     }
+    onMounted(sync)
     onUpdated(sync)
     return () => {
       if (props.text === undefined) {
         const vnodes = innerSlots.default?.()
         latest = Array.isArray(vnodes) ? extractSlotText(vnodes) : ''
+      } else {
+        latest = ''
       }
       return null
     }

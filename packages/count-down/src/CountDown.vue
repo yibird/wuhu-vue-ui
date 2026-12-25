@@ -159,16 +159,16 @@ function start() {
     emit('update:remaining', remaining.value)
   }
 
+  if (remaining.value <= 0) {
+    finish()
+    return
+  }
+
   running.value = true
   baseRemaining = remaining.value
   startedAt = Date.now()
   emit('start')
   emit('change', state.value)
-
-  if (remaining.value <= 0) {
-    finish()
-    return
-  }
 
   schedule()
 }

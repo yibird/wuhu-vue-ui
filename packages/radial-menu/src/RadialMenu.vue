@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, toRaw, useId, useSlots, watch, type CSSProperties } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  toRaw,
+  useId,
+  useSlots,
+  watch,
+  type CSSProperties,
+} from 'vue'
 import type {
   RadialMenuActiveDetails,
   RadialMenuExpose,
@@ -53,6 +65,8 @@ const slots = useSlots()
 const triggerRef = shallowRef<HTMLElement | null>(null)
 const wheelRef = shallowRef<HTMLElement | null>(null)
 const detectedTheme = ref<'light' | 'dark' | null>(null)
+let previousFocusEl: HTMLElement | null = null
+let unmounted = false
 const uid = useId()
 const activeGradientId = `w-radial-active-${uid}`
 const activeGradientStyle: CSSProperties = { fill: `url(#${activeGradientId})` }
@@ -120,13 +134,57 @@ function detectScopedTheme(anchor?: Element | null) {
   detectedTheme.value = themed.classList.contains('dark') ? 'dark' : null
 }
 
+function captureFocus() {
+  if (typeof document === 'undefined' || props.inline) return
+  const active = document.activeElement
+  if (active instanceof HTMLElement && !wheelRef.value?.contains(active)) {
+    previousFocusEl = active
+  }
+}
+
+function focusFloatingWheel() {
+  if (props.inline) return
+  void nextTick(() => {
+    if (unmounted || props.inline || !isVisible.value) return
+    wheelRef.value?.focus({ preventScroll: true })
+  })
+}
+
+function restorePreviousFocus() {
+  const target = previousFocusEl
+  previousFocusEl = null
+  if (unmounted || props.inline || isVisible.value) return
+  if (target?.isConnected) target.focus({ preventScroll: true })
+}
+
 watch(
   [isVisible, () => props.theme, () => props.inline],
-  ([visible]) => {
+  ([visible, , inline], prev) => {
     if (visible) detectScopedTheme()
+    if (!inline) {
+      const wasVisible = prev?.[0] ?? false
+      if (visible && !wasVisible) {
+        captureFocus()
+        focusFloatingWheel()
+      } else if (!visible && wasVisible) {
+        void nextTick(restorePreviousFocus)
+      }
+    }
   },
   { immediate: true },
 )
+
+onMounted(() => {
+  if (!props.inline && isVisible.value) {
+    captureFocus()
+    focusFloatingWheel()
+  }
+})
+
+onBeforeUnmount(() => {
+  unmounted = true
+  previousFocusEl = null
+})
 
 const teleportTarget = computed<string | HTMLElement>(() =>
   props.teleportTo === false ? 'body' : props.teleportTo || 'body',
@@ -210,6 +268,7 @@ const primaryEntries = computed(() => {
     return {
       item,
       idx,
+      id: `${uid}-sector-${idx}`,
       key: String(item.key),
       path: sector.path,
       hasChildren: Boolean(item.children && item.children.length > 0),
@@ -248,6 +307,7 @@ const subEntries = computed(() => {
     return {
       item,
       idx,
+      id: `${uid}-sub-${idx}`,
       key: String(item.key),
       path: sector.path,
       hasChildren: Boolean(item.children && item.children.length > 0),
@@ -268,6 +328,16 @@ const subEntries = computed(() => {
       } as CSSProperties,
     }
   })
+})
+
+const activeDescendantId = computed<string | undefined>(() => {
+  if (activeSubIndex.value >= 0 && activeSubIndex.value < subEntries.value.length) {
+    return subEntries.value[activeSubIndex.value]?.id
+  }
+  if (activeIndex.value >= 0 && activeIndex.value < primaryEntries.value.length) {
+    return primaryEntries.value[activeIndex.value]?.id
+  }
+  return undefined
 })
 
 function handleTriggerContextMenu(event: MouseEvent) {
@@ -317,7 +387,8 @@ defineExpose<RadialMenuExpose>({
         ]"
         :style="wheelStyle"
         role="menu"
-        :tabindex="inline ? 0 : undefined"
+        :aria-activedescendant="activeDescendantId"
+        :tabindex="inline ? 0 : -1"
         @pointerenter="handleWheelPointerEnter"
         @pointermove="handleWheelPointerMove"
         @pointerleave="handleWheelPointerLeave"
@@ -353,6 +424,7 @@ defineExpose<RadialMenuExpose>({
           >
             <g
               v-for="entry in subEntries"
+              :id="entry.id"
               :key="entry.key"
               class="w-radial-menu__sub-sector"
               :class="{
@@ -383,6 +455,7 @@ defineExpose<RadialMenuExpose>({
           >
             <g
               v-for="entry in primaryEntries"
+              :id="entry.id"
               :key="entry.key"
               class="w-radial-menu__sector"
               :class="{

@@ -406,8 +406,11 @@ export function buildJsonTree(input: unknown, sortKeys = false): ParsedJsonDocum
       return node
     }
 
-    if (ancestors.has(raw) || depth >= MAX_TREE_DEPTH) {
-      estimatedBytes += 12
+    const isCircular = ancestors.has(raw)
+    if (isCircular || depth >= MAX_TREE_DEPTH) {
+      const marker = isCircular ? '[Circular]' : '[Max Depth]'
+      const displayValue = JSON.stringify(marker)
+      estimatedBytes += displayValue.length
       const node: JsonTreeNode = {
         path,
         parentPath,
@@ -415,11 +418,11 @@ export function buildJsonTree(input: unknown, sortKeys = false): ParsedJsonDocum
         inArray,
         depth,
         type: 'circular',
-        rawValue: '[Circular]',
-        displayValue: '"[Circular]"',
+        rawValue: marker,
+        displayValue,
         childCount: 0,
         searchKey,
-        searchValue: '[circular]',
+        searchValue: marker.toLowerCase(),
       }
       nodeMap.set(path, node)
       return node

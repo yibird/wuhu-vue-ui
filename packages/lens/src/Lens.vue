@@ -102,12 +102,15 @@ const rootClasses = computed(() => [
 ])
 
 const rootVars = computed<Record<string, string>>(() => ({
-  '--w-lens-x': `${position.value.x}px`,
-  '--w-lens-y': `${position.value.y}px`,
   '--w-lens-size': `${resolvedLensSize.value}px`,
   '--w-lens-zoom': String(resolvedZoomFactor.value),
   '--w-lens-duration': `${resolvedDuration.value}s`,
   '--w-lens-mask-color': props.lensColor || 'black',
+}))
+
+const positionVars = computed<Record<string, string>>(() => ({
+  '--w-lens-x': `${position.value.x}px`,
+  '--w-lens-y': `${position.value.y}px`,
 }))
 
 function focus() {
@@ -148,7 +151,7 @@ defineExpose<LensExpose>({
       v-if="!disabled && resolvedLensSize > 0"
       class="w-lens__layer"
       :class="classes?.lens"
-      :style="styles?.lens"
+      :style="[positionVars, styles?.lens]"
       aria-hidden="true"
       inert
     >
@@ -163,7 +166,7 @@ defineExpose<LensExpose>({
       v-if="!disabled && showRing && resolvedLensSize > 0"
       class="w-lens__ring"
       :class="classes?.ring"
-      :style="styles?.ring"
+      :style="[positionVars, styles?.ring]"
       aria-hidden="true"
     />
   </div>

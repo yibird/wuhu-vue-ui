@@ -5,6 +5,15 @@ const MIN_TIMELINE_WIDTH = 120
 const KEYBOARD_STEP = 16
 const KEYBOARD_LARGE_STEP = 40
 
+function measureScrollbarHeight(el: HTMLElement | undefined): number {
+  if (!el || typeof window === 'undefined') return 0
+  const style = window.getComputedStyle(el)
+  const borderY =
+    (Number.parseFloat(style.borderTopWidth) || 0) +
+    (Number.parseFloat(style.borderBottomWidth) || 0)
+  return Math.max(0, Math.round(el.offsetHeight - el.clientHeight - borderY))
+}
+
 export interface UseGanttSidebarResizeOptions {
   scrollRef: Ref<HTMLElement | undefined>
   sidebarWidth: () => number
@@ -19,6 +28,8 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
   const initialWidth = Math.round(options.sidebarWidth())
   const width = ref(initialWidth)
   const resizing = ref(false)
+  const containerWidth = ref(0)
+  const scrollbarHeight = ref(0)
 
   let defaultWidth = initialWidth
   let lastEmittedWidth: number | null = null
@@ -27,18 +38,21 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
   let activePointerId: number | null = null
   let captureTarget: HTMLElement | null = null
   let previousUserSelect = ''
+  let resizeObserver: ResizeObserver | null = null
 
   const minWidth = computed(() => Math.max(80, Math.round(options.minSidebarWidth())))
   const maxWidth = computed(() => Math.max(minWidth.value, Math.round(options.maxSidebarWidth())))
 
-  function effectiveMaxWidth(): number {
-    const clientWidth = options.scrollRef.value?.clientWidth ?? 0
-    if (clientWidth <= 0) return maxWidth.value
-    return Math.min(maxWidth.value, Math.max(minWidth.value, clientWidth - MIN_TIMELINE_WIDTH))
-  }
+  const effectiveMaxWidth = computed(() => {
+    if (containerWidth.value <= 0) return maxWidth.value
+    return Math.min(
+      maxWidth.value,
+      Math.max(minWidth.value, containerWidth.value - MIN_TIMELINE_WIDTH),
+    )
+  })
 
   function clampWidth(value: number): number {
-    return Math.min(effectiveMaxWidth(), Math.max(minWidth.value, Math.round(value)))
+    return Math.min(effectiveMaxWidth.value, Math.max(minWidth.value, Math.round(value)))
   }
 
   width.value = Math.min(maxWidth.value, Math.max(minWidth.value, initialWidth))
@@ -52,10 +66,49 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
     options.onUpdateWidth(next)
   }
 
+  function stopResizeObserver() {
+    resizeObserver?.disconnect()
+    resizeObserver = null
+  }
+
+  function syncContainerWidth() {
+    const el = options.scrollRef.value
+    const nextWidth = el?.clientWidth ?? 0
+    scrollbarHeight.value = measureScrollbarHeight(el)
+    if (nextWidth === containerWidth.value) return
+    containerWidth.value = nextWidth
+    if (nextWidth > 0) {
+      const clamped = clampWidth(width.value)
+      if (clamped !== width.value) {
+        applyWidth(clamped)
+      }
+    }
+  }
+
+  watch(
+    options.scrollRef,
+    (el) => {
+      stopResizeObserver()
+      containerWidth.value = el?.clientWidth ?? 0
+      scrollbarHeight.value = measureScrollbarHeight(el)
+      if (containerWidth.value > 0) {
+        const clamped = clampWidth(width.value)
+        if (clamped !== width.value) {
+          applyWidth(clamped)
+        }
+      }
+      if (el && typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(syncContainerWidth)
+        resizeObserver.observe(el)
+      }
+    },
+    { immediate: true },
+  )
+
   watch(options.sidebarWidth, (next) => {
     const clamped = clampWidth(next)
     width.value = clamped
-    if (clamped !== lastEmittedWidth) {
+    if (!resizing.value && clamped !== lastEmittedWidth) {
       defaultWidth = clamped
     }
     lastEmittedWidth = null
@@ -64,7 +117,7 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
   watch([minWidth, maxWidth], () => {
     const clamped = clampWidth(width.value)
     if (clamped !== width.value) {
-      width.value = clamped
+      applyWidth(clamped)
     }
   })
 
@@ -193,7 +246,7 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
         break
       case 'End':
         event.preventDefault()
-        applyWidth(effectiveMaxWidth())
+        applyWidth(effectiveMaxWidth.value)
         break
       case 'Enter':
         event.preventDefault()
@@ -203,6 +256,7 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
   }
 
   onScopeDispose(() => {
+    stopResizeObserver()
     if (resizing.value) {
       cleanupListeners()
       if (typeof document !== 'undefined') {
@@ -217,6 +271,8 @@ export function useGanttSidebarResize(options: UseGanttSidebarResizeOptions) {
     resizing,
     minWidth,
     maxWidth,
+    effectiveMaxWidth,
+    scrollbarHeight,
     beginResize,
     resetWidth,
     handleKeydown,

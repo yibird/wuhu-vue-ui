@@ -130,10 +130,14 @@ export function useTypingAnimation(options: UseTypingAnimationOptions): UseTypin
 
     const targetIndex = isLoop.value ? 0 : words.length - 1
     const targetWord = words[targetIndex] ?? ''
+    const wasComplete = phase.value === 'complete'
     wordIndex.value = targetIndex
     charIndex.value = graphemeList.value[targetIndex]?.length ?? 0
     displayText.value = targetWord
     setPhase('complete')
+    if (!isLoop.value && !wasComplete) {
+      options.onComplete?.()
+    }
   }
 
   function schedule(callback: () => void, wait: number) {
@@ -381,9 +385,24 @@ export function useTypingAnimation(options: UseTypingAnimationOptions): UseTypin
     }
   })
 
-  watch([effectiveTypeSpeed, effectiveDeleteSpeed, effectivePauseDelay], () => {
-    if (timer !== undefined && phase.value !== 'idle') {
-      start()
+  watch(effectiveTypeSpeed, () => {
+    if (timer !== undefined && phase.value === 'typing') {
+      schedule(step, effectiveTypeSpeed.value)
+    }
+  })
+
+  watch(effectiveDeleteSpeed, () => {
+    if (timer !== undefined && phase.value === 'deleting') {
+      schedule(step, effectiveDeleteSpeed.value)
+    }
+  })
+
+  watch(effectivePauseDelay, () => {
+    if (timer !== undefined && phase.value === 'pausing') {
+      const wait = wordList.value.every((item) => item.length === 0)
+        ? Math.max(effectivePauseDelay.value, 16)
+        : effectivePauseDelay.value
+      schedule(step, wait)
     }
   })
 

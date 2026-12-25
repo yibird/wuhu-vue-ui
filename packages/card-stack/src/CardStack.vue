@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef, watch, type CSSProperties } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  watch,
+  type CSSProperties,
+} from 'vue'
 import type {
   CardStackEmits,
   CardStackExpose,
@@ -110,10 +118,12 @@ function next() {
   const last = current[current.length - 1]
   if (!last) return
 
+  let shouldRestoreFocus = false
   if (typeof document !== 'undefined') {
     const active = document.activeElement
     const frontCard = rootRef.value?.querySelector('.w-card-stack__card.is-active')
     if (active instanceof Node && frontCard?.contains(active)) {
+      shouldRestoreFocus = true
       isFocused = false
     }
   }
@@ -127,6 +137,24 @@ function next() {
 
   entries.value = [last, ...current.slice(0, -1)]
   emit('change', last.item)
+
+  if (shouldRestoreFocus) {
+    void nextTick(() => {
+      const nextFront = rootRef.value?.querySelector<HTMLElement>('.w-card-stack__card.is-active')
+      if (!nextFront) return
+      const focusable = nextFront.querySelector<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (focusable) {
+        focusable.focus({ preventScroll: true })
+      } else {
+        if (!nextFront.hasAttribute('tabindex')) {
+          nextFront.setAttribute('tabindex', '-1')
+        }
+        nextFront.focus({ preventScroll: true })
+      }
+    })
+  }
 }
 
 function canAutoplay(): boolean {

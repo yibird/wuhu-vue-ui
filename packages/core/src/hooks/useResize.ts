@@ -124,6 +124,7 @@ export function useResize(
 
   let observer: ResizeObserver | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let rafId: number | undefined
   let pendingRecord: ResizeObserverEntry | null | undefined
   let windowListening = false
   let lastKey = ''
@@ -175,6 +176,13 @@ export function useResize(
     applySize(size, record)
   }
 
+  function cancelRaf() {
+    if (rafId !== undefined) {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId)
+      rafId = undefined
+    }
+  }
+
   function schedule(record: ResizeObserverEntry | null, force = false) {
     if (timer !== undefined) {
       clearTimeout(timer)
@@ -183,6 +191,7 @@ export function useResize(
     pendingRecord = undefined
 
     if (force) {
+      cancelRaf()
       lastKey = ''
       update(record)
       return
@@ -208,12 +217,27 @@ export function useResize(
   }
 
   function handleWindowResize() {
-    schedule(null)
+    const wait = toValue(options.debounce) ?? 0
+    if (Number.isFinite(wait) && wait > 0) {
+      schedule(null)
+      return
+    }
+    if (typeof requestAnimationFrame !== 'function') {
+      schedule(null)
+      return
+    }
+    if (rafId !== undefined) return
+    rafId = requestAnimationFrame(() => {
+      rafId = undefined
+      schedule(null)
+    })
   }
 
   function stop() {
     observer?.disconnect()
     observer = undefined
+
+    cancelRaf()
 
     if (timer !== undefined) {
       clearTimeout(timer)
@@ -234,6 +258,8 @@ export function useResize(
     const element = target.value
     if (!element) {
       entry.value = null
+      width.value = 0
+      height.value = 0
       return
     }
     if (toValue(options.disabled)) return

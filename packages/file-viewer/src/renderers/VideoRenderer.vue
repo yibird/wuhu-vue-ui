@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { defaultCapabilities } from '../core/capabilities'
 import type { FileViewerRendererProps } from '../types'
 
@@ -15,6 +15,7 @@ const emit = defineEmits<{
   error: [error: Error]
 }>()
 
+const videoRef = shallowRef<HTMLVideoElement>()
 let ready = false
 
 function announceReady() {
@@ -31,11 +32,19 @@ function handleError() {
 }
 
 onMounted(announceReady)
+onBeforeUnmount(() => {
+  const el = videoRef.value
+  if (!el) return
+  el.pause?.()
+  el.removeAttribute('src')
+  el.load?.()
+})
 </script>
 
 <template>
   <div class="w-file-viewer__video">
     <video
+      ref="videoRef"
       :src="source.url"
       :poster="options.video?.poster"
       controls

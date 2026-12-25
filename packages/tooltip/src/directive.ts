@@ -25,6 +25,7 @@ interface DirectiveState {
   originalTitle: string | null
   suppressed: boolean
   id: string
+  positionSeq: number
   cancelLeave: (() => void) | null
   listeners: [string, EventListener][]
 }
@@ -120,31 +121,34 @@ function updatePosition(el: HTMLElement, state: DirectiveState) {
   if (!floating || !options) return
 
   const arrowEl = options.arrow ? state.arrowEl : null
+  const seq = ++state.positionSeq
 
   void computePosition(el, floating, {
     placement: options.placement,
     strategy: 'fixed',
     middleware: createTooltipMiddleware(() => options.offset, arrowEl),
-  }).then(({ x, y, placement, middlewareData }) => {
-    if (state.floating !== floating) return
-    const wasReady = floating.classList.contains('is-ready')
-    floating.style.left = `${x}px`
-    floating.style.top = `${y}px`
-    floating.dataset.placement = placement
-
-    if (arrowEl && state.arrowEl === arrowEl) {
-      const arrowStyle = getArrowStyles(placement, middlewareData.arrow)
-      arrowEl.style.left = arrowStyle.left ?? ''
-      arrowEl.style.top = arrowStyle.top ?? ''
-    }
-
-    if (!wasReady) {
-      // Flush initial placement offset before toggling `.is-ready` so the enter
-      // transition starts from the resolved placement direction.
-      void floating.offsetWidth
-      floating.classList.add('is-ready')
-    }
   })
+    .then(({ x, y, placement, middlewareData }) => {
+      if (state.floating !== floating || seq !== state.positionSeq) return
+      const wasReady = floating.classList.contains('is-ready')
+      floating.style.left = `${x}px`
+      floating.style.top = `${y}px`
+      floating.dataset.placement = placement
+
+      if (arrowEl && state.arrowEl === arrowEl) {
+        const arrowStyle = getArrowStyles(placement, middlewareData.arrow)
+        arrowEl.style.left = arrowStyle.left ?? ''
+        arrowEl.style.top = arrowStyle.top ?? ''
+      }
+
+      if (!wasReady) {
+        // Flush initial placement offset before toggling `.is-ready` so the enter
+        // transition starts from the resolved placement direction.
+        void floating.offsetWidth
+        floating.classList.add('is-ready')
+      }
+    })
+    .catch(() => {})
 }
 
 function cancelLeaving(state: DirectiveState) {
@@ -327,11 +331,12 @@ function createState(el: HTMLElement, value: TooltipDirectiveValue): DirectiveSt
     originalTitle: el.getAttribute('title'),
     suppressed: false,
     id: `w-tooltip-${++uid}`,
+    positionSeq: 0,
     cancelLeave: null,
     listeners: [],
   }
 
-  if (state.originalTitle !== null) el.removeAttribute('title')
+  if (state.options && state.originalTitle !== null) el.removeAttribute('title')
 
   const listeners: [string, EventListener][] = [
     [
@@ -367,7 +372,8 @@ function createState(el: HTMLElement, value: TooltipDirectiveValue): DirectiveSt
     [
       'keydown',
       (event) => {
-        if ((event as KeyboardEvent).key !== 'Escape' || !state.floating) return
+        if ((event as KeyboardEvent).key !== 'Escape') return
+        if (!state.floating && state.showTimer === undefined) return
         state.suppressed = true
         hideNow(el, state)
       },
@@ -390,14 +396,21 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
     const state = states.get(el)
     if (!state) return
 
+    const prevOptions = state.options
     state.options = isDisabled(binding.value) ? null : normalize(binding.value)
-
-    if (state.originalTitle !== null) el.removeAttribute('title')
 
     if (!state.options) {
       hideNow(el, state, true)
+      if (prevOptions !== null && state.originalTitle !== null) {
+        el.setAttribute('title', state.originalTitle)
+      }
       return
     }
+
+    if (prevOptions === null) {
+      state.originalTitle = el.getAttribute('title')
+    }
+    if (state.originalTitle !== null) el.removeAttribute('title')
 
     if (state.floating && state.contentEl) {
       state.contentEl.textContent = state.options.content
@@ -405,7 +418,15 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
       const theme = resolveTheme(el)
       if (theme) state.floating.setAttribute('data-theme', theme)
       else state.floating.removeAttribute('data-theme')
-      updatePosition(el, state)
+      const needsReposition =
+        !prevOptions ||
+        prevOptions.placement !== state.options.placement ||
+        prevOptions.offset !== state.options.offset ||
+        prevOptions.arrow !== state.options.arrow ||
+        prevOptions.content !== state.options.content
+      if (needsReposition) {
+        updatePosition(el, state)
+      }
     }
   },
   beforeUnmount(el) {
@@ -416,11 +437,12 @@ export const vTooltip: Directive<HTMLElement, TooltipDirectiveValue> = {
       el.removeEventListener(type, listener)
     }
     state.listeners = []
+    const hadOptions = state.options !== null
     state.options = null
 
     hideNow(el, state, true)
 
-    if (state.originalTitle !== null) {
+    if (hadOptions && state.originalTitle !== null) {
       el.setAttribute('title', state.originalTitle)
     }
 

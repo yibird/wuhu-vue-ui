@@ -65,13 +65,13 @@ function renderLink(
   })
   if (!safe) return label
   if (image) {
-    return `<img src="${escapeAttribute(safe)}" alt="${escapeAttribute(label)}"${
-      title ? ` title="${escapeAttribute(title)}"` : ''
+    return `<img src="${escapeAttribute(safe)}" alt="${escapeAttribute(decodeUrl(label))}"${
+      title ? ` title="${escapeAttribute(decodeUrl(title))}"` : ''
     } loading="lazy" />`
   }
 
   const external = /^https?:\/\//i.test(safe)
-  return `<a href="${escapeAttribute(safe)}"${title ? ` title="${escapeAttribute(title)}"` : ''}${
+  return `<a href="${escapeAttribute(safe)}"${title ? ` title="${escapeAttribute(decodeUrl(title))}"` : ''}${
     external ? ' target="_blank" rel="noopener noreferrer"' : ''
   }>${label}</a>`
 }
@@ -82,6 +82,7 @@ export function renderMarkdown(source: string, options: MarkdownRenderOptions = 
 }
 
 const MAX_BLOCK_DEPTH = 32
+const MAX_FENCE_HIGHLIGHT_CHARS = 100_000
 
 function renderBlocks(lines: string[], options: MarkdownRenderOptions, depth = 0): string {
   if (depth > MAX_BLOCK_DEPTH) {
@@ -99,7 +100,9 @@ function renderBlocks(lines: string[], options: MarkdownRenderOptions, depth = 0
       continue
     }
 
-    const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[ \t]*$/.exec(line)
+    const fence =
+      /^ {0,3}(`{3,})[ \t]*([^\s`]*)(?:[ \t]+[^`]*)?$/.exec(line) ??
+      /^ {0,3}(~{3,})[ \t]*([^\s]*).*$/.exec(line)
     if (fence) {
       const marker = fence[1] ?? '```'
       const character = marker[0] ?? '`'
@@ -118,10 +121,12 @@ function renderBlocks(lines: string[], options: MarkdownRenderOptions, depth = 0
         index += 1
       }
       const languageClass = language ? ` class="language-${escapeAttribute(language)}"` : ''
-      html += `<pre class="w-file-viewer__md-pre" tabindex="0"><code${languageClass}>${highlightCodeToHtml(
-        code.join('\n'),
-        language || 'plaintext',
-      )}</code></pre>\n`
+      const codeText = code.join('\n')
+      const highlighted =
+        codeText.length > MAX_FENCE_HIGHLIGHT_CHARS
+          ? escapeHtml(codeText)
+          : highlightCodeToHtml(codeText, language || 'plaintext')
+      html += `<pre class="w-file-viewer__md-pre" tabindex="0"><code${languageClass}>${highlighted}</code></pre>\n`
       continue
     }
 
@@ -346,23 +351,29 @@ function renderInline(source: string, options: MarkdownRenderOptions): string {
 
   let text = escapeHtml(source)
 
-  // Backslash escapes become protected literals.
-  text = text.replace(/\\([\\`*_{}[\]()#+\-.!~>|])/g, (_match, character: string) =>
-    store(escapeHtml(character)),
+  // Backslash escapes become protected literals (including escaped `>` -> `&gt;`).
+  text = text.replace(/\\([\\`*_{}[\]()#+\-.!~|]|&gt;)/g, (_match, character: string) =>
+    store(character),
   )
 
   // Code spans first so their contents are never interpreted.
   text = text.replace(/`([^`\n]+)`/g, (_match, code: string) => store(`<code>${code}</code>`))
 
-  // Images and links.
+  // Images and links (quotes are already HTML-escaped to `&quot;` / `&#39;`).
   text = text.replace(
-    /(!?)\[([^\]]*)\]\(\s*([^\s)]*)(?:\s+["']([^"']*)["'])?\s*\)/g,
-    (_match, bang: string, label: string, url: string, title: string | undefined) =>
-      store(renderLink(label, url, title, options, Boolean(bang))),
+    /(!?)\[([^\]]*)\]\(\s*([^\s)]*)(?:\s+(?:&quot;((?:(?!&quot;).)*)&quot;|&#39;((?:(?!&#39;).)*)&#39;))?\s*\)/g,
+    (
+      _match,
+      bang: string,
+      label: string,
+      url: string,
+      dqTitle: string | undefined,
+      sqTitle: string | undefined,
+    ) => store(renderLink(label, url, dqTitle ?? sqTitle, options, Boolean(bang))),
   )
 
-  // Autolinks.
-  text = text.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, (_match, url: string) =>
+  // Autolinks (allow `&amp;` entities inside query strings).
+  text = text.replace(/&lt;(https?:\/\/(?:[^\s&<]|&amp;)+)&gt;/g, (_match, url: string) =>
     store(renderLink(url, url, undefined, options, false)),
   )
 

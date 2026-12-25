@@ -743,4 +743,79 @@ describe('OrgTree', () => {
     expect(vm.translate.y).toBe(0)
     wrapper.unmount()
   })
+
+  it('ignores wheel events with deltaY === 0 without calling preventDefault', async () => {
+    const wrapper = mountTree()
+    const viewport = wrapper.get('.w-org-tree__viewport').element
+    const event = new WheelEvent('wheel', {
+      deltaX: 40,
+      deltaY: 0,
+      bubbles: true,
+      cancelable: true,
+    })
+
+    viewport.dispatchEvent(event)
+    await nextTick()
+
+    expect(event.defaultPrevented).toBe(false)
+    expect((wrapper.vm as unknown as OrgTreeInstance).scale).toBe(1)
+    expect(wrapper.emitted('zoom')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('ignores concurrent pointerdown and cancels node drag when node changes during beforeDragEnd', async () => {
+    let resolveBeforeDrag!: (allowed: boolean) => void
+    const beforeDragEnd = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveBeforeDrag = resolve
+        }),
+    )
+    const data = reactive<OrgTreeNode[]>([
+      { id: 'p', label: 'P' },
+      { id: 'q', label: 'Q' },
+    ])
+    const wrapper = mountTree({ data, nodeDraggable: true, beforeDragEnd })
+
+    firePointer(card(wrapper, 'q').element, 'pointerdown', {
+      clientX: 0,
+      clientY: 0,
+      pointerId: 1,
+    })
+    // Second pointerdown with another pointerId while gesture 1 is active must be ignored.
+    firePointer(card(wrapper, 'p').element, 'pointerdown', {
+      clientX: 50,
+      clientY: 50,
+      pointerId: 2,
+    })
+    firePointer(card(wrapper, 'p').element, 'pointermove', {
+      clientX: 12,
+      clientY: 12,
+      pointerId: 1,
+    })
+    firePointer(card(wrapper, 'p').element, 'pointerup', {
+      clientX: 12,
+      clientY: 12,
+      pointerId: 1,
+    })
+    await flushPromises()
+
+    expect(beforeDragEnd).toHaveBeenCalledTimes(1)
+    expect(wrapper.emitted('node-drag-start')).toHaveLength(1)
+
+    // Replace node 'q' with a different object sharing the same id before beforeDragEnd resolves.
+    data.splice(1, 1, { id: 'q', label: 'Q replaced' })
+    await nextTick()
+
+    resolveBeforeDrag(true)
+    await flushPromises()
+
+    expect(wrapper.emitted('node-drag-end')?.[0]?.[0]).toMatchObject({
+      canceled: true,
+      changed: false,
+    })
+    expect(data).toHaveLength(2)
+    expect(data[1]?.label).toBe('Q replaced')
+    wrapper.unmount()
+  })
 })

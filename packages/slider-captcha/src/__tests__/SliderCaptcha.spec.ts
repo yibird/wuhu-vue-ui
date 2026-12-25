@@ -196,6 +196,44 @@ describe('SliderCaptcha', () => {
     wrapper.unmount()
   })
 
+  it('resets failed state and offset when disabled mid-reset', async () => {
+    const wrapper = await mountCaptcha({ tolerance: 0, refreshOnFail: false })
+    const slider = wrapper.get('[role="slider"]')
+
+    await slider.trigger('keydown', { key: 'ArrowRight', shiftKey: true })
+    await slider.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.classes()).toContain('is-error')
+    expect(slider.attributes('aria-valuenow')).toBe('10')
+    expect(slider.attributes('aria-valuetext')).toBe('验证失败，请重试')
+
+    await wrapper.setProps({ disabled: true })
+    expect(wrapper.classes()).not.toContain('is-error')
+    expect(slider.attributes('aria-valuenow')).toBe('0')
+    expect(slider.attributes('aria-valuetext')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('ignores non-primary mouse button pointerdown events', async () => {
+    const wrapper = await mountCaptcha({ tolerance: 9999 })
+    const slider = wrapper.get('[role="slider"]')
+
+    const event = new MouseEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+      clientX: 10,
+    })
+    Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+    slider.element.dispatchEvent(event)
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 90 }))
+    window.dispatchEvent(new MouseEvent('pointerup'))
+    await nextTick()
+
+    expect(slider.attributes('aria-valuenow')).toBe('0')
+    expect(wrapper.emitted('success')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('applies semantic classes and styles to internal parts', async () => {
     const wrapper = await mountCaptcha({
       classes: {

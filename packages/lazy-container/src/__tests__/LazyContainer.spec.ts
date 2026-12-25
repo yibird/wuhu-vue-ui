@@ -150,4 +150,25 @@ describe('LazyContainer', () => {
     expect(observerInstance!.disconnect).toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('captures a transient intersection batch when once is true', async () => {
+    const wrapper = mount(LazyContainer, {
+      props: { once: true },
+      slots: { default: '<div class="loaded">Loaded</div>' },
+    })
+
+    callback?.(
+      [
+        { isIntersecting: true } as IntersectionObserverEntry,
+        { isIntersecting: false } as IntersectionObserverEntry,
+      ],
+      observerInstance as unknown as IntersectionObserver,
+    )
+    await nextTick()
+
+    expect(wrapper.find('.loaded').exists()).toBe(true)
+    expect(wrapper.emitted('enter')).toHaveLength(1)
+    expect(observerInstance!.disconnect).toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })

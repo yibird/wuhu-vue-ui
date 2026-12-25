@@ -72,4 +72,19 @@ describe('Markdown renderer', () => {
     expect(html).toContain('<code>code</code>')
     expect(html).toContain('https://example.com')
   })
+
+  it('handles link titles without double-escaping, fence metadata, escaped > and query autolinks', () => {
+    const img = renderMarkdown('![A & B](pic.png "1 & 2")')
+    expect(img).toContain('alt="A &amp; B"')
+    expect(img).toContain('title="1 &amp; 2"')
+    expect(img).not.toContain('&amp;amp;')
+
+    const fenced = renderMarkdown('```ts title="demo.ts"\nconst x = 1\n```')
+    expect(fenced).toContain('class="language-ts"')
+    expect(fenced).toContain('const')
+
+    const escaped = renderMarkdown('a \\> b <https://example.com?a=1&b=2>')
+    expect(escaped).toContain('a &gt; b')
+    expect(escaped).toContain('href="https://example.com?a=1&amp;b=2"')
+  })
 })

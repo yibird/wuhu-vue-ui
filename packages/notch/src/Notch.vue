@@ -469,6 +469,7 @@ function handleDocumentPointerDown(event: PointerEvent) {
 }
 
 function handleDocumentKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing) return
   if (event.key === 'Escape' && openId.value !== null) {
     event.preventDefault()
     close()
@@ -593,7 +594,7 @@ defineExpose<NotchExpose>({
               :style="props.styles?.trigger"
               aria-haspopup="listbox"
               :aria-expanded="openId === item.id"
-              :aria-label="item.label"
+              :aria-label="showValue(item) ? undefined : item.label"
               @click="toggleGroup(item, $event)"
             >
               <span v-if="item.icon" class="w-notch__icon" aria-hidden="true">

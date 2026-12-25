@@ -101,7 +101,7 @@ function toggle() {
           :style="ctx.styles.value?.label"
         >
           <slot name="node" :node="node" :depth="depth" :expanded="expanded" :toggle="toggle">
-            {{ label }}
+            <span class="w-org-tree__label-text">{{ label }}</span>
           </slot>
         </span>
       </div>
@@ -129,7 +129,7 @@ function toggle() {
             :aria-label="toggleLabel"
             :aria-expanded="expanded"
             :disabled="isDisabled"
-            @pointerdown.stop
+            @pointerdown.stop.prevent
             @click.stop="toggle"
           >
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">

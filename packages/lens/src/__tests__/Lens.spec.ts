@@ -103,8 +103,14 @@ describe('Lens', () => {
 
     expect(wrapper.classes()).toContain('is-active')
     expect(wrapper.classes()).toContain('is-hovering')
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('100px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('100px')
+    const layerEl = wrapper.get('.w-lens__layer').element as HTMLElement
+    const ringEl = wrapper.get('.w-lens__ring').element as HTMLElement
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('100px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('100px')
+    expect(ringEl.style.getPropertyValue('--w-lens-x')).toBe('100px')
+    expect(ringEl.style.getPropertyValue('--w-lens-y')).toBe('100px')
+    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('')
+    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('')
     expect(rootEl.style.getPropertyValue('--w-lens-size')).toBe('200px')
     expect(rootEl.style.getPropertyValue('--w-lens-zoom')).toBe('2')
     expect(rootEl.style.getPropertyValue('--w-lens-duration')).toBe('0.25s')
@@ -116,8 +122,8 @@ describe('Lens', () => {
     dispatchPointer(rootEl, 'pointermove', { clientX: 900, clientY: -40 })
     await nextTick()
 
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('400px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('0px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('400px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('0px')
     expect(wrapper.emitted('move')?.at(-1)).toEqual([{ x: 400, y: 0 }])
     expect(wrapper.emitted('update:position')?.at(-1)).toEqual([{ x: 400, y: 0 }])
 
@@ -145,22 +151,23 @@ describe('Lens', () => {
     const rootEl = wrapper.element as HTMLElement
     mockBoundingRect(rootEl, { left: 0, top: 0, width: 500, height: 400 })
 
+    const layerEl = wrapper.get('.w-lens__layer').element as HTMLElement
     expect(wrapper.classes()).toContain('is-active')
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('260px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('150px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('260px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('150px')
 
     dispatchPointer(rootEl, 'pointerenter', { clientX: 80, clientY: 90 })
     await nextTick()
 
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('80px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('90px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('80px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('90px')
 
     dispatchPointer(rootEl, 'pointerleave')
     await nextTick()
 
     expect(wrapper.classes()).toContain('is-active')
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('260px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('150px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('260px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('150px')
 
     wrapper.unmount()
   })
@@ -179,23 +186,24 @@ describe('Lens', () => {
     const rootEl = wrapper.element as HTMLElement
     mockBoundingRect(rootEl, { left: 0, top: 0, width: 400, height: 300 })
 
+    const layerEl = wrapper.get('.w-lens__layer').element as HTMLElement
     expect(wrapper.classes()).toContain('is-active')
     expect(wrapper.classes()).toContain('is-static')
     expect(wrapper.attributes('tabindex')).toBeUndefined()
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('180px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('120px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('180px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('120px')
 
     dispatchPointer(rootEl, 'pointerenter', { clientX: 50, clientY: 50 })
     dispatchPointer(rootEl, 'pointermove', { clientX: 60, clientY: 70 })
     await nextTick()
 
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('180px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('120px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('180px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('120px')
     expect(wrapper.emitted('enter')).toBeUndefined()
 
     await wrapper.setProps({ position: { x: 240, y: 210 } })
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('240px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('210px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('240px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('210px')
 
     wrapper.unmount()
   })
@@ -218,18 +226,20 @@ describe('Lens', () => {
     dispatchPointer(rootEl, 'pointerenter', { clientX: 120, clientY: 140 })
     await nextTick()
 
-    // Controlled false keeps visual state inactive until parent updates prop
+    // Controlled false keeps visual state inactive and suppresses enter until parent updates prop
     expect(wrapper.emitted('update:hovering')).toEqual([[true]])
     expect(wrapper.classes()).not.toContain('is-active')
+    expect(wrapper.emitted('enter')).toBeUndefined()
 
     // Subsequent pointermove while still inside should not spam update:hovering or enter
     dispatchPointer(rootEl, 'pointermove', { clientX: 160, clientY: 160 })
     await nextTick()
     expect(wrapper.emitted('update:hovering')).toEqual([[true]])
-    expect(wrapper.emitted('enter')).toHaveLength(1)
+    expect(wrapper.emitted('enter')).toBeUndefined()
 
     await wrapper.setProps({ hovering: true })
     expect(wrapper.classes()).toContain('is-active')
+    expect(wrapper.emitted('enter')).toHaveLength(1)
 
     wrapper.unmount()
   })
@@ -248,19 +258,20 @@ describe('Lens', () => {
     const rootEl = wrapper.element as HTMLElement
     mockBoundingRect(rootEl, { left: 0, top: 0, width: 400, height: 300 })
 
+    const layerEl = wrapper.get('.w-lens__layer').element as HTMLElement
     // Enter activates lens centered in container
     await wrapper.trigger('keydown', { key: 'Enter' })
     expect(wrapper.classes()).toContain('is-active')
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('200px')
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('150px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('200px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('150px')
 
     // ArrowRight moves by keyboardStep
     await wrapper.trigger('keydown', { key: 'ArrowRight' })
-    expect(rootEl.style.getPropertyValue('--w-lens-x')).toBe('210px')
+    expect(layerEl.style.getPropertyValue('--w-lens-x')).toBe('210px')
 
     // Shift + ArrowUp moves by 4 * keyboardStep
     await wrapper.trigger('keydown', { key: 'ArrowUp', shiftKey: true })
-    expect(rootEl.style.getPropertyValue('--w-lens-y')).toBe('110px')
+    expect(layerEl.style.getPropertyValue('--w-lens-y')).toBe('110px')
 
     // Keydown originating on nested interactive control is ignored
     await wrapper.get('.inner-btn').trigger('keydown', { key: 'Escape' })

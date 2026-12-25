@@ -173,8 +173,16 @@ export function useCommandNavigation(options: UseCommandNavigationOptions) {
     options.slidingHighlight()?.clear()
   }
 
-  watch(options.enabledItems, () => {
+  watch(options.enabledItems, (_next, prev) => {
     if (highlightIndex.value === null) return
+    const prevKey = prev?.[highlightIndex.value]?.key
+    if (prevKey !== undefined) {
+      const preservedIndex = enabledIndexByKey.value.get(prevKey)
+      if (preservedIndex !== undefined) {
+        highlightIndex.value = preservedIndex
+        return
+      }
+    }
     setHighlightIndex(selectedIndex.value)
   })
 

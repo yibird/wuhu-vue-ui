@@ -4,6 +4,7 @@ import { formatBytes } from '../core/format'
 import { formatFileViewerMessage } from '../i18n'
 import { defaultCapabilities } from '../core/capabilities'
 import type { FileViewerRendererProps } from '../types'
+import Icon from '../components/Icon.vue'
 import CodeBlock from './CodeBlock.vue'
 import { useCopy } from '@wuhu-vue-ui/core'
 import { vTooltip } from '@wuhu-vue-ui/tooltip'
@@ -55,15 +56,25 @@ onMounted(load)
 <template>
   <div class="w-file-viewer__html">
     <div class="w-file-viewer__renderer-toolbar">
-      <div class="w-file-viewer__segmented" role="group">
+      <div
+        class="w-file-viewer__segmented"
+        role="group"
+        :aria-label="`${messages.renderers.html.preview} / ${messages.renderers.html.source}`"
+      >
         <button
           type="button"
           :class="{ 'is-active': view === 'preview' }"
+          :aria-pressed="view === 'preview'"
           @click="view = 'preview'"
         >
           {{ messages.renderers.html.preview }}
         </button>
-        <button type="button" :class="{ 'is-active': view === 'source' }" @click="view = 'source'">
+        <button
+          type="button"
+          :class="{ 'is-active': view === 'source' }"
+          :aria-pressed="view === 'source'"
+          @click="view = 'source'"
+        >
           {{ messages.renderers.html.source }}
         </button>
       </div>
@@ -75,31 +86,7 @@ onMounted(load)
           :aria-label="copied ? messages.renderers.html.copied : messages.renderers.html.copy"
           @click="copy(source)"
         >
-          <svg v-if="copied" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path
-              d="m4 10 4 4 8-8"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <svg v-else viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <rect
-              x="7"
-              y="7"
-              width="9"
-              height="9"
-              rx="1.5"
-              stroke="currentColor"
-              stroke-width="1.5"
-            />
-            <path
-              d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-7A1.5 1.5 0 0 0 3 5.5v7A1.5 1.5 0 0 0 4.5 14H6"
-              stroke="currentColor"
-              stroke-width="1.5"
-            />
-          </svg>
+          <Icon :name="copied ? 'check' : 'copy'" />
         </button>
       </div>
     </div>
@@ -130,7 +117,7 @@ onMounted(load)
         :title="messages.renderers.html.preview"
         :srcdoc="source"
       />
-      <div v-else class="w-file-viewer__code-shell" tabindex="0">
+      <div v-else class="w-file-viewer__code-shell w-file-viewer__scroll" tabindex="0">
         <CodeBlock :code="source" language="html" :line-numbers="true" :wrap="true" />
       </div>
     </template>

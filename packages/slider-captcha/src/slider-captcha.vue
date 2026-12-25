@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { usePointerDrag, useTimeoutFn } from '@wuhu-vue-ui/core'
+import { clamp, usePointerDrag, useTimeoutFn } from '@wuhu-vue-ui/core'
 import {
   computed,
   nextTick,
@@ -127,10 +127,9 @@ const statusText = computed(() => {
   if (failed.value) return props.failText
   return props.text ?? defaultText.value
 })
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value))
-}
+const ariaValueText = computed(() =>
+  loading.value || solved.value || failed.value ? statusText.value : undefined,
+)
 
 const resetTimeout = useTimeoutFn(() => {
   if (!mounted) return
@@ -428,6 +427,7 @@ function verify(): boolean {
 
 function handlePointerDown(event: PointerEvent) {
   if (
+    (event.pointerType === 'mouse' && event.button !== 0) ||
     dragging.value ||
     props.disabled ||
     loading.value ||
@@ -562,9 +562,13 @@ watch(
   (disabled) => {
     if (!disabled) return
     clearResetTimer()
-    if (!dragging.value) return
-    drag.stop()
-    dragging.value = false
+    if (dragging.value) {
+      drag.stop()
+      dragging.value = false
+    } else if (!failed.value) {
+      return
+    }
+    failed.value = false
     offset.value = 0
     startedAt = 0
   },
@@ -704,7 +708,7 @@ defineExpose({
         aria-valuemin="0"
         :aria-valuemax="maxOffset"
         :aria-valuenow="handleOffset"
-        :aria-valuetext="statusText"
+        :aria-valuetext="ariaValueText"
         :aria-disabled="disabled || loading || solved || failed || undefined"
         @pointerdown="handlePointerDown"
         @keydown="handleKeydown"

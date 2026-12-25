@@ -1,5 +1,5 @@
 import { config, flushPromises, mount } from '@vue/test-utils'
-import { h, isReadonly, nextTick } from 'vue'
+import { KeepAlive, defineComponent, h, isReadonly, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import Loading from '../Loading.vue'
 import { createLoading, destroyAllLoadings, destroyLoading } from '../hooks/createLoading'
@@ -240,6 +240,43 @@ describe('Loading', () => {
     expect(wrapper.emitted('update:open')?.[0]).toEqual([false])
     wrapper.unmount()
   })
+
+  it('releases and restores body scroll lock across KeepAlive deactivation', async () => {
+    const show = ref(true)
+    const open = ref(true)
+    const CachedLoading = defineComponent({
+      setup() {
+        return () => h(Loading, { full: true, open: open.value })
+      },
+    })
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          return () => h(KeepAlive, () => (show.value ? h(CachedLoading) : null))
+        },
+      }),
+    )
+    await nextTick()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    show.value = false
+    await nextTick()
+    expect(document.body.style.overflow).toBe('')
+
+    // Prop updates while deactivated should not re-lock scroll.
+    open.value = false
+    await nextTick()
+    open.value = true
+    await nextTick()
+    expect(document.body.style.overflow).toBe('')
+
+    show.value = true
+    await nextTick()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    wrapper.unmount()
+    expect(document.body.style.overflow).toBe('')
+  })
 })
 
 describe('useLoading', () => {
@@ -369,5 +406,55 @@ describe('imperative loading', () => {
     destroyLoading(second.id)
     await flushPromises()
     expect(document.body.querySelectorAll('.w-loading')).toHaveLength(0)
+  })
+
+  it('cleans up container when app.mount throws', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+      expect(() =>
+        createLoading({
+          slots: {
+            default: () => {
+              throw new Error('mount boom')
+            },
+          },
+        }),
+      ).toThrow('mount boom')
+
+      expect(document.body.querySelector('[data-w-loading]')).toBeNull()
+      expect(document.body.querySelector('.w-loading')).toBeNull()
+    } finally {
+      warnSpy.mockRestore()
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('traps focus inside fullscreen overlay and restores previous focus on close', async () => {
+    const trigger = document.createElement('button')
+    trigger.textContent = 'Trigger'
+    document.body.appendChild(trigger)
+    trigger.focus()
+
+    const wrapper = mount(Loading, {
+      props: { full: true, open: true },
+      attachTo: document.body,
+    })
+    await nextTick()
+
+    const overlay = document.body.querySelector<HTMLElement>('.w-loading--full')!
+    expect(document.activeElement).toBe(overlay)
+
+    // Tab stays trapped inside the fullscreen overlay.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    expect(document.activeElement).toBe(overlay)
+
+    await wrapper.setProps({ open: false })
+    await nextTick()
+    expect(document.activeElement).toBe(trigger)
+
+    wrapper.unmount()
+    trigger.remove()
   })
 })

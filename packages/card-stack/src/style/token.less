@@ -21,7 +21,7 @@
   --w-card-stack-easing: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-[data-theme='dark'] .w-card-stack {
+[data-theme='dark'] .w-card-stack:not([data-theme='light']):not([data-theme='light'] *) {
   .w-card-stack-dark-tokens();
 }
 

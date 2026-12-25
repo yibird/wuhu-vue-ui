@@ -36,7 +36,29 @@ const overflowed = ref(false)
 const tooltipVisible = ref(false)
 const measuredText = ref('')
 
+const INLINE_CONTENT_TAGS = new Set([
+  'a',
+  'button',
+  'em',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'label',
+  'p',
+  'small',
+  'span',
+  'strong',
+])
+
+const contentTag = computed(() =>
+  INLINE_CONTENT_TAGS.has(props.tag.toLowerCase()) ? 'span' : 'div',
+)
+
 let observer: ResizeObserver | undefined
+let observedElement: HTMLElement | null = null
 let measurePending = false
 let unmounted = false
 
@@ -156,23 +178,29 @@ watch(showTooltip, (value) => {
   if (!value) hideTooltip()
 })
 
-function observeContent(element: HTMLElement | null) {
+function observeContent(element: HTMLElement | null): boolean {
+  if (element === observedElement) return false
   observer?.disconnect()
   observer = undefined
+  observedElement = element
   if (typeof ResizeObserver !== 'undefined' && element) {
     observer = new ResizeObserver(scheduleMeasure)
     observer.observe(element)
   }
+  return true
 }
 
-watch(contentRef, (element) => {
-  observeContent(element)
-  if (element) scheduleMeasure()
-})
+function syncContentElement(element: HTMLElement | null) {
+  if (unmounted) return
+  if (observeContent(element) && element) {
+    measureOverflow()
+  }
+}
+
+watch(contentRef, syncContentElement, { flush: 'post' })
 
 onMounted(() => {
-  observeContent(contentRef.value)
-  measureOverflow()
+  syncContentElement(contentRef.value)
 })
 
 onUpdated(() => {
@@ -185,12 +213,14 @@ onBeforeUnmount(() => {
   unmounted = true
   observer?.disconnect()
   observer = undefined
+  observedElement = null
 })
 </script>
 
 <template>
   <component :is="tag" class="w-ellipsis" :class="rootClasses">
-    <div
+    <component
+      :is="contentTag"
       ref="contentRef"
       class="w-ellipsis__content"
       :class="contentClasses"
@@ -202,7 +232,7 @@ onBeforeUnmount(() => {
       @focusout="handleFocusOut"
     >
       <slot>{{ contentText }}</slot>
-    </div>
+    </component>
 
     <button
       v-if="showAction"

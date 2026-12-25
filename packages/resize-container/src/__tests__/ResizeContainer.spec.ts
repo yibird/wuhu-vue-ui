@@ -230,4 +230,84 @@ describe('ResizeContainer', () => {
 
     wrapper.unmount()
   })
+
+  it('computes content-box contentRect for border-box fallback measurements', async () => {
+    const wrapper = mount(ResizeContainer, {
+      props: { box: 'border-box', immediate: false },
+      attrs: { style: 'padding: 10px 20px; border: 5px solid transparent' },
+    })
+    const element = wrapper.element as HTMLElement
+    element.getBoundingClientRect = () =>
+      ({
+        width: 200,
+        height: 100,
+        top: 0,
+        left: 0,
+        right: 200,
+        bottom: 100,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect
+
+    const vm = wrapper.vm as unknown as { getSize: () => void }
+    vm.getSize()
+    await nextTick()
+
+    const payload = wrapper.emitted('resize')?.[0]?.[0] as {
+      width: number
+      height: number
+      contentRect: DOMRectReadOnly
+    }
+    expect(payload.width).toBe(200)
+    expect(payload.height).toBe(100)
+    expect(payload.contentRect.width).toBe(150)
+    expect(payload.contentRect.height).toBe(70)
+    wrapper.unmount()
+  })
+
+  it('only treats trailing !important as a CSS priority marker', async () => {
+    const wrapper = mount(ResizeContainer, {
+      props: { immediate: false },
+      attrs: { style: { '--w-note': '!important note', width: '120px !important' } },
+    })
+    await nextTick()
+
+    const element = wrapper.element as HTMLElement
+    expect(element.style.getPropertyValue('--w-note')).toBe('!important note')
+    expect(element.style.getPropertyPriority('--w-note')).toBe('')
+    expect(element.style.getPropertyValue('width')).toBe('120px')
+    expect(element.style.getPropertyPriority('width')).toBe('important')
+    wrapper.unmount()
+  })
+
+  it('respects immediate toggled to false before box changes', async () => {
+    const wrapper = mount(ResizeContainer, {
+      props: { immediate: true, box: 'content-box' },
+    })
+    await nextTick()
+    expect(wrapper.emitted('resize')).toHaveLength(1)
+
+    await wrapper.setProps({ immediate: false })
+    await wrapper.setProps({ box: 'border-box' })
+    await nextTick()
+
+    expect(wrapper.emitted('resize')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('keeps imperative inline styles written synchronously after mount', async () => {
+    const wrapper = mount(ResizeContainer, {
+      props: { immediate: false },
+      attrs: { style: { width: '200px' } },
+    })
+    const element = wrapper.element as HTMLElement
+    element.style.height = '123px'
+    await nextTick()
+    await nextTick()
+
+    expect(element.style.width).toBe('200px')
+    expect(element.style.height).toBe('123px')
+    wrapper.unmount()
+  })
 })

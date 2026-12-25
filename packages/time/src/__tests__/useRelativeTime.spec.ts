@@ -1,5 +1,6 @@
 import { effectScope, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { subscribeTick } from '../tick'
 import { useRelativeTime } from '../useRelativeTime'
 
 const base = new Date(2026, 9, 19, 12, 0, 0)
@@ -154,5 +155,20 @@ describe('useRelativeTime', () => {
     expect(onRefresh).not.toHaveBeenCalled()
 
     scope.stop()
+  })
+
+  it('ignores repeated calls to a stale unsubscribe after re-subscribing', () => {
+    const listener = vi.fn()
+    const firstUnsub = subscribeTick(500, listener)
+    firstUnsub()
+
+    const secondUnsub = subscribeTick(500, listener)
+    firstUnsub()
+
+    vi.advanceTimersByTime(500)
+    expect(listener).toHaveBeenCalledOnce()
+
+    secondUnsub()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

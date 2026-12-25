@@ -54,11 +54,11 @@ const attrsWithoutStyle = computed(() => {
 })
 
 // SSR cannot run `applyDeclaredStyle`, so keep the style attribute in the
-// server-rendered markup. On the client the first render also keeps it so the
-// element never paints unstyled; after mount the style is managed imperatively.
-const hasMounted = ref(false)
+// server-rendered markup. On the client, omit `style` from vnode attrs and
+// apply it imperatively in `onMounted` before paint so Vue never wipes
+// runtime-written inline styles on a post-mount re-render.
 const attrsForRender = computed(() =>
-  typeof window === 'undefined' || !hasMounted.value ? attrs : attrsWithoutStyle.value,
+  typeof window === 'undefined' ? attrs : attrsWithoutStyle.value,
 )
 
 /**
@@ -110,17 +110,26 @@ const UNITLESS_PROPERTIES = new Set([
   'border-image-slice',
   'border-image-width',
   'column-count',
+  'fill-opacity',
   'flex',
   'flex-grow',
   'flex-shrink',
+  'flood-opacity',
   'font-weight',
   'grid-column',
+  'grid-column-end',
+  'grid-column-start',
   'grid-row',
+  'grid-row-end',
+  'grid-row-start',
   'line-height',
   'opacity',
   'order',
   'orphans',
   'scale',
+  'stop-opacity',
+  'stroke-miterlimit',
+  'stroke-opacity',
   'tab-size',
   'widows',
   'z-index',
@@ -160,12 +169,13 @@ function readDeclaredStyleValues(value: unknown): Record<string, string> {
   return {}
 }
 
+const IMPORTANT_PATTERN = /\s*!important\s*$/i
+
 function setStyleValue(element: HTMLElement, key: string, value: string) {
-  const importantIndex = value.toLowerCase().indexOf('!important')
   const property = key.startsWith('--') ? key : hyphenate(key)
 
-  if (importantIndex >= 0) {
-    element.style.setProperty(property, value.slice(0, importantIndex).trim(), 'important')
+  if (IMPORTANT_PATTERN.test(value)) {
+    element.style.setProperty(property, value.replace(IMPORTANT_PATTERN, '').trim(), 'important')
     return
   }
 
@@ -179,6 +189,8 @@ function removeStyleValue(element: HTMLElement, key: string) {
 
 function applyDeclaredStyle() {
   if (attrs.style == null && !hasDeclaredStyle) return
+  const element = rootRef.value
+  if (!element) return
   const nextValues = readDeclaredStyleValues(attrs.style)
   const previous = declaredStyleValues
 
@@ -194,8 +206,6 @@ function applyDeclaredStyle() {
 
   declaredStyleValues = nextValues
   hasDeclaredStyle = Object.keys(nextValues).length > 0
-  const element = rootRef.value
-  if (!element) return
 
   for (const key in previous) {
     if (!(key in nextValues)) removeStyleValue(element, key)
@@ -229,12 +239,35 @@ function createContentRect(widthValue: number, heightValue: number): DOMRectRead
   } as DOMRectReadOnly
 }
 
+function measureContentRect(element: HTMLElement): DOMRectReadOnly {
+  const rect = element.getBoundingClientRect()
+  if (typeof getComputedStyle !== 'function') return createContentRect(rect.width, rect.height)
+  const style = getComputedStyle(element)
+  const horizontalInset =
+    (Number.parseFloat(style.paddingLeft) || 0) +
+    (Number.parseFloat(style.paddingRight) || 0) +
+    (Number.parseFloat(style.borderLeftWidth) || 0) +
+    (Number.parseFloat(style.borderRightWidth) || 0)
+  const verticalInset =
+    (Number.parseFloat(style.paddingTop) || 0) +
+    (Number.parseFloat(style.paddingBottom) || 0) +
+    (Number.parseFloat(style.borderTopWidth) || 0) +
+    (Number.parseFloat(style.borderBottomWidth) || 0)
+  return createContentRect(
+    Math.max(0, rect.width - horizontalInset),
+    Math.max(0, rect.height - verticalInset),
+  )
+}
+
 function createPayload(
   record: ResizeObserverEntry | null,
   measuredSize: { width: number; height: number },
 ): ResizeContainerResizeEvent {
   const contentRect =
-    record?.contentRect ?? createContentRect(measuredSize.width, measuredSize.height)
+    record?.contentRect ??
+    (props.box !== 'content-box' && rootRef.value
+      ? measureContentRect(rootRef.value)
+      : createContentRect(measuredSize.width, measuredSize.height))
 
   return {
     ...measuredSize,
@@ -247,12 +280,11 @@ function createPayload(
 }
 
 let lastPayload: ResizeContainerResizeEvent | null = null
-const initialImmediate = props.immediate
 
 const { width, height, entry, start, stop, measure } = useResize(rootRef, {
   box: () => props.box,
   debounce: () => props.debounce,
-  immediate: initialImmediate,
+  immediate: false,
   onResize: (measuredSize, record) => {
     if (!rootRef.value) return
 
@@ -273,7 +305,7 @@ watch(
   (value) => {
     if (value) {
       nextTick(() => {
-        measure()
+        if (props.immediate) measure()
       })
     }
   },
@@ -282,20 +314,17 @@ watch(
 watch(
   () => props.box,
   () => {
-    if (props.immediate && !initialImmediate) {
+    if (props.immediate) {
       nextTick(() => {
-        measure()
+        if (props.immediate) measure()
       })
     }
   },
 )
 
 onMounted(() => {
-  // Let the first client render keep the declared style (no FOUC flash), then
-  // switch to imperative writes once that render has been patched. nextTick
-  // runs after the DOM update but before the browser paints.
-  hasMounted.value = true
-  nextTick(applyDeclaredStyle)
+  applyDeclaredStyle()
+  if (props.immediate) measure()
 })
 
 onBeforeUnmount(() => {

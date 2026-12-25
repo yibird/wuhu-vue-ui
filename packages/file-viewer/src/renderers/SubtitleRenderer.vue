@@ -62,7 +62,7 @@ onMounted(load)
     <div v-if="loaded && cues.length === 0" class="w-file-viewer__placeholder is-compact">
       <p>{{ messages.renderers.subtitle.empty }}</p>
     </div>
-    <ol v-else class="w-file-viewer__subtitle-list">
+    <ol v-else class="w-file-viewer__subtitle-list w-file-viewer__scroll">
       <li v-for="cue in cues" :key="cue.index" class="w-file-viewer__subtitle-cue">
         <span class="w-file-viewer__subtitle-time">{{ cue.start }} → {{ cue.end }}</span>
         <p>{{ cue.text }}</p>

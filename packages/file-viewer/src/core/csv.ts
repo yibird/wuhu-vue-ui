@@ -1,12 +1,16 @@
 export interface CsvParseOptions {
   delimiter?: string
   maxRows?: number
+  /** Character offset in the source (after BOM / `sep=` handling) to resume parsing from. */
+  startOffset?: number
 }
 
 export interface CsvParseResult {
   rows: string[][]
   delimiter: string
   truncated: boolean
+  /** Character offset where parsing stopped when truncated. */
+  nextOffset?: number
 }
 
 const CANDIDATES = [',', '\t', ';', '|']
@@ -63,21 +67,41 @@ export function detectCsvDelimiter(source: string): string {
 }
 
 export function parseCsv(source: string, options: CsvParseOptions = {}): CsvParseResult {
-  let text = source.replace(/^\uFEFF/, '')
+  const startOffset = options.startOffset ?? 0
+  let offsetShift = 0
+  let text = source
+  if (startOffset === 0 && text.charCodeAt(0) === 0xfeff) {
+    text = text.slice(1)
+    offsetShift += 1
+  }
   let delimiter = options.delimiter ?? ''
 
   if (!delimiter) {
     delimiter = detectCsvDelimiter(text)
-    const declared = /^sep=(.)\r?\n/i.exec(text)
-    if (declared) text = text.slice(declared[0].length)
+    if (startOffset === 0) {
+      const declared = /^sep=(.)\r?\n/i.exec(text)
+      if (declared) {
+        text = text.slice(declared[0].length)
+        offsetShift += declared[0].length
+      }
+    }
   }
 
   const maxRows = options.maxRows ?? Number.POSITIVE_INFINITY
+  if (maxRows <= 0) {
+    return {
+      rows: [],
+      delimiter,
+      truncated: startOffset < source.length,
+      nextOffset: startOffset,
+    }
+  }
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''
   let quoted = false
   let truncated = false
+  let nextOffset = text.length
 
   const finishRow = (): boolean => {
     row.push(cell)
@@ -87,7 +111,7 @@ export function parseCsv(source: string, options: CsvParseOptions = {}): CsvPars
     return rows.length < maxRows
   }
 
-  for (let index = 0; index < text.length; index += 1) {
+  for (let index = startOffset; index < text.length; index += 1) {
     const character = text[index]
 
     if (quoted) {
@@ -104,7 +128,7 @@ export function parseCsv(source: string, options: CsvParseOptions = {}): CsvPars
       continue
     }
 
-    if (character === '"') {
+    if (character === '"' && cell.length === 0) {
       quoted = true
       continue
     }
@@ -118,7 +142,8 @@ export function parseCsv(source: string, options: CsvParseOptions = {}): CsvPars
     if (character === '\n' || character === '\r') {
       if (character === '\r' && text[index + 1] === '\n') index += 1
       if (!finishRow()) {
-        truncated = index + 1 < text.length
+        nextOffset = index + 1
+        truncated = nextOffset < text.length
         break
       }
       continue
@@ -130,7 +155,8 @@ export function parseCsv(source: string, options: CsvParseOptions = {}): CsvPars
   if (!truncated && (cell.length > 0 || row.length > 0)) {
     row.push(cell)
     rows.push(row)
+    nextOffset = text.length
   }
 
-  return { rows, delimiter, truncated }
+  return { rows, delimiter, truncated, nextOffset: nextOffset + offsetShift }
 }

@@ -1,4 +1,4 @@
-import { clamp } from '@wuhu-vue-ui/core'
+import { clamp, useRaf } from '@wuhu-vue-ui/core'
 import {
   computed,
   nextTick,
@@ -66,6 +66,19 @@ export function useOrgTreeViewport(
   let panBounds: CachedPanBounds | null = null
   let zoomTimer: ReturnType<typeof setTimeout> | null = null
   let animateTimer: ReturnType<typeof setTimeout> | null = null
+  let pendingWheel: { factor: number; clientX: number; clientY: number } | null = null
+  let wheelCoalescing = false
+
+  const wheelRaf = useRaf(() => {
+    if (pendingWheel) {
+      const { factor, clientX, clientY } = pendingWheel
+      pendingWheel = null
+      zoomAt(scale.value * factor, clientX, clientY)
+      wheelRaf.schedule()
+      return
+    }
+    wheelCoalescing = false
+  })
 
   function clearAnimation() {
     isAnimating.value = false
@@ -86,7 +99,7 @@ export function useOrgTreeViewport(
   }
 
   function handleCanvasTransitionEnd(event: TransitionEvent) {
-    if (event.propertyName === 'transform') clearAnimation()
+    if (event.target === canvasRef.value && event.propertyName === 'transform') clearAnimation()
   }
 
   function markZooming() {
@@ -99,6 +112,9 @@ export function useOrgTreeViewport(
   }
 
   onScopeDispose(() => {
+    wheelRaf.cancel()
+    pendingWheel = null
+    wheelCoalescing = false
     clearAnimation()
     if (zoomTimer !== null) {
       clearTimeout(zoomTimer)
@@ -247,8 +263,24 @@ export function useOrgTreeViewport(
   function handleWheel(event: WheelEvent) {
     if (!props.scalable || props.disabled || props.wheelZoom === 'none') return
     if (props.wheelZoom === 'ctrl' && !(event.ctrlKey || event.metaKey)) return
+    if (event.deltaY === 0) return
     event.preventDefault()
-    zoomAt(scale.value * (event.deltaY < 0 ? 1.12 : 1 / 1.12), event.clientX, event.clientY)
+
+    const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12
+    if (typeof requestAnimationFrame !== 'function' || !wheelCoalescing) {
+      zoomAt(scale.value * factor, event.clientX, event.clientY)
+      if (typeof requestAnimationFrame === 'function') {
+        wheelCoalescing = true
+        wheelRaf.schedule()
+      }
+      return
+    }
+
+    pendingWheel = {
+      factor: (pendingWheel?.factor ?? 1) * factor,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    }
   }
 
   async function scrollToNode(id: OrgTreeId) {
@@ -281,6 +313,7 @@ export function useOrgTreeViewport(
     const card = index.getCardElement(key)
     if (!card) return
 
+    clearAnimation()
     const viewportRect = viewport.getBoundingClientRect()
     const cardRect = card.getBoundingClientRect()
     triggerViewTransition()
@@ -310,6 +343,7 @@ export function useOrgTreeViewport(
     canvasStyle,
     beginPan,
     endPan,
+    clearAnimation,
     setTranslation,
     zoomIn,
     zoomOut,

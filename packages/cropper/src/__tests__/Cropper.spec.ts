@@ -191,7 +191,7 @@ describe('Cropper', () => {
     wrapper.unmount()
   })
 
-  it('resets the selection when initialCoverage changes', async () => {
+  it('updates initialCoverage without a redundant $reset and ignores invalid values', async () => {
     const wrapper = mount(Cropper, {
       props: { src: '/photo.jpg', initialCoverage: 0.5 },
     })
@@ -201,7 +201,10 @@ describe('Cropper', () => {
     await wrapper.setProps({ initialCoverage: 0.8 })
 
     expect(mocks.selection.initialCoverage).toBe(0.8)
-    expect(mocks.selection.$reset).toHaveBeenCalledTimes(1)
+    expect(mocks.selection.$reset).not.toHaveBeenCalled()
+
+    await wrapper.setProps({ initialCoverage: 1.5 })
+    expect(mocks.selection.initialCoverage).toBe(0.8)
 
     wrapper.unmount()
   })

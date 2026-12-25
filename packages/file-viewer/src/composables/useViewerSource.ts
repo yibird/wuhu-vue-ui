@@ -11,7 +11,6 @@ import {
 } from 'vue'
 import { defaultCapabilities } from '../core/capabilities'
 import { detectFormat } from '../core/detect'
-import { openInNewTab, triggerDownload } from '../core/download'
 import { toError } from '../core/format'
 import { printUrl } from '../core/print'
 import { createFileViewerSource } from '../core/source'
@@ -239,17 +238,32 @@ export function useViewerSource(options: UseViewerSourceOptions) {
     const current = source.value
     if (!current) return
     const viewerMessages = options.messages.value.viewer
+    let downloadMod: typeof import('../core/download') | undefined
     try {
-      triggerDownload(await current.getBlob(), current.name)
+      const [mod, blob] = await Promise.all([import('../core/download'), current.getBlob()])
+      downloadMod = mod
+      if (isUnmounting || current !== source.value) return
+      mod.triggerDownload(blob, current.name)
       options.onDownload(current)
       showNotice(viewerMessages.downloadStarted)
-    } catch {
-      if (current.url && openInNewTab(current.url)) {
-        options.onOpen(current)
-        showNotice(viewerMessages.downloadFallback)
-      } else {
-        showNotice(viewerMessages.downloadFailed, true)
+    } catch (cause) {
+      if (
+        isUnmounting ||
+        current !== source.value ||
+        (cause instanceof Error && cause.name === 'AbortError')
+      ) {
+        return
       }
+      if (current.url) {
+        const mod = downloadMod ?? (await import('../core/download').catch(() => undefined))
+        if (isUnmounting || current !== source.value) return
+        if (mod?.openInNewTab(current.url)) {
+          options.onOpen(current)
+          showNotice(viewerMessages.downloadFallback)
+          return
+        }
+      }
+      showNotice(viewerMessages.downloadFailed, true)
     }
   }
 
@@ -269,14 +283,21 @@ export function useViewerSource(options: UseViewerSourceOptions) {
     options.onPrint(current)
   }
 
-  function openFile() {
+  async function openFile(): Promise<void> {
     const current = source.value
     if (!current) return
-    if (!openInNewTab(current.url)) {
+    try {
+      const { openInNewTab } = await import('../core/download')
+      if (isUnmounting || current !== source.value) return
+      if (!openInNewTab(current.url)) {
+        showNotice(options.messages.value.viewer.openBlocked, true)
+        return
+      }
+      options.onOpen(current)
+    } catch {
+      if (isUnmounting || current !== source.value) return
       showNotice(options.messages.value.viewer.openBlocked, true)
-      return
     }
-    options.onOpen(current)
   }
 
   function cleanup() {

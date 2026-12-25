@@ -36,7 +36,6 @@ function legacyCopyText(text: string) {
 }
 
 export async function copyText(text: string): Promise<void> {
-  if (!text) return
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     throw new Error('copyText() is only available in the browser')
   }

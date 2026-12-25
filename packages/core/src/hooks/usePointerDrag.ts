@@ -45,12 +45,24 @@ export function usePointerDrag(options: UsePointerDragOptions = {}): UsePointerD
     options.onCancel?.(event)
   }
 
+  const handleBlur = () => {
+    const pointerId = activePointerId
+    if (pointerId === null) return
+    stop()
+    const event =
+      typeof PointerEvent === 'function'
+        ? new PointerEvent('pointercancel', { pointerId })
+        : ({ type: 'pointercancel', pointerId } as PointerEvent)
+    options.onCancel?.(event)
+  }
+
   function start(event: PointerEvent) {
     if (activePointerId !== null || typeof window === 'undefined') return
     activePointerId = event.pointerId
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleEnd)
     window.addEventListener('pointercancel', handleCancel)
+    window.addEventListener('blur', handleBlur)
   }
 
   function stop() {
@@ -58,6 +70,7 @@ export function usePointerDrag(options: UsePointerDragOptions = {}): UsePointerD
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', handleEnd)
       window.removeEventListener('pointercancel', handleCancel)
+      window.removeEventListener('blur', handleBlur)
     }
     activePointerId = null
   }

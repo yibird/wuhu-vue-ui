@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { formatBytes } from '../core/format'
 import { defaultCapabilities } from '../core/capabilities'
 import type { FileViewerRendererProps } from '../types'
@@ -16,6 +16,7 @@ const emit = defineEmits<{
   error: [error: Error]
 }>()
 
+const audioRef = shallowRef<HTMLAudioElement>()
 const size = computed(() => formatBytes(props.source.size, props.locale))
 let ready = false
 
@@ -33,6 +34,13 @@ function handleError() {
 }
 
 onMounted(announceReady)
+onBeforeUnmount(() => {
+  const el = audioRef.value
+  if (!el) return
+  el.pause?.()
+  el.removeAttribute('src')
+  el.load?.()
+})
 </script>
 
 <template>
@@ -59,7 +67,7 @@ onMounted(announceReady)
         >
       </div>
     </div>
-    <audio :src="source.url" controls preload="metadata" @error="handleError">
+    <audio ref="audioRef" :src="source.url" controls preload="metadata" @error="handleError">
       {{ messages.renderers.audio.loadError }}
     </audio>
   </div>

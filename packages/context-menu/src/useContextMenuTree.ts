@@ -237,7 +237,12 @@ export function useContextMenuTree(options: UseContextMenuTreeOptions) {
   }
 
   function handlePanelPointerEnter(level: number) {
-    if (level > 0 && closeTimer !== undefined) {
+    if (level <= 0) return
+    if (openTimer !== undefined) {
+      clearTimeout(openTimer)
+      openTimer = undefined
+    }
+    if (closeTimer !== undefined) {
       clearTimeout(closeTimer)
       closeTimer = undefined
       const parentLevel = level - 1

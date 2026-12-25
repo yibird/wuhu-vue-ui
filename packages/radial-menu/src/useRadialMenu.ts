@@ -1,4 +1,4 @@
-import { useControllableState, useDismissable } from '@wuhu-vue-ui/core'
+import { clamp, useControllableState, useDismissable } from '@wuhu-vue-ui/core'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import {
   buildArcIndicatorPath,
@@ -44,11 +44,6 @@ interface DrillFrame {
 }
 
 const VIEWPORT_PADDING = 14
-
-function clamp(value: number, min: number, max: number): number {
-  if (min > max) return (min + max) / 2
-  return Math.min(max, Math.max(min, value))
-}
 
 function findNextEnabledIndex(items: RadialMenuItem[], current: number, delta: number): number {
   const total = items.length
@@ -163,6 +158,7 @@ export function useRadialMenu(
     x: props.x ?? 0,
     y: props.y ?? 0,
   })
+  let hasExplicitPosition = props.x !== undefined || props.y !== undefined
 
   const drillStack = shallowRef<DrillFrame[]>([])
   const drillDirection = ref<'forward' | 'back' | null>(null)
@@ -279,8 +275,10 @@ export function useRadialMenu(
   function clampPosition(rawX: number, rawY: number): { x: number; y: number } {
     if (typeof window === 'undefined') return { x: rawX, y: rawY }
     const extent = maxRadius.value + VIEWPORT_PADDING
-    const x = clamp(rawX, extent, window.innerWidth - extent)
-    const y = clamp(rawY, extent, window.innerHeight - extent)
+    const maxX = window.innerWidth - extent
+    const maxY = window.innerHeight - extent
+    const x = extent > maxX ? window.innerWidth / 2 : clamp(rawX, extent, maxX)
+    const y = extent > maxY ? window.innerHeight / 2 : clamp(rawY, extent, maxY)
     return { x: Math.round(x), y: Math.round(y) }
   }
 
@@ -330,10 +328,13 @@ export function useRadialMenu(
   }
 
   function open(pos?: { x: number; y: number }) {
+    if (props.inline) return
     const rawX = pos?.x ?? props.x ?? (typeof window !== 'undefined' ? window.innerWidth / 2 : 0)
     const rawY = pos?.y ?? props.y ?? (typeof window !== 'undefined' ? window.innerHeight / 2 : 0)
     const nextPos = clampPosition(rawX, rawY)
     position.value = nextPos
+    hasExplicitPosition =
+      pos?.x !== undefined || pos?.y !== undefined || props.x !== undefined || props.y !== undefined
     drillDirection.value = null
     drillStack.value = []
     if (props.defaultActiveKey !== undefined) {
@@ -343,7 +344,7 @@ export function useRadialMenu(
       activeSubIndex.value = -1
     }
     setOpenState(true)
-    emit('open', nextPos)
+    if (props.open === undefined) emit('open', nextPos)
   }
 
   function openAtEvent(event: MouseEvent) {
@@ -371,6 +372,7 @@ export function useRadialMenu(
   function resetOpenState() {
     invalidateWheelCenter()
     syncRectInvalidation(false)
+    hasExplicitPosition = props.x !== undefined || props.y !== undefined
     drillDirection.value = null
     drillStack.value = []
     activeIndex.value = -1
@@ -600,7 +602,11 @@ export function useRadialMenu(
     }
 
     if (key === 'Enter' || key === ' ') {
-      if (event.target instanceof HTMLElement && event.target.closest('.w-radial-menu__hub')) {
+      if (
+        activeIndex.value < 0 &&
+        event.target instanceof HTMLElement &&
+        event.target.closest('.w-radial-menu__hub')
+      ) {
         return
       }
       if (activeSubIndex.value >= 0) {
@@ -642,7 +648,11 @@ export function useRadialMenu(
     escape: true,
     resize: true,
     scroll: true,
-    onDismiss: () => {
+    onDismiss: (reason, event) => {
+      if (reason === 'escape' && goBack()) {
+        event?.preventDefault()
+        return
+      }
       close()
     },
   })
@@ -659,7 +669,11 @@ export function useRadialMenu(
   watch(
     () => [props.x, props.y] as const,
     ([nextX, nextY]) => {
-      if (nextX === undefined && nextY === undefined) return
+      if (nextX === undefined && nextY === undefined) {
+        hasExplicitPosition = false
+        return
+      }
+      hasExplicitPosition = true
       position.value = clampPosition(nextX ?? position.value.x, nextY ?? position.value.y)
     },
   )
@@ -677,11 +691,12 @@ export function useRadialMenu(
     (next, prev) => {
       if (props.inline) return
       if (next && !prev) {
-        const fallbackX =
-          position.value.x ?? (typeof window !== 'undefined' ? window.innerWidth / 2 : 0)
-        const fallbackY =
-          position.value.y ?? (typeof window !== 'undefined' ? window.innerHeight / 2 : 0)
-        position.value = clampPosition(props.x ?? fallbackX, props.y ?? fallbackY)
+        const defaultX = typeof window !== 'undefined' ? window.innerWidth / 2 : 0
+        const defaultY = typeof window !== 'undefined' ? window.innerHeight / 2 : 0
+        const rawX = props.x ?? (hasExplicitPosition ? position.value.x : defaultX)
+        const rawY = props.y ?? (hasExplicitPosition ? position.value.y : defaultY)
+        position.value = clampPosition(rawX, rawY)
+        if (props.x !== undefined || props.y !== undefined) hasExplicitPosition = true
         if (props.defaultActiveKey !== undefined) {
           syncDefaultActive()
         }

@@ -50,11 +50,12 @@
   --w-animated-tooltip-glow-sky: #0ea5e9;
 }
 
-[data-theme='dark'] .w-animated-tooltip {
+[data-theme='dark'] .w-animated-tooltip:not([data-theme='light']):not([data-theme='light'] *) {
   .w-animated-tooltip-avatar-dark-tokens();
 }
 
-[data-theme='dark'] .w-animated-tooltip__card {
+[data-theme='dark']
+  .w-animated-tooltip__card:not([data-theme='light']):not([data-theme='light'] *) {
   .w-animated-tooltip-card-dark-tokens();
 }
 

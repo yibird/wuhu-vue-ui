@@ -31,10 +31,14 @@ function firePointer(target: EventTarget, type: string, init: Record<string, unk
 }
 
 async function waitForEditor(wrapper: ReturnType<typeof mountEditor>) {
-  await flushPromises()
-  await nextTick()
-  await flushPromises()
-  expect(exposed(wrapper).editor).not.toBeNull()
+  await vi.waitFor(
+    async () => {
+      await flushPromises()
+      await nextTick()
+      expect(exposed(wrapper).editor).not.toBeNull()
+    },
+    { timeout: 3000 },
+  )
 }
 
 describe('TiptapEditor', () => {
@@ -48,20 +52,55 @@ describe('TiptapEditor', () => {
     wrapper.unmount()
   })
 
+  it('toggles the three heading shortcuts and returns to a paragraph', async () => {
+    const wrapper = mountEditor()
+    await waitForEditor(wrapper)
+    for (const level of [1, 2, 3]) {
+      const button = wrapper.get(`[data-tool-id="heading${level}"]`)
+      await button.trigger('click')
+      await flushPromises()
+      expect(wrapper.get(`.ProseMirror h${level}`).text()).toBe('Hello')
+      expect(button.attributes('aria-pressed')).toBe('true')
+      await button.trigger('click')
+      await flushPromises()
+      expect(wrapper.get('.ProseMirror p').text()).toBe('Hello')
+    }
+    wrapper.unmount()
+  })
+
+  it('shows all toolbar tools by default without a more toggle', async () => {
+    const wrapper = mountEditor()
+    await waitForEditor(wrapper)
+    expect(wrapper.find('[data-tool-id="more"]').exists()).toBe(false)
+    expect(wrapper.find('[data-tool-id="block"]').exists()).toBe(true)
+    expect(wrapper.find('[data-tool-id="ai"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('renders a live preview when preview is enabled', async () => {
     const wrapper = mountEditor({ preview: '' as unknown as boolean })
     await waitForEditor(wrapper)
     await flushPromises()
 
-    expect(wrapper.get('.w-tiptap-editor__preview').text()).toContain('Hello')
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        await nextTick()
+        expect(wrapper.get('.w-tiptap-editor__preview').text()).toContain('Hello')
+      },
+      { timeout: 8000 },
+    )
 
     exposed(wrapper).editor!.commands.selectAll()
     exposed(wrapper).editor!.commands.insertContent('Updated preview')
-    await flushPromises()
-    await nextTick()
-    await flushPromises()
-
-    expect(wrapper.get('.w-tiptap-editor__preview').text()).toContain('Updated preview')
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        await nextTick()
+        expect(wrapper.get('.w-tiptap-editor__preview').text()).toContain('Updated preview')
+      },
+      { timeout: 8000 },
+    )
     wrapper.unmount()
   })
 
@@ -172,6 +211,16 @@ describe('TiptapEditor', () => {
     await waitForEditor(wrapper)
 
     await wrapper.get('[aria-label="插入图片"]').trigger('click')
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        await nextTick()
+        expect(
+          wrapper.find('.w-tiptap-editor__popover .w-tiptap-editor__link-input').exists(),
+        ).toBe(true)
+      },
+      { timeout: 8000 },
+    )
     await wrapper
       .get('.w-tiptap-editor__popover .w-tiptap-editor__link-input')
       .setValue('https://example.com/photo.png')
@@ -188,6 +237,7 @@ describe('TiptapEditor', () => {
     await waitForEditor(wrapper)
 
     await wrapper.get('[aria-label="插入图片"]').trigger('click')
+    await flushPromises()
     const input = wrapper.get('.w-tiptap-editor__file-input').element as HTMLInputElement
     const file = new File([new Uint8Array([137, 80, 78, 71])], 'photo.png', { type: 'image/png' })
     Object.defineProperty(input, 'files', { value: [file], configurable: true })
@@ -210,6 +260,7 @@ describe('TiptapEditor', () => {
     await waitForEditor(wrapper)
 
     await wrapper.get('[aria-label="插入图片"]').trigger('click')
+    await flushPromises()
     const input = wrapper.get('.w-tiptap-editor__file-input').element as HTMLInputElement
     const file = new File([new Uint8Array([1, 2, 3, 4])], 'large.png', { type: 'image/png' })
     Object.defineProperty(input, 'files', { value: [file], configurable: true })
@@ -226,9 +277,14 @@ describe('TiptapEditor', () => {
     await waitForEditor(wrapper)
 
     await wrapper.get('[data-tool-id="table"]').trigger('click')
-    await flushPromises()
-
-    expect(document.body.querySelector('.w-tiptap-editor__table-picker')).not.toBeNull()
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        await nextTick()
+        expect(document.body.querySelector('.w-tiptap-editor__table-picker')).not.toBeNull()
+      },
+      { timeout: 8000 },
+    )
     expect(document.body.querySelectorAll('.w-tiptap-editor__table-picker-cell')).toHaveLength(64)
 
     const targetCell = document.body.querySelector<HTMLButtonElement>(
@@ -241,6 +297,101 @@ describe('TiptapEditor', () => {
     expect(wrapper.findAll('.ProseMirror table')).toHaveLength(1)
     expect(wrapper.findAll('.ProseMirror table tr')).toHaveLength(2)
     expect(wrapper.findAll('.ProseMirror table tr:first-child th')).toHaveLength(4)
+    wrapper.unmount()
+  })
+
+  it('shows row/column handles on table cells and opens selection dropdown menus', async () => {
+    const wrapper = mountEditor({
+      value:
+        '<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>',
+    })
+    await waitForEditor(wrapper)
+
+    const editorDom = wrapper.get('.ProseMirror').element as HTMLElement
+    editorDom.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+    const table = wrapper.get('.ProseMirror table').element as HTMLTableElement
+    table.getBoundingClientRect = () => new DOMRect(100, 100, 400, 120)
+    Array.from(table.rows).forEach((tr, r) => {
+      Array.from(tr.cells).forEach((td, c) => {
+        td.getBoundingClientRect = () => new DOMRect(100 + c * 200, 100 + r * 40, 200, 40)
+      })
+    })
+
+    const cell = wrapper.get('.ProseMirror tr:nth-child(2) td:nth-child(1)')
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        await nextTick()
+        cell.element.dispatchEvent(new Event('pointermove', { bubbles: true }))
+        await nextTick()
+        expect(document.body.querySelector('.w-tiptap-editor__table-handle--col')).not.toBeNull()
+      },
+      { timeout: 8000 },
+    )
+
+    const colHandle = document.body.querySelector<HTMLButtonElement>(
+      '.w-tiptap-editor__table-handle--col',
+    )
+    const rowHandle = document.body.querySelector<HTMLButtonElement>(
+      '.w-tiptap-editor__table-handle--row',
+    )
+    expect(colHandle).not.toBeNull()
+    expect(rowHandle).not.toBeNull()
+
+    // Clicking the column handle selects the column and opens its menu.
+    firePointer(colHandle!, 'pointerdown', { clientX: 10, clientY: 10 })
+    firePointer(window, 'pointerup', { clientX: 10, clientY: 10 })
+    await flushPromises()
+    await nextTick()
+
+    expect(colHandle?.getAttribute('aria-expanded')).toBe('true')
+    const menu = document.body.querySelector<HTMLElement>('.w-tiptap-editor__table-menu')
+    expect(menu).not.toBeNull()
+    expect(menu?.textContent).toContain('左侧插入列')
+    expect(menu?.textContent).toContain('右侧插入列')
+    expect(menu?.textContent).toContain('清空内容')
+    expect(menu?.textContent).toContain('删除当前列')
+    expect(menu?.textContent).toContain('删除表格')
+
+    // Escape closes the menu while keeping the selection.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(document.body.querySelector('.w-tiptap-editor__table-menu')).toBeNull()
+    expect(exposed(wrapper).editor!.isActive('table')).toBe(true)
+
+    // Clicking the row handle opens the row menu and clears row contents cleanly.
+    firePointer(rowHandle!, 'pointerdown', { clientX: 10, clientY: 40 })
+    firePointer(window, 'pointerup', { clientX: 10, clientY: 40 })
+    await flushPromises()
+    await nextTick()
+
+    const clearBtn = document.body.querySelector<HTMLButtonElement>(
+      '.w-tiptap-editor__table-menu [data-action-id="clear-contents"]',
+    )!
+    expect(clearBtn).not.toBeNull()
+    clearBtn.click()
+    await flushPromises()
+
+    expect(wrapper.get('.ProseMirror tr:nth-child(2)').text().trim()).toBe('')
+    expect(wrapper.get('.ProseMirror tr:nth-child(3)').text()).toContain('3')
+
+    // Delete table action removes the table cleanly.
+    cell.element.dispatchEvent(new Event('pointermove', { bubbles: true }))
+    await nextTick()
+    const freshRowHandle = document.body.querySelector<HTMLButtonElement>(
+      '.w-tiptap-editor__table-handle--row',
+    )!
+    firePointer(freshRowHandle, 'pointerdown', { clientX: 10, clientY: 40 })
+    firePointer(window, 'pointerup', { clientX: 10, clientY: 40 })
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>(
+        '.w-tiptap-editor__table-menu [data-action-id="delete-table"]',
+      )!
+      .click()
+    await flushPromises()
+
+    expect(wrapper.find('.ProseMirror table').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -378,7 +529,7 @@ describe('TiptapEditor', () => {
     // Multi-color highlight palette
     editor.commands.selectAll()
     await nextTick()
-    await wrapper.get('button[aria-label="高亮颜色"]').trigger('click')
+    await wrapper.get('button[aria-label="高亮"]').trigger('click')
     await flushPromises()
     document.body
       .querySelector<HTMLButtonElement>('.w-tiptap-editor__color-swatch[aria-label="#bbf7d0"]')!
@@ -435,6 +586,10 @@ describe('TiptapEditor', () => {
     editor.commands.selectAll()
     await nextTick()
     await wrapper.get('[aria-label="高亮"]').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>('.w-tiptap-editor__color-swatch[aria-label="#fef08a"]')!
+      .click()
     await flushPromises()
     expect(editor.isActive('highlight')).toBe(true)
     expect(wrapper.find('.ProseMirror mark').exists()).toBe(true)
@@ -549,6 +704,7 @@ describe('TiptapEditor', () => {
     await waitForEditor(wrapper)
 
     await wrapper.get('[aria-label="插入图片"]').trigger('click')
+    await flushPromises()
     expect(wrapper.find('.w-tiptap-editor__popover').exists()).toBe(true)
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     await nextTick()
@@ -559,7 +715,6 @@ describe('TiptapEditor', () => {
   it('hides the fullscreen action when disabled', async () => {
     const wrapper = mountEditor({ allowFullscreen: false })
     await waitForEditor(wrapper)
-
     expect(wrapper.find('[aria-label="全屏"]').exists()).toBe(false)
     wrapper.unmount()
   })
@@ -668,6 +823,157 @@ describe('TiptapEditor', () => {
     await flushPromises()
     await nextTick()
     expect(wrapper.get('.ProseMirror p').attributes('data-placeholder')).toBe('Updated hint')
+    wrapper.unmount()
+  })
+
+  it('renders only requested tools in caller order and deduplicates IDs', async () => {
+    const wrapper = mountEditor({
+      tools: ['italic', 'bold', 'italic', 'clear-formatting'],
+    })
+    await waitForEditor(wrapper)
+
+    const ids = wrapper.findAll('[data-tool-id]').map((el) => el.attributes('data-tool-id'))
+    expect(ids).toEqual(['italic', 'bold', 'clear-formatting'])
+
+    // Optional extensions omitted from `tools` are not registered.
+    const names = exposed(wrapper).editor!.extensionManager.extensions.map((ext) => ext.name)
+    expect(names).not.toContain('table')
+    expect(names).not.toContain('image')
+    expect(names).not.toContain('taskList')
+    expect(names).not.toContain('highlight')
+    expect(names).not.toContain('textAlign')
+    expect(names).not.toContain('textStyle')
+
+    // Clearing formatting still works cleanly without textAlign or indent.
+    exposed(wrapper).editor!.commands.selectAll()
+    await wrapper.get('[data-tool-id="bold"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-tool-id="clear-formatting"]').trigger('click')
+    await flushPromises()
+    expect(exposed(wrapper).editor!.isActive('bold')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('hides the built-in toolbar bar when tools is an empty array', async () => {
+    const wrapper = mountEditor({ tools: [] })
+    await waitForEditor(wrapper)
+    expect(wrapper.find('.w-tiptap-editor__toolbar-wrap').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('auto-loads extensions required by initial HTML even when omitted from tools', async () => {
+    const wrapper = mountEditor({
+      tools: ['bold', 'italic'],
+      value: '<table><tr><th>A</th></tr><tr><td>1</td></tr></table>',
+    })
+    await waitForEditor(wrapper)
+
+    const names = exposed(wrapper).editor!.extensionManager.extensions.map((ext) => ext.name)
+    expect(names).toContain('table')
+    expect(wrapper.find('.ProseMirror table').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('respects allowFullscreen=false even when fullscreen is listed in tools', async () => {
+    const wrapper = mountEditor({ tools: ['bold', 'fullscreen'], allowFullscreen: false })
+    await waitForEditor(wrapper)
+    const ids = wrapper.findAll('[data-tool-id]').map((el) => el.attributes('data-tool-id'))
+    expect(ids).toEqual(['bold'])
+    wrapper.unmount()
+  })
+
+  it('keeps uploading=true until the latest overlapping upload settles in ImageForm', async () => {
+    const resolvers: { resolve: (url: string) => void; signal?: AbortSignal }[] = []
+    const upload = vi.fn((_file: File, signal?: AbortSignal) => {
+      return new Promise<string>((resolve) => {
+        resolvers.push({ resolve, signal })
+      })
+    })
+    const wrapper = mountEditor({ imageUpload: upload })
+    await waitForEditor(wrapper)
+
+    await wrapper.get('[aria-label="插入图片"]').trigger('click')
+    await flushPromises()
+
+    const fileInput = wrapper.get('.w-tiptap-editor__file-input')
+    const triggerFile = async (name: string) => {
+      const file = new File([new Uint8Array([137, 80, 78, 71])], name, { type: 'image/png' })
+      Object.defineProperty(fileInput.element, 'files', { value: [file], configurable: true })
+      await fileInput.trigger('change')
+      await nextTick()
+    }
+
+    await triggerFile('first.png')
+    await triggerFile('second.png')
+    expect(resolvers).toHaveLength(2)
+    expect(resolvers[0]?.signal?.aborted).toBe(true)
+    expect(resolvers[1]?.signal?.aborted).toBe(false)
+
+    // Resolving the first (aborted) upload must not clear uploading state for the second upload.
+    resolvers[0]!.resolve('https://cdn.example.com/first.png')
+    await flushPromises()
+    const uploadBtn = wrapper.get('.w-tiptap-editor__popover button[type="button"]')
+    expect(uploadBtn.attributes('disabled')).toBeDefined()
+
+    resolvers[1]!.resolve('https://cdn.example.com/second.png')
+    await flushPromises()
+    expect(wrapper.find('.ProseMirror img').attributes('src')).toBe(
+      'https://cdn.example.com/second.png',
+    )
+    wrapper.unmount()
+  })
+
+  it('closes the table menu on Escape before exiting fullscreen', async () => {
+    const wrapper = mountEditor({
+      value: '<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>',
+    })
+    await waitForEditor(wrapper)
+
+    await wrapper.get('[aria-label="全屏"]').trigger('click')
+    await nextTick()
+    expect(wrapper.classes()).toContain('is-fullscreen')
+
+    const editorDom = wrapper.get('.ProseMirror').element as HTMLElement
+    editorDom.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+    const table = wrapper.get('.ProseMirror table').element as HTMLTableElement
+    table.getBoundingClientRect = () => new DOMRect(100, 100, 400, 80)
+    Array.from(table.rows).forEach((tr, r) => {
+      Array.from(tr.cells).forEach((td, c) => {
+        td.getBoundingClientRect = () => new DOMRect(100 + c * 200, 100 + r * 40, 200, 40)
+      })
+    })
+
+    const cell = wrapper.get('.ProseMirror tr:nth-child(2) td:nth-child(1)')
+    await vi.waitFor(
+      async () => {
+        await flushPromises()
+        await nextTick()
+        cell.element.dispatchEvent(new Event('pointermove', { bubbles: true }))
+        await nextTick()
+        expect(document.body.querySelector('.w-tiptap-editor__table-handle--col')).not.toBeNull()
+      },
+      { timeout: 8000 },
+    )
+
+    const colHandle = document.body.querySelector<HTMLButtonElement>(
+      '.w-tiptap-editor__table-handle--col',
+    )!
+    firePointer(colHandle, 'pointerdown', { clientX: 10, clientY: 10 })
+    firePointer(window, 'pointerup', { clientX: 10, clientY: 10 })
+    await flushPromises()
+    await nextTick()
+    expect(document.body.querySelector('.w-tiptap-editor__table-menu')).not.toBeNull()
+
+    // First Escape closes table menu and keeps fullscreen open.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(document.body.querySelector('.w-tiptap-editor__table-menu')).toBeNull()
+    expect(wrapper.classes()).toContain('is-fullscreen')
+
+    // Second Escape exits fullscreen.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(wrapper.classes()).not.toContain('is-fullscreen')
     wrapper.unmount()
   })
 })

@@ -30,6 +30,12 @@ describe('copyText', () => {
     expect(document.querySelector('textarea')).toBeNull()
   })
 
+  it('writes an empty string instead of short-circuiting', async () => {
+    await copyText('')
+
+    expect(writeText).toHaveBeenCalledWith('')
+  })
+
   it('falls back to execCommand when the Clipboard API is unavailable', async () => {
     Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false })
     const execCommand = vi.fn(() => true)

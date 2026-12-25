@@ -83,6 +83,7 @@ function setSlidingHighlightRef(el: unknown) {
     (el as (ComponentPublicInstance & SlidingHighlightInstance) | null) ?? null
 }
 const triggerEl = shallowRef<HTMLElement | null>(null)
+const inheritedTheme = ref<string | undefined>(undefined)
 const query = ref('')
 const composing = ref(false)
 
@@ -254,7 +255,7 @@ function updateQuery(value: string) {
 }
 
 function selectItem(item: CommandMenuItem) {
-  if (props.disabled || item.disabled) return
+  if (!isOpen.value || props.disabled || item.disabled) return
   emit('update:value', item.key)
   emit('select', item)
   if (props.closeOnSelect) close('select')
@@ -359,11 +360,29 @@ function handleListMouseUp() {
   focusContent()
 }
 
+function syncInheritedTheme(target: HTMLElement | null) {
+  if (typeof document === 'undefined') {
+    inheritedTheme.value = undefined
+    return
+  }
+  const themed = target?.closest('[data-theme], .dark')
+  if (themed && themed !== document.documentElement) {
+    if (themed.hasAttribute('data-theme')) {
+      inheritedTheme.value = themed.getAttribute('data-theme') ?? undefined
+    } else if (themed.classList.contains('dark')) {
+      inheritedTheme.value = 'dark'
+    }
+    return
+  }
+  inheritedTheme.value = undefined
+}
+
 function enterOpen() {
   if (typeof window === 'undefined') return
 
   pendingReason = null
   triggerEl.value = getActiveElement()
+  syncInheritedTheme(triggerEl.value)
   if (!scrollLocked) {
     lockScroll()
     scrollLocked = true
@@ -503,6 +522,7 @@ defineExpose<CommandMenuExpose>({
         class="w-command-menu"
         :class="[{ 'is-disabled': disabled }, props.classes?.overlay]"
         :style="[overlayStyle, props.styles?.overlay]"
+        :data-theme="inheritedTheme"
       >
         <div
           class="w-command-menu__backdrop"
@@ -550,6 +570,7 @@ defineExpose<CommandMenuExpose>({
 
           <div
             v-if="props.virtual"
+            v-show="flatItems.length > 0"
             :id="`${uid}-listbox`"
             ref="listRef"
             class="w-command-menu__list w-command-menu__list--virtual"
@@ -614,6 +635,7 @@ defineExpose<CommandMenuExpose>({
 
           <SlidingHighlight
             v-else
+            v-show="flatItems.length > 0"
             :id="`${uid}-listbox`"
             :ref="setSlidingHighlightRef"
             :inset="0"

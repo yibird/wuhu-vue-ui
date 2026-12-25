@@ -7,8 +7,6 @@ import type {
   PermissionValue,
 } from './types'
 
-const originalDisplay = new WeakMap<HTMLElement, string>()
-
 interface AppliedBinding {
   value: PermissionDirectiveValue
   instance: unknown
@@ -20,6 +18,7 @@ interface DirectiveState {
 }
 
 const directiveStates = new WeakMap<HTMLElement, DirectiveState>()
+const HIDDEN_ATTR = 'data-w-permission-hidden'
 
 interface NormalizedDirectiveValue {
   value: PermissionValue
@@ -47,48 +46,28 @@ function resolveAllowed(binding: AppliedBinding): boolean {
   return context ? context.has(normalized.value, normalized.mode) : false
 }
 
-const SSR_HIDDEN_ATTR = 'data-w-permission-ssr-hidden'
-
 function apply(el: HTMLElement, binding: AppliedBinding) {
-  const allowed = resolveAllowed(binding)
-
-  if (allowed) {
-    const wasSsrHidden = el.hasAttribute(SSR_HIDDEN_ATTR)
-    if (wasSsrHidden) el.removeAttribute(SSR_HIDDEN_ATTR)
-    const previous = originalDisplay.get(el)
-    if (previous !== undefined) {
-      el.style.display = previous
-      originalDisplay.delete(el)
-    } else if (wasSsrHidden) {
-      el.style.display = ''
-    }
+  if (resolveAllowed(binding)) {
+    el.removeAttribute(HIDDEN_ATTR)
     return
   }
-
-  if (el.hasAttribute(SSR_HIDDEN_ATTR)) {
-    el.removeAttribute(SSR_HIDDEN_ATTR)
-    if (!originalDisplay.has(el)) {
-      originalDisplay.set(el, '')
-    }
-  } else if (!originalDisplay.has(el) || el.style.display !== 'none') {
-    originalDisplay.set(el, el.style.display)
-  }
-  el.style.display = 'none'
+  el.setAttribute(HIDDEN_ATTR, '')
 }
 
 /**
- * Hide an element when the current permission context denies the bound value.
- * The original inline `display` is restored when access is granted or the
- * element unmounts.
+ * Hide an element via `data-w-permission-hidden` when the current permission
+ * context denies the bound value, leaving any authored inline `style.display`
+ * untouched across SSR hydration, updates, and unmount.
  */
 export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue> = {
   getSSRProps(binding) {
-    return resolveAllowed({ value: binding.value, instance: binding.instance })
-      ? {}
-      : { style: { display: 'none' }, [SSR_HIDDEN_ATTR]: '' }
+    if (resolveAllowed({ value: binding.value, instance: binding.instance })) {
+      return {}
+    }
+    return { [HIDDEN_ATTR]: '' }
   },
   mounted(el, binding) {
-    // Track reactive permission sources so `display` also updates when the
+    // Track reactive permission sources so visibility also updates when the
     // provided permission set changes without a parent re-render. The binding
     // is mutable so the effect always reads the latest directive value.
     const state: DirectiveState = {
@@ -116,9 +95,7 @@ export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue>
     const unchanged =
       prev.instance === binding.instance &&
       prev.value === binding.value &&
-      (allowed
-        ? !originalDisplay.has(el) && !el.hasAttribute(SSR_HIDDEN_ATTR)
-        : el.style.display === 'none' && !el.hasAttribute(SSR_HIDDEN_ATTR))
+      allowed !== el.hasAttribute(HIDDEN_ATTR)
     if (unchanged) return
 
     state.binding.value = nextBinding
@@ -126,13 +103,6 @@ export const vPermission: ObjectDirective<HTMLElement, PermissionDirectiveValue>
   beforeUnmount(el) {
     directiveStates.get(el)?.stop()
     directiveStates.delete(el)
-
-    if (el.hasAttribute(SSR_HIDDEN_ATTR)) {
-      el.removeAttribute(SSR_HIDDEN_ATTR)
-    }
-
-    const previous = originalDisplay.get(el)
-    if (previous !== undefined) el.style.display = previous
-    originalDisplay.delete(el)
+    el.removeAttribute(HIDDEN_ATTR)
   },
 }

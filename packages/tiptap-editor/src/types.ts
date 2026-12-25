@@ -5,6 +5,50 @@ import type { HTMLAttributes, VNodeChild } from 'vue'
 /** Number values are treated as pixels. */
 export type TiptapEditorSize = number | string
 
+/** Identifier of a built-in toolbar item accepted by the `tools` prop. */
+export type TiptapEditorToolId =
+  | 'undo'
+  | 'redo'
+  | 'bold'
+  | 'italic'
+  | 'underline'
+  | 'strike'
+  | 'code'
+  | 'code-block'
+  | 'heading1'
+  | 'heading2'
+  | 'heading3'
+  | 'horizontal-rule'
+  | 'blockquote'
+  | 'bullet-list'
+  | 'ordered-list'
+  | 'task-list'
+  | 'indent'
+  | 'outdent'
+  | 'image'
+  | 'block'
+  | 'font'
+  | 'size'
+  | 'format-painter'
+  | 'subscript'
+  | 'superscript'
+  | 'highlight'
+  | 'color'
+  | 'link'
+  | 'video'
+  | 'attachment'
+  | 'table'
+  | 'emoji'
+  | 'align-left'
+  | 'align-center'
+  | 'align-right'
+  | 'align-justify'
+  | 'preview'
+  | 'print'
+  | 'fullscreen'
+  | 'clear-formatting'
+  | 'ai'
+
 export interface TiptapEditorLabels {
   /** Accessible name of the editable area. */
   editor: string
@@ -88,6 +132,12 @@ export interface TiptapEditorLabels {
   toggleHeaderRow: string
   toggleHeaderColumn: string
   deleteTable: string
+  /** Accessible name of the table row handle button. */
+  tableRowHandle?: string
+  /** Accessible name of the table column handle button. */
+  tableColumnHandle?: string
+  /** Menu item label that clears text inside the selected row or column. */
+  clearContents?: string
   taskList: string
   highlight: string
   highlightReset: string
@@ -138,6 +188,15 @@ export interface TiptapEditorProps
   disabled?: boolean
   /** Shows the built-in toolbar. */
   toolbar?: boolean
+  /**
+   * Built-in toolbar items to render in display order. Omitting it enables all
+   * tools; passing a subset skips loading unused optional extensions and UI
+   * panels on initial load. Passing `[]` hides all built-in tools.
+   *
+   * Extensions are resolved on creation from `tools` and tags already present
+   * in the initial `value` HTML.
+   */
+  tools?: readonly TiptapEditorToolId[]
   /** Shows a live read-only rendered preview next to the editor. Supports `v-model:preview`. */
   preview?: boolean
   /** Minimum height of the editable area. */

@@ -12,7 +12,11 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <aside class="w-file-viewer__info" role="dialog" :aria-label="messages.fileInfo">
+  <aside
+    class="w-file-viewer__info w-file-viewer__scroll"
+    role="dialog"
+    :aria-label="messages.fileInfo"
+  >
     <header>
       <strong>{{ messages.fileInfo }}</strong>
       <button

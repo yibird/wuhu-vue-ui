@@ -884,4 +884,104 @@ describe('Gantt', () => {
     expect(names).toEqual(['Group 1', 'Group 2', 'Child 2'])
     wrapper.unmount()
   })
+
+  it('ignores a second pointerdown while a task drag is already active', async () => {
+    const wrapper = mountGantt()
+    const bars = wrapper.findAll('.w-gantt__bar')
+    const barA = bars[1]!
+    const barB = bars[2]!
+
+    firePointer(barA.element, 'pointerdown', { clientX: 100, pointerId: 1 })
+    firePointer(window, 'pointermove', { clientX: 140, pointerId: 1 })
+    await nextTick()
+    expect(wrapper.emitted('task-drag-start')).toHaveLength(1)
+    expect(wrapper.emitted('task-drag-start')?.[0]?.[0]).toEqual(tasks[0]?.children?.[0])
+
+    // Second pointerdown on another bar must be ignored.
+    firePointer(barB.element, 'pointerdown', { clientX: 100, pointerId: 2 })
+    firePointer(window, 'pointermove', { clientX: 200, pointerId: 2 })
+    firePointer(window, 'pointerup', { clientX: 200, pointerId: 2 })
+    await nextTick()
+    expect(wrapper.emitted('task-drag-start')).toHaveLength(1)
+    expect(wrapper.emitted('task-update')).toBeUndefined()
+
+    // Finishing the original pointer commits Task A's drag.
+    firePointer(window, 'pointerup', { clientX: 140, pointerId: 1 })
+    await nextTick()
+    expect(wrapper.emitted('task-update')).toHaveLength(1)
+    const updateEvent = wrapper.emitted('task-update')?.[0]?.[0] as { task: GanttTask } | undefined
+    expect(updateEvent?.task.id).toBe('a')
+    wrapper.unmount()
+  })
+
+  it('re-clamps sidebar width and aria-valuemax on container shrink and maxSidebarWidth change', async () => {
+    const resizeCallbacks: ResizeObserverCallback[] = []
+    const disconnect = vi.fn()
+    const originalResizeObserver = globalThis.ResizeObserver
+
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCallbacks.push(cb)
+      }
+      observe() {}
+      unobserve() {}
+      disconnect = disconnect
+    }
+
+    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+    try {
+      const wrapper = mountGantt({
+        sidebarWidth: 320,
+        minSidebarWidth: 140,
+        maxSidebarWidth: 600,
+      })
+      const scrollEl = wrapper.get('.w-gantt__scroll').element as HTMLElement
+      let clientWidth = 800
+      let offsetHeight = 400
+      let clientHeight = 400
+      Object.defineProperty(scrollEl, 'clientWidth', {
+        get: () => clientWidth,
+        configurable: true,
+      })
+      Object.defineProperty(scrollEl, 'offsetHeight', {
+        get: () => offsetHeight,
+        configurable: true,
+      })
+      Object.defineProperty(scrollEl, 'clientHeight', {
+        get: () => clientHeight,
+        configurable: true,
+      })
+
+      const resizer = wrapper.get('.w-gantt__resizer')
+      expect(resizer.attributes('aria-valuenow')).toBe('320')
+      expect((resizer.element as HTMLElement).style.bottom).toBe('0px')
+
+      // Shrink container so available sidebar width drops to 300 - 120 = 180
+      // and simulate a 10px horizontal scrollbar.
+      clientWidth = 300
+      clientHeight = 390
+      for (const cb of resizeCallbacks) {
+        cb([], {} as ResizeObserver)
+      }
+      await nextTick()
+
+      expect((resizer.element as HTMLElement).style.bottom).toBe('10px')
+
+      expect(resizer.attributes('aria-valuemax')).toBe('180')
+      expect(resizer.attributes('aria-valuenow')).toBe('180')
+      expect(wrapper.emitted('update:sidebarWidth')?.at(-1)).toEqual([180])
+
+      // Shrinking maxSidebarWidth below current width clamps and emits update:sidebarWidth.
+      await wrapper.setProps({ maxSidebarWidth: 160 })
+      await nextTick()
+      expect(resizer.attributes('aria-valuemax')).toBe('160')
+      expect(resizer.attributes('aria-valuenow')).toBe('160')
+      expect(wrapper.emitted('update:sidebarWidth')?.at(-1)).toEqual([160])
+
+      wrapper.unmount()
+      expect(disconnect).toHaveBeenCalled()
+    } finally {
+      vi.stubGlobal('ResizeObserver', originalResizeObserver)
+    }
+  })
 })

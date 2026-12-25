@@ -12,12 +12,14 @@
   --w-highlight-text: var(--w-highlight-color, #c7d2fe);
 }
 
-[data-theme='dark'] .w-highlight {
+[data-theme='dark'] .w-highlight,
+.dark .w-highlight,
+.rp-dark .w-highlight {
   .w-highlight-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .w-highlight {
+  :root:not([data-theme='light']):not(.rp-light) .w-highlight {
     .w-highlight-dark-tokens();
   }
 }

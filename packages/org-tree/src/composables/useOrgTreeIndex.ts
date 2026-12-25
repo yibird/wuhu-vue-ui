@@ -141,6 +141,7 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
     }
 
     if (expandControlled.value) {
+      pendingExpandKeys.clear()
       expansionInitialized = true
       knownBranchKeys = currentBranchKeys
       return
@@ -174,6 +175,11 @@ export function useOrgTreeIndex(options: UseOrgTreeIndexOptions) {
 
     for (const key of explicitExpandState.keys()) {
       if (!currentBranchKeys.has(key)) explicitExpandState.delete(key)
+    }
+
+    const byKey = indexState.value.byKey
+    for (const key of pendingExpandKeys) {
+      if (!byKey.has(key)) pendingExpandKeys.delete(key)
     }
 
     knownBranchKeys = currentBranchKeys

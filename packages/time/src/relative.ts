@@ -131,7 +131,7 @@ export function formatRelativeTime(
 
   // Minimal fallback for runtimes without Intl.RelativeTimeFormat.
   if (amount === 0) return 'just now'
-  const suffix = unit.endsWith('s') ? unit : `${unit}s`
+  const suffix = amount === 1 ? unit : `${unit}s`
   return diff < 0 ? `${amount} ${suffix} ago` : `in ${amount} ${suffix}`
 }
 

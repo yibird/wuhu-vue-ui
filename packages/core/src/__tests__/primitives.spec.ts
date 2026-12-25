@@ -4,6 +4,7 @@ import { useControllableState } from '../hooks/useControllableState'
 import { useDismissable } from '../hooks/useDismissable'
 import { useKeyboardNavigation } from '../hooks/useKeyboardNavigation'
 import { useMediaQuery, usePrefersReducedMotion } from '../hooks/useMediaQuery'
+import { usePointerDrag } from '../hooks/usePointerDrag'
 import { useRaf } from '../hooks/useRaf'
 import { useIntervalFn, useTimeoutFn } from '../hooks/useTimer'
 import { clamp } from '../utils/math'
@@ -208,6 +209,40 @@ describe('useDismissable', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(onDismiss).not.toHaveBeenCalled()
   })
+
+  it('ignores Escape while IME composition is active', () => {
+    const onDismiss = vi.fn()
+    const dismiss = useDismissable({ onDismiss })
+    dismiss.start()
+
+    const event = new KeyboardEvent('keydown', { key: 'Escape', isComposing: true })
+    window.dispatchEvent(event)
+    expect(onDismiss).not.toHaveBeenCalled()
+
+    dismiss.stop()
+  })
+})
+
+describe('usePointerDrag', () => {
+  it('cancels the active drag and cleans up listeners on window blur', () => {
+    const onCancel = vi.fn()
+    const onMove = vi.fn()
+    const scope = effectScope()
+    const drag = scope.run(() => usePointerDrag({ onMove, onCancel }))!
+
+    drag.start({ pointerId: 7 } as PointerEvent)
+    expect(drag.pointerId()).toBe(7)
+
+    window.dispatchEvent(new FocusEvent('blur'))
+    expect(drag.pointerId()).toBeNull()
+    expect(onCancel).toHaveBeenCalledOnce()
+    expect(onCancel.mock.calls[0]?.[0]?.pointerId).toBe(7)
+
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7 }))
+    expect(onMove).not.toHaveBeenCalled()
+
+    scope.stop()
+  })
 })
 
 describe('useMediaQuery', () => {
@@ -275,6 +310,22 @@ describe('useMediaQuery', () => {
 
     scopeB.stop()
     expect(mediaQuery.removeEventListener).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns the current match without attaching a listener outside an effect scope', () => {
+    const mediaQuery = {
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => mediaQuery),
+    )
+
+    const matches = useMediaQuery('(min-width: 800px)')
+    expect(matches.value).toBe(true)
+    expect(mediaQuery.addEventListener).not.toHaveBeenCalled()
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { resolveZipPath, ZipArchive } from '../core/zip'
+import { resolveZipPath, TarArchive, ZipArchive } from '../core/zip'
 
 function storedZip(files: Array<{ name: string; content: string }>): Uint8Array {
   const encoder = new TextEncoder()
@@ -97,5 +97,48 @@ describe('ZIP reader', () => {
       'OEBPS/Text/chapter 1.xhtml',
     )
     expect(resolveZipPath('a/b.xml', 'https://example.com/x')).toBe('https://example.com/x')
+    expect(resolveZipPath('OEBPS/Text/ch1.xhtml', '/images/cover.png')).toBe('images/cover.png')
+    expect(resolveZipPath('OEBPS/Text/ch1.xhtml', '\\images\\cover.png')).toBe('images/cover.png')
+  })
+
+  it('parses UTF-8 PAX record lengths in byte units', async () => {
+    const encoder = new TextEncoder()
+    const recordBody = ' path=文档/报告.txt\n'
+    const baseLen = encoder.encode(recordBody).byteLength
+    let totalLen = baseLen + String(baseLen).length
+    while (encoder.encode(`${totalLen}${recordBody}`).byteLength !== totalLen) {
+      totalLen = encoder.encode(`${totalLen}${recordBody}`).byteLength
+    }
+    const paxPayload = encoder.encode(`${totalLen}${recordBody}`)
+
+    const writeHeader = (name: string, size: number, type: string): Uint8Array => {
+      const header = new Uint8Array(512)
+      header.set(encoder.encode(name), 0)
+      header.set(encoder.encode(size.toString(8).padStart(11, '0') + '\0'), 124)
+      header[156] = type.charCodeAt(0)
+      return header
+    }
+
+    const fileData = encoder.encode('hi')
+    const paxPad = new Uint8Array(Math.ceil(paxPayload.byteLength / 512) * 512)
+    paxPad.set(paxPayload)
+    const filePad = new Uint8Array(512)
+    filePad.set(fileData)
+
+    const tar = new Uint8Array(512 + paxPad.length + 512 + filePad.length + 1024)
+    let cursor = 0
+    for (const part of [
+      writeHeader('PaxHeaders/x', paxPayload.byteLength, 'x'),
+      paxPad,
+      writeHeader('fallback.txt', fileData.byteLength, '0'),
+      filePad,
+    ]) {
+      tar.set(part, cursor)
+      cursor += part.length
+    }
+
+    const archive = TarArchive.parse(tar)
+    expect(archive.entries.map((entry) => entry.name)).toEqual(['文档/报告.txt'])
+    expect(await archive.text('文档/报告.txt')).toBe('hi')
   })
 })

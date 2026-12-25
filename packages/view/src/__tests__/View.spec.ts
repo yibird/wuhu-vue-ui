@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vite-plus/test'
 import { h } from 'vue'
 import { View, ViewContent, ViewFooter, ViewHeader, ViewSider } from '../../index'
+import { isZeroCssSize } from '../context'
 
 describe('View', () => {
   it('renders a full-size flex root with gap', () => {
@@ -299,5 +300,18 @@ describe('View', () => {
     await wrapper.get('.w-view-sider__trigger-button').trigger('mouseenter')
     expect(document.querySelector('.w-tooltip')).toBeNull()
     wrapper.unmount()
+  })
+
+  it('normalizes CSS sizes in isZeroCssSize', () => {
+    expect(isZeroCssSize(0)).toBe(true)
+    expect(isZeroCssSize('0')).toBe(true)
+    expect(isZeroCssSize('0px')).toBe(true)
+    expect(isZeroCssSize('0%')).toBe(true)
+    expect(isZeroCssSize('')).toBe(true)
+    expect(isZeroCssSize('   ')).toBe(true)
+    expect(isZeroCssSize(Number.NaN)).toBe(true)
+    expect(isZeroCssSize(48)).toBe(false)
+    expect(isZeroCssSize('48px')).toBe(false)
+    expect(isZeroCssSize('.5rem')).toBe(false)
   })
 })

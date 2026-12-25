@@ -49,7 +49,9 @@ function markVisible() {
 }
 
 function handleIntersection(entries: IntersectionObserverEntry[]) {
-  const nextEntry = entries[entries.length - 1]
+  const nextEntry =
+    (props.once ? entries.find((item) => item.isIntersecting) : undefined) ??
+    entries[entries.length - 1]
   if (!nextEntry) return
 
   const wasVisible = isVisible.value

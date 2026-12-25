@@ -244,4 +244,16 @@ describe('IconPicker', () => {
 
     wrapper.unmount()
   })
+
+  it('clamps fractional columns below 1 to 1 and announces filter count', async () => {
+    const wrapper = mountPicker({ columns: 0.5 })
+
+    expect(wrapper.findAll('.w-icon-picker__item').length).toBeGreaterThan(0)
+    expect(wrapper.get('[role="status"]').text()).toBe('找到 129 个图标')
+
+    await wrapper.get('.w-icon-picker__search input').setValue('no-such-icon')
+    expect(wrapper.get('[role="status"]').text()).toBe('没有匹配的图标')
+
+    wrapper.unmount()
+  })
 })

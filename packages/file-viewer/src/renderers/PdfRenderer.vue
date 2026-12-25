@@ -165,7 +165,9 @@ async function load(): Promise<void> {
     pdfjsModule.value = module
     if (props.options.pdf?.workerSrc) {
       module.GlobalWorkerOptions ??= {}
-      module.GlobalWorkerOptions.workerSrc = props.options.pdf.workerSrc
+      if (module.GlobalWorkerOptions.workerSrc !== props.options.pdf.workerSrc) {
+        module.GlobalWorkerOptions.workerSrc = props.options.pdf.workerSrc
+      }
     }
 
     const hadPassword = Boolean(password.value)
@@ -275,8 +277,16 @@ async function renderPage(): Promise<void> {
   const token = ++renderToken
   renderError.value = ''
 
+  const previousTask = renderTask
+  if (previousTask) {
+    previousTask.cancel?.()
+    await previousTask.promise.catch(() => {})
+    if (renderTask === previousTask) renderTask = undefined
+    if (token !== renderToken || destroyed) return
+  }
+
+  let activeTask: PdfRenderTask | undefined
   try {
-    renderTask?.cancel?.()
     const pageNumber = Math.min(Math.max(1, props.page), pageCount.value)
     const page = await document.getPage(pageNumber)
     if (token !== renderToken || destroyed) return
@@ -292,7 +302,10 @@ async function renderPage(): Promise<void> {
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Canvas 2D is not available.')
 
-    const ratio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2)
+    const rawRatio = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2)
+    const MAX_CANVAS_PIXELS = 24_000_000
+    const area = Math.max(1, viewport.width * viewport.height)
+    const ratio = Math.min(rawRatio, Math.sqrt(MAX_CANVAS_PIXELS / area))
     canvas.width = Math.max(1, Math.floor(viewport.width * ratio))
     canvas.height = Math.max(1, Math.floor(viewport.height * ratio))
     canvas.style.width = `${viewport.width}px`
@@ -300,18 +313,19 @@ async function renderPage(): Promise<void> {
     pageWidth.value = viewport.width
     pageHeight.value = viewport.height
 
-    renderTask = page.render({
+    activeTask = page.render({
       canvasContext: context,
       viewport,
       transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined,
     })
-    await renderTask.promise
+    renderTask = activeTask
+    await activeTask.promise
     if (token !== renderToken || destroyed) return
 
     if (module && props.options.pdf?.textLayer !== false) {
       await renderTextLayer(page, viewport, module, token)
     } else if (textLayerRef.value) {
-      textLayerRef.value.innerHTML = ''
+      textLayerRef.value.textContent = ''
     }
   } catch (cause) {
     const name =
@@ -321,6 +335,8 @@ async function renderPage(): Promise<void> {
     if (name.includes('Cancelled') || token !== renderToken || destroyed) return
     renderError.value =
       cause instanceof Error ? cause.message : props.messages.renderers.pdf.renderError
+  } finally {
+    if (activeTask && renderTask === activeTask) renderTask = undefined
   }
 }
 
@@ -348,6 +364,14 @@ onBeforeUnmount(() => {
   loadToken += 1
   renderToken += 1
   renderTask?.cancel?.()
+  renderTask = undefined
+  if (canvasRef.value) {
+    canvasRef.value.width = 0
+    canvasRef.value.height = 0
+  }
+  if (textLayerRef.value) {
+    textLayerRef.value.textContent = ''
+  }
   void activeLoadingTask?.destroy?.()
   activeLoadingTask = undefined
   bytes = undefined
@@ -411,7 +435,7 @@ onBeforeUnmount(() => {
     </template>
 
     <template v-else>
-      <div class="w-file-viewer__pdf-viewport">
+      <div class="w-file-viewer__pdf-viewport w-file-viewer__scroll">
         <div
           class="w-file-viewer__pdf-page"
           :style="{ width: `${pageWidth}px`, minHeight: `${pageHeight}px` }"

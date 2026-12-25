@@ -8,6 +8,8 @@ interface DirectiveState {
   options: RippleOptions
   originalPosition: string
   positionApplied: boolean
+  originalDisplay: string
+  displayApplied: boolean
   hadHostClass: boolean
   disposers: Set<() => void>
   onPointerDown: (event: Event) => void
@@ -35,16 +37,20 @@ function triggerWave(element: HTMLElement, event: Event, state: DirectiveState) 
 export const vRipple: Directive<HTMLElement, RippleDirectiveValue> = {
   mounted(element, binding) {
     const options = normalizeOptions(binding.value)
-    const computedPosition =
-      typeof window === 'undefined' ? 'static' : window.getComputedStyle(element).position
+    const computedStyle = typeof window === 'undefined' ? null : window.getComputedStyle(element)
+    const computedPosition = computedStyle?.position ?? 'static'
     // Only add positioning when the host is statically positioned. Existing
     // relative/absolute/fixed/sticky positioning is left untouched.
     const positionApplied = !computedPosition || computedPosition === 'static'
+    // Promote inline hosts so width/height clipping and ripple geometry apply.
+    const displayApplied = computedStyle?.display === 'inline'
 
     const state: DirectiveState = {
       options,
       originalPosition: element.style.position,
       positionApplied,
+      originalDisplay: element.style.display,
+      displayApplied,
       hadHostClass: element.classList.contains('w-ripple-host'),
       disposers: new Set(),
       onPointerDown(event) {
@@ -71,6 +77,7 @@ export const vRipple: Directive<HTMLElement, RippleDirectiveValue> = {
 
     states.set(element, state)
     if (positionApplied) element.style.position = 'relative'
+    if (displayApplied) element.style.display = 'inline-block'
     // The host-only class provides the clipping context without forcing a
     // display model (inline-flex) on the consumer's element.
     element.classList.add('w-ripple-host')
@@ -93,6 +100,7 @@ export const vRipple: Directive<HTMLElement, RippleDirectiveValue> = {
     for (const dispose of Array.from(state.disposers)) dispose()
     state.disposers.clear()
     if (state.positionApplied) element.style.position = state.originalPosition
+    if (state.displayApplied) element.style.display = state.originalDisplay
     if (!state.hadHostClass) element.classList.remove('w-ripple-host')
 
     states.delete(element)

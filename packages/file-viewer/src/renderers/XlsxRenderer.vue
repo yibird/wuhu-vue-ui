@@ -126,7 +126,7 @@ onBeforeUnmount(() => {
           messages.viewer.truncated
         }}</span>
       </div>
-      <div class="w-file-viewer__sheet-scroll">
+      <div class="w-file-viewer__sheet-scroll w-file-viewer__scroll">
         <!--
           Controlled v-html exception: sheet markup is assembled by
           core/xlsx.ts and core/odf.ts only, with escapeHtml / escapeAttribute /

@@ -19,15 +19,15 @@
   box-decoration-break: clone;
 
   &.is-animated {
+    background-size: 200% 200%;
     animation-name: w-gradient-text-flow;
     animation-timing-function: linear;
     animation-iteration-count: infinite;
-    will-change: background-position;
   }
 
   &.is-animated.is-conic {
+    background-size: auto;
     animation-name: w-gradient-text-rotate;
-    will-change: auto;
   }
 }
 
@@ -63,6 +63,6 @@
   .w-gradient-text.is-animated {
     animation: none;
     background-position: 0% 0%;
-    will-change: auto;
+    background-size: 100% 100%;
   }
 }

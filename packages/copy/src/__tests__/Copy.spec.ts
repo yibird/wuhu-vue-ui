@@ -385,4 +385,49 @@ describe('Copy', () => {
 
     expect(execCommand).toHaveBeenCalledWith('copy')
   })
+
+  it('announces copy success and failure via a polite live region', async () => {
+    mockClipboard()
+    writeText.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('nope'))
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: vi.fn(() => false),
+    })
+
+    const wrapper = mount(Copy, { props: { text: () => 'status-check', showIcon: false } })
+    const live = wrapper.get('[role="status"]')
+    expect(live.attributes('aria-live')).toBe('polite')
+    expect(live.text()).toBe('')
+
+    await wrapper.get('.w-copy__trigger').trigger('click')
+    await flushPromises()
+    expect(live.text()).toBe('复制成功')
+
+    await wrapper.get('.w-copy__trigger').trigger('click')
+    await flushPromises()
+    expect(live.text()).toBe('复制失败')
+
+    wrapper.unmount()
+  })
+
+  it('continues copying even when the copy event listener throws', async () => {
+    mockClipboard()
+    writeText.mockResolvedValue(undefined)
+
+    const wrapper = mount(Copy, {
+      props: {
+        text: () => 'resilient',
+        onCopy: () => {
+          throw new Error('listener failed')
+        },
+      },
+    })
+
+    await wrapper.get('.w-copy__trigger').trigger('click')
+    await flushPromises()
+
+    expect(writeText).toHaveBeenCalledWith('resilient')
+    expect(wrapper.emitted('success')?.[0]).toEqual(['resilient'])
+    wrapper.unmount()
+  })
 })

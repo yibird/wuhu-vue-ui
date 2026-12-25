@@ -429,4 +429,33 @@ describe('FileViewer', () => {
     expect(wrapper.classes()).not.toContain('is-fullscreen')
     wrapper.unmount()
   })
+
+  it('ignores non-finite zoom and rotation updates and respects contenteditable in keyboard handling', async () => {
+    const file = new File(['nav'], 'nav.txt', { type: 'text/plain' })
+    const wrapper = mount(FileViewer, {
+      props: {
+        file,
+        renderers: { text: createPrintRenderer(true, true) },
+        zoom: 1.5,
+        rotation: 90,
+      },
+    })
+    await waitForText('Test renderer', wrapper)
+
+    await wrapper.setProps({ zoom: Number.NaN, rotation: Number.POSITIVE_INFINITY })
+    await nextTick()
+    const vm = wrapper.vm as unknown as {
+      getState: () => { zoom: number; rotation: number }
+    }
+    expect(vm.getState().zoom).toBe(1.5)
+    expect(vm.getState().rotation).toBe(90)
+
+    const editable = document.createElement('div')
+    editable.setAttribute('contenteditable', '')
+    wrapper.element.appendChild(editable)
+    editable.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }))
+    await nextTick()
+    expect(vm.getState().zoom).toBe(1.5)
+    wrapper.unmount()
+  })
 })

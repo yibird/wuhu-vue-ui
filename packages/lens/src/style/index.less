@@ -3,20 +3,17 @@
 /* Register mask stop lengths so radial-gradient smoothly interpolates on reveal/hide. */
 @property --w-lens-mask-radius {
   syntax: '<length-percentage>';
-  inherits: true;
+  inherits: false;
   initial-value: 0px;
 }
 
 @property --w-lens-mask-edge {
   syntax: '<length-percentage>';
-  inherits: true;
+  inherits: false;
   initial-value: 0px;
 }
 
 .w-lens {
-  --w-lens-mask-radius: 0px;
-  --w-lens-mask-edge: 0px;
-
   position: relative;
   display: block;
   overflow: hidden;
@@ -38,11 +35,6 @@
     opacity: var(--w-lens-opacity-disabled, 0.55);
   }
 
-  &.is-active {
-    --w-lens-mask-radius: calc(var(--w-lens-size, 170px) / 2);
-    --w-lens-mask-edge: calc(var(--w-lens-size, 170px) / 2 + 1px);
-  }
-
   &__content {
     position: relative;
     z-index: 1;
@@ -62,6 +54,9 @@
   }
 
   &__layer {
+    --w-lens-mask-radius: 0px;
+    --w-lens-mask-edge: 0px;
+
     position: absolute;
     z-index: 2;
     inset: 0;
@@ -94,6 +89,8 @@
   }
 
   &.is-active &__layer {
+    --w-lens-mask-radius: calc(var(--w-lens-size, 170px) / 2);
+    --w-lens-mask-edge: calc(var(--w-lens-size, 170px) / 2 + 1px);
     opacity: 1;
   }
 

@@ -198,7 +198,17 @@ export async function renderEpubChapter(
   if (!zip.has(chapter.path)) throw new Error('Chapter file is missing.')
 
   const source = await zip.text(chapter.path)
-  const document = new DOMParser().parseFromString(source, 'text/html')
+  const parser = new DOMParser()
+  const isXhtml = /\.xhtml$/i.test(chapter.path) || /<\?xml/i.test(source.trimStart())
+  let document: Document
+  if (isXhtml) {
+    const parsed = parser.parseFromString(source, 'application/xhtml+xml')
+    document = parsed.querySelector('parsererror')
+      ? parser.parseFromString(source, 'text/html')
+      : parsed
+  } else {
+    document = parser.parseFromString(source, 'text/html')
+  }
 
   for (const remove of Array.from(
     document.querySelectorAll('script, style, link, meta, base, iframe, object, embed'),
@@ -212,7 +222,12 @@ export async function renderEpubChapter(
       image.remove()
       continue
     }
-    if (/^(https?:|data:image\/)/i.test(src)) continue
+    if (
+      /^https?:/i.test(src) ||
+      /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,[a-z0-9+/=\s]+$/i.test(src)
+    ) {
+      continue
+    }
 
     const target = resolveZipPath(chapter.path, decodeZipHref(src.split(/[?#]/)[0] ?? ''))
     const alt = image.getAttribute('alt') ?? ''
@@ -242,7 +257,7 @@ export async function renderEpubChapter(
     }
   }
 
-  const body = document.body
+  const body = document.body ?? document.getElementsByTagName('body')[0]
   if (!body) return ''
   return sanitizeHtml(body.innerHTML, { allowDataImage: true })
 }

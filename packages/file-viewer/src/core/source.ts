@@ -75,6 +75,7 @@ export function createFileViewerSource(
         })
         .catch((error: unknown) => {
           blobPromise = undefined
+          if (disposed || (error instanceof Error && error.name === 'AbortError')) throw error
           throw new Error(
             `Failed to fetch the file. Check the URL and CORS policy. ${
               error instanceof Error ? error.message : ''

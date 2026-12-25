@@ -113,6 +113,11 @@ const resolvedWords = computed<string[]>(() => {
 const hasCustomDefaultSlot = computed<boolean>(() => hasPropSource.value && Boolean(slots.default))
 const hasCustomCursorSlot = computed<boolean>(() => Boolean(slots.cursor))
 const canRun = computed(() => isMounted.value && (!props.startOnView || isInView.value))
+const srText = computed(() => {
+  if (props.loop) return ''
+  const words = resolvedWords.value
+  return words.length > 0 ? (words[words.length - 1] ?? '') : ''
+})
 
 const {
   displayText,
@@ -300,7 +305,12 @@ defineExpose<TypingAnimationExpose>({
     <SlotTextCapture v-if="!hasPropSource">
       <slot v-bind="captureSlotProps" />
     </SlotTextCapture>
-    <span :class="textClasses" :style="styles?.text">
+    <span v-if="!loop && srText" class="w-typing-animation__sr-only">{{ srText }}</span>
+    <span
+      :class="textClasses"
+      :style="styles?.text"
+      :aria-hidden="!loop && srText ? 'true' : undefined"
+    >
       <slot v-if="hasCustomDefaultSlot" v-bind="slotProps" />
       <template v-else>{{ displayText }}</template>
     </span>

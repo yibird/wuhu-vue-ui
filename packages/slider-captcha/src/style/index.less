@@ -54,7 +54,6 @@
     filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35));
     transition: transform var(--w-slider-captcha-duration-fast)
       var(--w-slider-captcha-easing-standard);
-    will-change: transform;
   }
 
   &__refresh {
@@ -250,6 +249,10 @@
     .w-slider-captcha__fill,
     .w-slider-captcha__piece {
       transition: none;
+    }
+
+    .w-slider-captcha__piece {
+      will-change: transform;
     }
   }
 
@@ -585,5 +588,9 @@
   .w-slider-captcha__slider,
   .w-slider-captcha__tip {
     transition: none;
+  }
+
+  .w-slider-captcha.is-dragging .w-slider-captcha__piece {
+    will-change: auto;
   }
 }

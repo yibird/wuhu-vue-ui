@@ -84,8 +84,11 @@ export function useMediaQuery(query: MaybeRefOrGetter<string>): Readonly<Ref<boo
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return readonly(shallowRef(false))
     }
+    if (!getCurrentScope()) {
+      return readonly(shallowRef(window.matchMedia(query).matches))
+    }
     const { matches, release } = acquireMediaQuery(query)
-    if (getCurrentScope()) onScopeDispose(release)
+    onScopeDispose(release)
     return readonly(matches)
   }
 

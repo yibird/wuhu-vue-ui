@@ -89,7 +89,12 @@ const TEXT_KINDS = new Set<FileViewerKind>([
 
 async function parse(): Promise<void> {
   try {
-    const reader = await openArchive(await props.source.getArrayBuffer(), props.source.name)
+    const reader = await openArchive(await props.source.getArrayBuffer(), props.source.name, {
+      maxEntries: Math.max(10_000, maxEntries.value),
+      ...(props.options.archive?.maxEntryBytes !== undefined
+        ? { maxEntryBytes: props.options.archive.maxEntryBytes }
+        : {}),
+    })
     if (disposed) return
     archive.value = reader
     entries.value = [...reader.entries].sort((a, b) => {
@@ -213,7 +218,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="w-file-viewer__archive-layout">
-        <div class="w-file-viewer__archive-list">
+        <div class="w-file-viewer__archive-list w-file-viewer__scroll">
           <div
             v-for="({ entry, sizeText, dateText }, index) in filteredEntries"
             :key="`${entry.name}-${index}`"
@@ -222,10 +227,11 @@ onBeforeUnmount(() => {
               'is-active': selected?.name === entry.name,
               'is-directory': entry.directory,
             }"
-            role="button"
+            :role="entry.directory ? undefined : 'button'"
             :tabindex="entry.directory ? -1 : 0"
             @click="selectEntry(entry)"
             @keydown.enter="selectEntry(entry)"
+            @keydown.space.prevent="selectEntry(entry)"
           >
             <span class="w-file-viewer__archive-name">
               <svg v-if="entry.directory" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -284,7 +290,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <div class="w-file-viewer__archive-preview">
+        <div class="w-file-viewer__archive-preview w-file-viewer__scroll">
           <div v-if="!selected" class="w-file-viewer__archive-empty">
             {{ messages.renderers.archive.preview }}
           </div>

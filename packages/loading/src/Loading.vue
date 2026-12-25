@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, useAttrs, watch, type CSSProperties } from 'vue'
+import {
+  computed,
+  nextTick,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+  useAttrs,
+  watch,
+  type CSSProperties,
+} from 'vue'
 import { lockBodyScroll, unlockBodyScroll } from './hooks/scrollLock'
 import type { LoadingAnimation, LoadingProps, LoadingSlots } from './types'
 
@@ -98,29 +109,101 @@ function toCssUnit(value: string | number | undefined): string | undefined {
   return trimmed
 }
 
+const overlayRef = ref<HTMLElement>()
 let scrollLocked = false
+let active = true
+let focusTrapped = false
+let previousFocus: HTMLElement | null = null
+
+const FOCUSABLE_SELECTOR =
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hasAttribute('disabled') && el.tabIndex >= 0,
+  )
+}
+
+function handleTrapKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Tab' || !overlayRef.value) return
+  const focusable = getFocusableElements(overlayRef.value)
+  if (focusable.length === 0) {
+    event.preventDefault()
+    overlayRef.value.focus({ preventScroll: true })
+    return
+  }
+  const first = focusable[0]!
+  const last = focusable[focusable.length - 1]!
+  const current = document.activeElement
+  if (event.shiftKey) {
+    if (current === first || !overlayRef.value.contains(current)) {
+      event.preventDefault()
+      last.focus({ preventScroll: true })
+    }
+  } else if (current === last || !overlayRef.value.contains(current)) {
+    event.preventDefault()
+    first.focus({ preventScroll: true })
+  }
+}
+
+function enableFocusTrap() {
+  if (focusTrapped || typeof document === 'undefined' || typeof window === 'undefined') return
+  focusTrapped = true
+  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  window.addEventListener('keydown', handleTrapKeydown, true)
+  void nextTick(() => {
+    if (!focusTrapped || !overlayRef.value) return
+    const focusable = getFocusableElements(overlayRef.value)
+    ;(focusable[0] ?? overlayRef.value).focus({ preventScroll: true })
+  })
+}
+
+function releaseFocusTrap() {
+  if (!focusTrapped) return
+  focusTrapped = false
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleTrapKeydown, true)
+  }
+  const target = previousFocus
+  previousFocus = null
+  if (target && target.isConnected) {
+    target.focus({ preventScroll: true })
+  }
+}
 
 function syncScrollLock() {
-  const shouldLock = props.full && props.open
+  const shouldLock = active && props.full && props.open
 
   if (shouldLock && !scrollLocked) {
     lockBodyScroll()
     scrollLocked = true
+    enableFocusTrap()
   } else if (!shouldLock && scrollLocked) {
+    releaseFocusTrap()
     unlockBodyScroll()
     scrollLocked = false
   }
 }
 
-watch(() => [props.full, props.open], syncScrollLock)
-
-onMounted(syncScrollLock)
-
-onBeforeUnmount(() => {
+function releaseScrollLock() {
+  releaseFocusTrap()
   if (!scrollLocked) return
   unlockBodyScroll()
   scrollLocked = false
+}
+
+watch(() => [props.full, props.open], syncScrollLock)
+
+onMounted(syncScrollLock)
+onActivated(() => {
+  active = true
+  syncScrollLock()
 })
+onDeactivated(() => {
+  active = false
+  releaseScrollLock()
+})
+onBeforeUnmount(releaseScrollLock)
 
 function close() {
   emit('update:open', false)
@@ -136,7 +219,9 @@ defineExpose({
     <Transition name="w-loading-fade" @after-leave="emit('after-leave')">
       <div
         v-if="open"
+        ref="overlayRef"
         v-bind="restAttrs"
+        :tabindex="full ? -1 : undefined"
         class="w-loading"
         :class="[
           attrs.class,

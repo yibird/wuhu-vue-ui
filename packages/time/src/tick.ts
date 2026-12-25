@@ -36,14 +36,19 @@ export function subscribeTick(interval: number, listener: (now: number) => void)
     }, delay)
   }
 
-  return () => {
-    const current = tickEntries.get(delay)
-    if (!current) return
+  const subscribedEntry = entry
+  let unsubscribed = false
 
-    current.listeners.delete(listener)
-    if (current.listeners.size === 0) {
-      if (current.timer !== undefined) clearInterval(current.timer)
-      tickEntries.delete(delay)
+  return () => {
+    if (unsubscribed) return
+    unsubscribed = true
+
+    subscribedEntry.listeners.delete(listener)
+    if (subscribedEntry.listeners.size === 0) {
+      if (subscribedEntry.timer !== undefined) clearInterval(subscribedEntry.timer)
+      if (tickEntries.get(delay) === subscribedEntry) {
+        tickEntries.delete(delay)
+      }
     }
   }
 }

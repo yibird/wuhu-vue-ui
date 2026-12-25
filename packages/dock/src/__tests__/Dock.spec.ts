@@ -152,6 +152,33 @@ describe('Dock', () => {
     wrapper.unmount()
   })
 
+  it('blocks unsafe URL protocols and allows safe/relative URLs', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const wrapper = mount(Dock, {
+      props: {
+        items: [
+          { label: 'JS', url: 'javascript:alert(1)' },
+          { label: 'Data', url: 'data:text/html,<script>alert(1)</script>' },
+          { label: 'Relative', url: '/docs/intro' },
+          { label: 'Mail', url: 'mailto:hi@example.com' },
+        ],
+      },
+    })
+
+    const buttons = wrapper.findAll('.w-dock__item')
+    await buttons[0]!.trigger('click')
+    await buttons[1]!.trigger('click')
+    expect(open).not.toHaveBeenCalled()
+
+    await buttons[2]!.trigger('click')
+    await buttons[3]!.trigger('click')
+    expect(open).toHaveBeenNthCalledWith(1, '/docs/intro', '_self', 'noopener,noreferrer')
+    expect(open).toHaveBeenNthCalledWith(2, 'mailto:hi@example.com', '_self', 'noopener,noreferrer')
+
+    open.mockRestore()
+    wrapper.unmount()
+  })
+
   it('ignores disabled items', async () => {
     const command = vi.fn()
     const wrapper = mount(Dock, {

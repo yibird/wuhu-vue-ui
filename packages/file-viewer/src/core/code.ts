@@ -1,4 +1,7 @@
-import { extensionOf, escapeHtml } from './format'
+import { normalizeCodeLanguage } from './code-language'
+import { escapeHtml } from './format'
+
+export { LANGUAGE_ALIASES, detectCodeLanguage, normalizeCodeLanguage } from './code-language'
 
 export type CodeTokenType =
   | 'plain'
@@ -334,138 +337,6 @@ const LANGUAGE_DEFINITIONS: Record<string, LanguageDefinition> = {
   diff: {
     diff: true,
   },
-}
-
-const EXTENSION_LANGUAGES: Record<string, string> = {
-  js: 'javascript',
-  mjs: 'javascript',
-  cjs: 'javascript',
-  jsx: 'javascript',
-  ts: 'typescript',
-  mts: 'typescript',
-  cts: 'typescript',
-  tsx: 'typescript',
-  vue: 'vue',
-  svelte: 'html',
-  astro: 'html',
-  html: 'html',
-  htm: 'html',
-  xhtml: 'html',
-  xml: 'xml',
-  xsl: 'xml',
-  xslt: 'xml',
-  xsd: 'xml',
-  svg: 'xml',
-  rss: 'xml',
-  atom: 'xml',
-  plist: 'xml',
-  json: 'json',
-  jsonc: 'json',
-  json5: 'json',
-  geojson: 'json',
-  css: 'css',
-  less: 'scss',
-  scss: 'scss',
-  sass: 'scss',
-  styl: 'scss',
-  py: 'python',
-  pyw: 'python',
-  java: 'java',
-  kt: 'kotlin',
-  kts: 'kotlin',
-  scala: 'java',
-  groovy: 'java',
-  gradle: 'groovy',
-  c: 'c',
-  h: 'c',
-  cc: 'cpp',
-  cpp: 'cpp',
-  cxx: 'cpp',
-  hpp: 'cpp',
-  hh: 'cpp',
-  hxx: 'cpp',
-  cs: 'csharp',
-  fs: 'csharp',
-  fsx: 'csharp',
-  go: 'go',
-  rs: 'rust',
-  swift: 'swift',
-  php: 'php',
-  phtml: 'php',
-  rb: 'ruby',
-  erb: 'ruby',
-  rake: 'ruby',
-  sh: 'shell',
-  bash: 'shell',
-  zsh: 'shell',
-  fish: 'shell',
-  ksh: 'shell',
-  awk: 'shell',
-  sed: 'shell',
-  ps1: 'powershell',
-  psm1: 'powershell',
-  bat: 'shell',
-  cmd: 'shell',
-  sql: 'sql',
-  graphql: 'graphql',
-  gql: 'graphql',
-  yaml: 'yaml',
-  yml: 'yaml',
-  toml: 'toml',
-  ini: 'ini',
-  cfg: 'ini',
-  conf: 'ini',
-  properties: 'ini',
-  env: 'ini',
-  tf: 'hcl',
-  tfvars: 'hcl',
-  hcl: 'hcl',
-  diff: 'diff',
-  patch: 'diff',
-  dockerfile: 'docker',
-  makefile: 'makefile',
-  cmake: 'makefile',
-}
-
-const LANGUAGE_ALIASES: Record<string, string> = {
-  js: 'javascript',
-  ts: 'typescript',
-  tsx: 'typescript',
-  jsx: 'javascript',
-  sh: 'shell',
-  bash: 'shell',
-  zsh: 'shell',
-  py: 'python',
-  rb: 'ruby',
-  rs: 'rust',
-  yml: 'yaml',
-  md: 'plaintext',
-  markdown: 'plaintext',
-  text: 'plaintext',
-  txt: 'plaintext',
-  plain: 'plaintext',
-  html5: 'html',
-  cxx: 'cpp',
-  'c++': 'cpp',
-  cs: 'csharp',
-  'c#': 'csharp',
-  kt: 'kotlin',
-  golang: 'go',
-}
-
-export function detectCodeLanguage(name: string): string {
-  const base = name.split(/[\\/]/).pop()?.toLowerCase() ?? ''
-  if (base === 'dockerfile') return 'docker'
-  if (base === 'makefile' || base === 'cmakelists.txt') return 'makefile'
-  if (base === '.gitignore' || base === '.gitattributes' || base === '.env') return 'ini'
-
-  const extension = extensionOf(name)
-  return EXTENSION_LANGUAGES[extension] ?? 'plaintext'
-}
-
-export function normalizeCodeLanguage(language: string): string {
-  const value = language.trim().toLowerCase()
-  return LANGUAGE_ALIASES[value] ?? value
 }
 
 export function getCodeLanguageDefinition(language: string): LanguageDefinition {

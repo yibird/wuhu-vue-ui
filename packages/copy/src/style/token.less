@@ -17,7 +17,7 @@
   --w-copy-border: #e4e4e7;
   --w-copy-color: #52525b;
   --w-copy-color-hover: #18181b;
-  --w-copy-success: #059669;
+  --w-copy-success: #047857;
   --w-copy-radius: 6px;
   --w-copy-duration-fast: 140ms;
   --w-copy-duration-press: 80ms;
@@ -28,12 +28,13 @@
 .w-copy.is-dark,
 .w-copy[data-theme='dark'],
 [data-theme='dark'] .w-copy:not(.is-light),
-.dark .w-copy:not(.is-light) {
+.dark .w-copy:not(.is-light),
+.rp-dark .w-copy:not(.is-light) {
   .w-copy-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .w-copy:not(.is-light) {
+  :root:not([data-theme='light']):not(.rp-light) .w-copy:not(.is-light) {
     .w-copy-dark-tokens();
   }
 }

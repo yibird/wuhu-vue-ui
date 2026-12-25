@@ -86,24 +86,7 @@
   }
 
   // Modern thin scrollbars across scrollable viewer viewports
-  :is(
-    .w-file-viewer__code-shell,
-    .w-file-viewer__image-viewport,
-    .w-file-viewer__font-specimen,
-    .w-file-viewer__pdf-viewport,
-    .w-file-viewer__docx-scroll,
-    .w-file-viewer__sheet-scroll,
-    .w-file-viewer__pptx-viewport,
-    .w-file-viewer__markdown,
-    .w-file-viewer__table-wrap,
-    .w-file-viewer__subtitle-list,
-    .w-file-viewer__archive-list,
-    .w-file-viewer__archive-preview,
-    .w-file-viewer__epub-toc,
-    .w-file-viewer__epub-scroll,
-    .w-file-viewer__info,
-    .w-file-viewer__notices
-  ) {
+  &__scroll {
     scrollbar-width: thin;
     scrollbar-color: var(--w-file-viewer-scrollbar) transparent;
 
@@ -309,6 +292,9 @@
 
     &:focus {
       border-color: var(--w-file-viewer-primary);
+    }
+
+    &:focus:not(:focus-visible) {
       outline: none;
     }
   }
@@ -1670,6 +1656,7 @@
   }
 
   &.is-dark &__xlsx-table td:not([style*='background-color']):not(.is-error) {
+    --w-cell-color: var(--w-file-viewer-text);
     color: var(--w-file-viewer-text);
   }
 
@@ -1994,6 +1981,10 @@
   }
 
   // Archive
+  &__archive {
+    container-type: inline-size;
+  }
+
   &__archive-toolbar {
     display: flex;
     flex: none;
@@ -2013,6 +2004,11 @@
     flex: 1;
     grid-template-columns: minmax(280px, 1.15fr) minmax(240px, 0.85fr);
     min-height: 0;
+
+    @container (max-width: 560px) {
+      grid-template-columns: 1fr;
+      grid-template-rows: minmax(160px, 1fr) minmax(160px, 1fr);
+    }
   }
 
   &__archive-list {
@@ -2084,6 +2080,11 @@
     border-left: 1px solid var(--w-file-viewer-border);
     background: var(--w-file-viewer-surface);
     overflow: auto;
+
+    @container (max-width: 560px) {
+      border-top: 1px solid var(--w-file-viewer-border);
+      border-left: 0;
+    }
   }
 
   &__archive-preview-head {

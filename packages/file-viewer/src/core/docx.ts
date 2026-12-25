@@ -154,7 +154,7 @@ function readRunStyle(rPr: Element | undefined): RunStyle {
 
   const color = xmlValue(firstChild(rPr, 'color'))
   if (color && /^[0-9a-f]{6}$/i.test(color)) style.color = `#${color}`
-  if (color?.toLowerCase() === 'auto') style.color = undefined
+  else if (color?.toLowerCase() === 'auto') style.color = 'auto'
 
   const size = xmlValue(firstChild(rPr, 'sz'))
   if (size) {
@@ -462,7 +462,7 @@ function runStyleToCss(style: RunStyle): string {
   if (style.strike) decoration.push('line-through')
   if (decoration.length) declarations.push(`text-decoration:${decoration.join(' ')}`)
 
-  if (style.color) declarations.push(`color:${style.color}`)
+  if (style.color && style.color !== 'auto') declarations.push(`color:${style.color}`)
   if (style.highlight) declarations.push(`background-color:${style.highlight}`)
   if (style.size) {
     const px = Math.round(((style.size * 2) / 3) * 100) / 100
@@ -774,7 +774,7 @@ async function renderParagraph(
   }
 
   let combined = parts.join('')
-  const marker = context.allowPageBreaks ? buildListMarker(context, style.numbering) : undefined
+  const marker = buildListMarker(context, style.numbering)
   if (marker) {
     combined = `<span class="w-file-viewer__docx-marker">${escapeHtml(marker)}</span>${combined}`
   }
@@ -802,9 +802,12 @@ function tableWidth(table: Element): string {
   if (!raw) return '100%'
   if (type === 'pct') {
     const percent = Number.parseFloat(raw) / 50
-    return `${Math.min(100, Math.max(1, percent))}%`
+    return Number.isFinite(percent) ? `${Math.min(100, Math.max(1, percent))}%` : '100%'
   }
-  if (type === 'dxa') return `${Number.parseFloat(raw) / 15}px`
+  if (type === 'dxa') {
+    const px = Number.parseFloat(raw) / 15
+    return Number.isFinite(px) && px > 0 ? `${px}px` : '100%'
+  }
   return '100%'
 }
 
@@ -820,9 +823,11 @@ function cellStyle(cell: Element): string {
     if (raw) {
       if (type === 'pct') {
         const percent = Number.parseFloat(raw) / 50
-        if (percent > 0) declarations.push(`width:${Math.min(100, percent)}%`)
+        if (Number.isFinite(percent) && percent > 0)
+          declarations.push(`width:${Math.min(100, percent)}%`)
       } else if (type === 'dxa') {
-        declarations.push(`width:${Number.parseFloat(raw) / 15}px`)
+        const px = Number.parseFloat(raw) / 15
+        if (Number.isFinite(px) && px > 0) declarations.push(`width:${px}px`)
       }
     }
   }
@@ -925,13 +930,14 @@ async function renderBodyChildren(
   context: DocxContext,
   parent: Element,
   pages: string[],
+  sharedCurrent?: string[],
 ): Promise<void> {
-  let current: string[] = []
+  const current = sharedCurrent ?? []
 
   const flush = () => {
     const content = current.join('')
     if (content.trim()) pages.push(content)
-    current = []
+    current.length = 0
   }
 
   for (const child of Array.from(parent.children)) {
@@ -953,7 +959,7 @@ async function renderBodyChildren(
 
     if (child.localName === 'sdt') {
       const content = firstChild(child, 'sdtContent')
-      if (content) await renderBodyChildren(context, content, pages)
+      if (content) await renderBodyChildren(context, content, pages, current)
       continue
     }
 
@@ -966,11 +972,11 @@ async function renderBodyChildren(
     }
 
     if (child.children.length > 0) {
-      await renderBodyChildren(context, child, pages)
+      await renderBodyChildren(context, child, pages, current)
     }
   }
 
-  flush()
+  if (!sharedCurrent) flush()
 }
 
 /**
@@ -1010,8 +1016,7 @@ export async function parseDocx(
 
   const maxPages = Math.max(1, options.maxPages ?? 300)
   if (pages.length > maxPages) {
-    const overflow = pages.splice(maxPages)
-    pages[maxPages - 1] = `${pages[maxPages - 1] ?? ''}${overflow.join('')}`
+    pages.length = maxPages
   }
 
   return {

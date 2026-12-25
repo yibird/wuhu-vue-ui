@@ -203,16 +203,17 @@ function close() {
 function closeInternal() {
   if (!isOpen.value) return
   runId++
+  triggerEl.value = null
   menuRef.value?.classList.remove('w-context-menu--reopen')
   openState.setValue(false)
   tree.reset()
 }
 
 function closeWithRestore() {
+  const target = triggerEl.value
   closeInternal()
   nextTick(() => {
-    if (isOpen.value) return
-    const target = triggerEl.value
+    if (unmounted || isOpen.value) return
     if (props.restoreFocus && target?.isConnected) target.focus()
   })
 }
@@ -281,6 +282,7 @@ watch(isOpen, (open) => {
   }
 
   resolvedItems.value = null
+  triggerEl.value = null
   tree.reset()
   emit('close')
 })
@@ -329,6 +331,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unmounted = true
   runId++
+  triggerEl.value = null
   submenuRefs.clear()
 })
 
@@ -360,7 +363,7 @@ defineExpose<ContextMenuExpose>({
         :data-theme="inheritedTheme"
         role="menu"
         aria-orientation="vertical"
-        :aria-activedescendant="tree.activeItemIdAt(0)"
+        :aria-activedescendant="tree.activeItemId.value"
         tabindex="-1"
         @animationend="handleAnimationEnd"
         @keydown="handleKeydown"
@@ -385,49 +388,39 @@ defineExpose<ContextMenuExpose>({
       </div>
     </Transition>
 
-    <template v-if="shouldRender">
-      <Transition
-        v-for="(submenu, depth) in tree.submenus.value"
+    <TransitionGroup name="w-context-menu-sub" appear>
+      <div
+        v-for="(submenu, depth) in shouldRender ? tree.submenus.value : []"
         :key="`${depth}-${String(submenu.parentKey)}`"
-        name="w-context-menu-sub"
-        appear
+        :ref="setSubmenuRef"
+        :data-submenu-depth="depth"
+        :data-theme="inheritedTheme"
+        class="w-context-menu w-context-menu--submenu"
+        :class="[`w-context-menu--${props.size}`, props.classes?.root, props.classes?.submenu]"
+        :style="[submenuStyle(depth, submenu.position), props.styles?.root, props.styles?.submenu]"
+        :data-side="submenu.side"
+        role="menu"
+        aria-orientation="vertical"
+        :aria-label="submenu.label"
+        tabindex="-1"
+        @keydown="handleKeydown"
+        @pointerenter="tree.handlePanelPointerEnter(depth + 1)"
+        @contextmenu.prevent.stop
+        @pointerdown.stop
+        @click.stop
       >
-        <div
-          :ref="setSubmenuRef"
-          :data-submenu-depth="depth"
-          :data-theme="inheritedTheme"
-          class="w-context-menu w-context-menu--submenu"
-          :class="[`w-context-menu--${props.size}`, props.classes?.root, props.classes?.submenu]"
-          :style="[
-            submenuStyle(depth, submenu.position),
-            props.styles?.root,
-            props.styles?.submenu,
-          ]"
-          :data-side="submenu.side"
-          role="menu"
-          aria-orientation="vertical"
-          :aria-label="submenu.label"
-          :aria-activedescendant="tree.activeItemIdAt(depth + 1)"
-          tabindex="-1"
-          @keydown="handleKeydown"
-          @pointerenter="tree.handlePanelPointerEnter(depth + 1)"
-          @contextmenu.prevent.stop
-          @pointerdown.stop
-          @click.stop
-        >
-          <ContextMenuItemsList
-            :items="submenu.items"
-            :level="depth + 1"
-            :active-index="submenu.activeIndex"
-            :open-submenu-key="tree.openSubmenuKeyAt(depth + 1)"
-            :get-item-id="tree.itemId"
-            :classes="props.classes"
-            :styles="props.styles"
-            @item-enter="tree.handleItemPointerEnter"
-            @item-select="tree.activateItem"
-          />
-        </div>
-      </Transition>
-    </template>
+        <ContextMenuItemsList
+          :items="submenu.items"
+          :level="depth + 1"
+          :active-index="submenu.activeIndex"
+          :open-submenu-key="tree.openSubmenuKeyAt(depth + 1)"
+          :get-item-id="tree.itemId"
+          :classes="props.classes"
+          :styles="props.styles"
+          @item-enter="tree.handleItemPointerEnter"
+          @item-select="tree.activateItem"
+        />
+      </div>
+    </TransitionGroup>
   </Teleport>
 </template>

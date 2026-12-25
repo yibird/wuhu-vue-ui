@@ -129,13 +129,13 @@ function invalidateDragRect() {
 
 function trackGeometry() {
   if (typeof window === 'undefined') return
-  window.addEventListener('scroll', invalidateDragRect, true)
-  window.addEventListener('resize', invalidateDragRect)
+  window.addEventListener('scroll', invalidateDragRect, { capture: true, passive: true })
+  window.addEventListener('resize', invalidateDragRect, { passive: true })
 }
 
 function untrackGeometry() {
   if (typeof window === 'undefined') return
-  window.removeEventListener('scroll', invalidateDragRect, true)
+  window.removeEventListener('scroll', invalidateDragRect, { capture: true })
   window.removeEventListener('resize', invalidateDragRect)
 }
 
@@ -322,11 +322,11 @@ function handlePointerDown(event: PointerEvent) {
   dragPointerOffset = pointerPercent !== undefined ? dragStartPosition - pointerPercent : 0
   trackGeometry()
 
+  physics.startDrag(dragStartPosition)
+  drag.start(event)
+
   // Report the position before the pointer moves the divider.
   emit('dragstart', dragStartPosition)
-  physics.startDrag(dragStartPosition)
-
-  drag.start(event)
 }
 
 function handlePointerMove(event: PointerEvent) {
@@ -384,7 +384,7 @@ function stopDragging() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (props.disabled) return
+  if (props.disabled || event.target !== event.currentTarget) return
 
   const step =
     Number.isFinite(props.keyboardStep) && props.keyboardStep > 0

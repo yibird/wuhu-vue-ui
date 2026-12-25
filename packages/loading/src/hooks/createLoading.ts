@@ -94,7 +94,12 @@ export function createLoading(options: LoadingOptions = {}): LoadingInstance {
     },
   })
 
-  app.mount(container)
+  try {
+    app.mount(container)
+  } catch (error) {
+    destroy()
+    throw error
+  }
   instances.set(id, internal)
 
   const close = () => {

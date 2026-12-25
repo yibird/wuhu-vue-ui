@@ -2,18 +2,17 @@
 import type { Extensions } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { watch } from 'vue'
-import { createTiptapExtensions } from './extensions'
 
 const props = defineProps<{
   content: string
   label: string
-  extensions?: Extensions
+  extensions: Extensions
 }>()
 
 const editor = useEditor({
   content: props.content,
   editable: false,
-  extensions: createTiptapExtensions(() => '', props.extensions),
+  extensions: props.extensions,
   editorProps: {
     attributes: {
       class: 'w-tiptap-editor__prosemirror',
@@ -24,11 +23,14 @@ const editor = useEditor({
   },
 })
 
+let lastAppliedContent = props.content
+
 watch(
   () => props.content,
   (content) => {
     const instance = editor.value
-    if (!instance || content === instance.getHTML()) return
+    if (!instance || content === lastAppliedContent) return
+    lastAppliedContent = content
     instance.commands.setContent(content, { emitUpdate: false })
   },
 )

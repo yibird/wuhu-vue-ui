@@ -7,12 +7,14 @@
   --w-time-color-text-tertiary: #94a3b8;
 }
 
-[data-theme='dark'] .w-time {
+[data-theme='dark'] .w-time,
+.dark .w-time,
+.rp-dark .w-time {
   .w-time-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .w-time {
+  :root:not([data-theme='light']):not(.rp-light) .w-time {
     .w-time-dark-tokens();
   }
 }

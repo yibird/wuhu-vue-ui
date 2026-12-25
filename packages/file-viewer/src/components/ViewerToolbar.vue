@@ -116,7 +116,7 @@ function commitPage() {
           v-if="allowZoom && capabilities.zoom"
           class="w-file-viewer__group"
           role="group"
-          :aria-label="messages.zoomIn"
+          :aria-label="`${messages.zoomOut} / ${messages.zoomIn}`"
         >
           <button
             type="button"
@@ -158,7 +158,7 @@ function commitPage() {
           v-if="allowRotate && capabilities.rotate"
           class="w-file-viewer__group"
           role="group"
-          :aria-label="messages.rotateRight"
+          :aria-label="`${messages.rotateLeft} / ${messages.rotateRight}`"
         >
           <button
             type="button"

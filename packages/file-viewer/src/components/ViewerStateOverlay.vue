@@ -57,7 +57,7 @@ defineSlots<{
   <div v-if="showLoading" class="w-file-viewer__loading" role="status" aria-live="polite">
     <slot name="loading" v-bind="stateSlotProps">
       <span class="w-file-viewer__spinner" aria-hidden="true" />
-      <span>{{ status === 'loading' ? messages.loading : messages.parsing }}</span>
+      <span>{{ messages.loading }}</span>
     </slot>
   </div>
 

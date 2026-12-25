@@ -276,7 +276,7 @@ export function useGanttDrag(options: UseGanttDragOptions) {
   })
 
   function beginTaskDrag(event: PointerEvent, row: GanttRow) {
-    if (event.button !== 0) return
+    if (dragState.value || event.button !== 0) return
 
     const target = event.target as HTMLElement | null
     const handle = target?.closest<HTMLElement>('[data-w-gantt-handle]')
@@ -356,7 +356,7 @@ export function useGanttDrag(options: UseGanttDragOptions) {
 
   onScopeDispose(() => {
     cleanupDragListeners(dragState.value?.pointerId ?? 0)
-    if (dragState.value && typeof document !== 'undefined') {
+    if (dragState.value?.active && typeof document !== 'undefined') {
       document.body.style.userSelect = previousUserSelect
     }
     dragState.value = null

@@ -3,6 +3,7 @@ import { computed, type ComponentPublicInstance } from 'vue'
 import type { GanttPopoverState } from '../composables/useGanttPopover'
 import type { GanttPopoverSlotProps, GanttRow, GanttTask } from '../types'
 import { dayDiff, isSameDay } from '../utils/date'
+import GanttIcon from './GanttIcon.vue'
 
 const props = defineProps<{
   state: GanttPopoverState | null
@@ -56,6 +57,26 @@ const dateRangeText = computed(() => {
   return `${start} → ${props.formatDate(props.row.end)}`
 })
 
+const scopedTheme = computed<'dark' | 'light' | undefined>(() => {
+  if (typeof document === 'undefined') return undefined
+  const anchor = props.state?.anchor
+  if (!anchor) return undefined
+  const ganttRoot = anchor.closest('.w-gantt')
+  if (ganttRoot) {
+    if (ganttRoot.classList.contains('is-dark')) return 'dark'
+    if (ganttRoot.classList.contains('is-light')) return 'light'
+    const rootAttr = ganttRoot.getAttribute('data-theme')
+    if (rootAttr === 'dark' || rootAttr === 'light') return rootAttr
+  }
+  const scoped = anchor.closest('[data-theme], .dark, .light, .is-dark, .is-light')
+  if (!scoped || scoped === document.documentElement || scoped === document.body) return undefined
+  const attr = scoped.getAttribute('data-theme')
+  if (attr === 'dark' || attr === 'light') return attr
+  if (scoped.classList.contains('is-dark') || scoped.classList.contains('dark')) return 'dark'
+  if (scoped.classList.contains('is-light') || scoped.classList.contains('light')) return 'light'
+  return undefined
+})
+
 const slotProps = computed<GanttPopoverSlotProps | null>(() => {
   const row = props.row
   if (!row) return null
@@ -82,6 +103,7 @@ const slotProps = computed<GanttPopoverSlotProps | null>(() => {
         class="w-gantt__popover"
         role="dialog"
         :aria-label="row.task.name"
+        :data-theme="scopedTheme"
         :data-placement="state.placement"
         :style="{ left: `${state.x}px`, top: `${state.y}px` }"
         @click.stop
@@ -116,37 +138,14 @@ const slotProps = computed<GanttPopoverSlotProps | null>(() => {
                 aria-label="关闭任务详情"
                 @click="emit('close')"
               >
-                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                  />
-                </svg>
+                <GanttIcon name="close" />
               </button>
             </div>
 
             <div class="w-gantt__popover-summary">
               <div class="w-gantt__popover-schedule">
                 <span class="w-gantt__popover-schedule-dates is-tabular">
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <rect
-                      x="2.25"
-                      y="3.25"
-                      width="11.5"
-                      height="10.5"
-                      rx="2"
-                      stroke="currentColor"
-                      stroke-width="1.3"
-                    />
-                    <path
-                      d="M5.25 1.75v2.5M10.75 1.75v2.5M2.25 6.5h11.5"
-                      stroke="currentColor"
-                      stroke-width="1.3"
-                      stroke-linecap="round"
-                    />
-                  </svg>
+                  <GanttIcon name="calendar" />
                   {{ dateRangeText }}
                 </span>
                 <span class="w-gantt__popover-duration is-tabular">
@@ -176,15 +175,7 @@ const slotProps = computed<GanttPopoverSlotProps | null>(() => {
             >
               <div v-if="row.task.assignee" class="w-gantt__popover-row">
                 <dt>
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.3" />
-                    <path
-                      d="M3.25 13.25c.6-2.2 2.4-3.5 4.75-3.5s4.15 1.3 4.75 3.5"
-                      stroke="currentColor"
-                      stroke-width="1.3"
-                      stroke-linecap="round"
-                    />
-                  </svg>
+                  <GanttIcon name="user" />
                   负责人
                 </dt>
                 <dd class="w-gantt__popover-assignee">
@@ -197,14 +188,7 @@ const slotProps = computed<GanttPopoverSlotProps | null>(() => {
 
               <div v-if="parentTask" class="w-gantt__popover-row">
                 <dt>
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M2.25 4.5A1.5 1.5 0 0 1 3.75 3h2.6l1.3 1.5h4.6a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5h-8.5a1.5 1.5 0 0 1-1.5-1.5v-7Z"
-                      stroke="currentColor"
-                      stroke-width="1.3"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
+                  <GanttIcon name="folder" />
                   所属分组
                 </dt>
                 <dd>{{ parentTask.name }}</dd>
@@ -212,14 +196,7 @@ const slotProps = computed<GanttPopoverSlotProps | null>(() => {
 
               <div v-if="row.hasChildren" class="w-gantt__popover-row">
                 <dt>
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M3 4.25h10M3 8h10M3 11.75h6.5"
-                      stroke="currentColor"
-                      stroke-width="1.3"
-                      stroke-linecap="round"
-                    />
-                  </svg>
+                  <GanttIcon name="subtasks" />
                   子任务
                 </dt>
                 <dd class="is-tabular">{{ row.task.children?.length ?? 0 }} 项</dd>
@@ -227,14 +204,7 @@ const slotProps = computed<GanttPopoverSlotProps | null>(() => {
 
               <div v-if="dependencyTasks.length > 0" class="w-gantt__popover-row is-stacked">
                 <dt>
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M6.5 9.5 9.5 6.5M5.25 6.75l-1.5 1.5a2.12 2.12 0 1 0 3 3l1.5-1.5M7.75 4.25l1.5-1.5a2.12 2.12 0 0 1 3 3l-1.5 1.5"
-                      stroke="currentColor"
-                      stroke-width="1.3"
-                      stroke-linecap="round"
-                    />
-                  </svg>
+                  <GanttIcon name="link" />
                   前置依赖
                 </dt>
                 <dd class="w-gantt__popover-deps">

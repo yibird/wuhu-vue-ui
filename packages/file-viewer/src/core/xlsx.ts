@@ -414,7 +414,8 @@ function pad(value: number, length = 2): string {
 
 function excelSerialToDate(serial: number, date1904: boolean): Date {
   const base = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)
-  return new Date(base + serial * 86400000)
+  const adjusted = !date1904 && serial < 60 ? serial + 1 : serial
+  return new Date(base + adjusted * 86400000)
 }
 
 const xlsxDateFmtCache = new Map<string, Intl.DateTimeFormat>()
@@ -557,9 +558,16 @@ function formatExcelDate(date: Date, code: string, locale: string, serial: numbe
     if (character === '[') {
       const end = code.indexOf(']', index + 1)
       const content = code.slice(index + 1, end < 0 ? code.length : end)
-      if (/^h+$/i.test(content)) output += pad(Math.floor(serial * 24), content.length)
-      else if (/^m+$/i.test(content)) output += pad(Math.floor(serial * 1440), content.length)
-      else if (/^s+$/i.test(content)) output += pad(Math.floor(serial * 86400), content.length)
+      if (/^h+$/i.test(content)) {
+        output += pad(Math.floor(serial * 24), content.length)
+        lastToken = 'h'
+      } else if (/^m+$/i.test(content)) {
+        output += pad(Math.floor(serial * 1440), content.length)
+        lastToken = 'm'
+      } else if (/^s+$/i.test(content)) {
+        output += pad(Math.floor(serial * 86400), content.length)
+        lastToken = 's'
+      }
       index = end < 0 ? code.length : end + 1
       continue
     }
@@ -860,6 +868,20 @@ function sheetPathFor(relationshipTarget: string | undefined, index: number): st
   return `xl/worksheets/sheet${index + 1}.xml`
 }
 
+const MAX_MERGE_CELLS = 10_000
+
+function hasVisualCellStyle(styles: Styles, styleIndex: number): boolean {
+  const xf = styles.cellXfs[styleIndex]
+  if (!xf) return false
+  if (styles.fills[xf.fillId]) return true
+  const border = styles.borders[xf.borderId]
+  if (!border) return false
+  return ['left', 'right', 'top', 'bottom'].some((side) => {
+    const style = border[side as keyof BorderSpec]?.style
+    return Boolean(style && style !== 'none')
+  })
+}
+
 async function parseSheetHtml(
   zip: ZipReaderLike,
   sheetPath: string,
@@ -891,15 +913,23 @@ async function parseSheetHtml(
       if (cell.localName !== 'c') continue
       const { row: cellRow, col } = parseCellReference(cell, rowNumber, fallbackCol)
       fallbackCol = col + 1
-      if (cellRow > maxRow) maxRow = cellRow
-      if (col > maxCol) maxCol = col
-      // Skip expensive formatting and storage for cells outside the render window.
-      if (cellRow > options.maxRows || col > options.maxColumns) continue
 
       const styleIndex = Number.parseInt(attribute(cell, 's') ?? '0', 10) || 0
       const type = attribute(cell, 't') ?? 'n'
       const formula = textContentOf(firstChild(cell, 'f'))
       const rawValue = textContentOf(firstChild(cell, 'v'))
+      const inline = type === 'inlineStr' ? firstChild(cell, 'is') : undefined
+      const visualStyle = hasVisualCellStyle(styles, styleIndex)
+      const hasRawContent =
+        rawValue !== '' || Boolean(formula) || inline !== undefined || visualStyle
+      if (!hasRawContent) continue
+
+      const href =
+        hyperlinks.size > 0 ? hyperlinks.get(`${numberToColumn(col)}${cellRow}`) : undefined
+      if (cellRow > maxRow) maxRow = cellRow
+      if (col > maxCol) maxCol = col
+      // Skip expensive formatting and storage for cells outside the render window.
+      if (cellRow > options.maxRows || col > options.maxColumns) continue
 
       let text = ''
       let rawType: CellData['rawType'] = 'text'
@@ -909,7 +939,6 @@ async function parseSheetHtml(
         text = sharedStrings[index] ?? ''
         rawType = 'text'
       } else if (type === 'inlineStr') {
-        const inline = firstChild(cell, 'is')
         text = inline ? splitRichText(inline) : rawValue
         rawType = 'text'
       } else if (type === 'str') {
@@ -950,8 +979,7 @@ async function parseSheetHtml(
         }
       }
 
-      const href =
-        hyperlinks.size > 0 ? hyperlinks.get(`${numberToColumn(col)}${cellRow}`) : undefined
+      if (!text && !formula && !href && !visualStyle) continue
 
       cells.set(`${cellRow}:${col}`, {
         row: cellRow,
@@ -969,9 +997,13 @@ async function parseSheetHtml(
   for (const merge of mergeElements) {
     const range = parseRange(attribute(merge, 'ref'))
     if (!range) continue
+    const mergeArea = (range.bottom - range.top + 1) * (range.right - range.left + 1)
+    if (mergeArea > MAX_MERGE_CELLS) continue
     merges.push(range)
-    maxRow = Math.max(maxRow, range.bottom)
-    maxCol = Math.max(maxCol, range.right)
+    if (range.top <= options.maxRows && range.left <= options.maxColumns) {
+      maxRow = Math.max(maxRow, range.bottom)
+      maxCol = Math.max(maxCol, range.right)
+    }
   }
 
   const rowLimit = Math.min(maxRow, options.maxRows)
@@ -982,8 +1014,14 @@ async function parseSheetHtml(
   const covered = new Set<string>()
   const spans = new Map<string, { rowspan: number; colspan: number }>()
   for (const merge of merges) {
+    if (merge.top > rowLimit || merge.left > colLimit) continue
+    const clampedBottom = Math.min(merge.bottom, rowLimit)
+    const clampedRight = Math.min(merge.right, colLimit)
+    const rowspan = clampedBottom - merge.top + 1
+    const colspan = clampedRight - merge.left + 1
+    if (rowspan * colspan > MAX_MERGE_CELLS) continue
     const masterKey = `${merge.top}:${merge.left}`
-    if (!cells.has(masterKey) && merge.top <= rowLimit && merge.left <= colLimit) {
+    if (!cells.has(masterKey)) {
       cells.set(masterKey, {
         row: merge.top,
         col: merge.left,
@@ -992,13 +1030,9 @@ async function parseSheetHtml(
         styleIndex: 0,
       })
     }
-    if (merge.top > rowLimit || merge.left > colLimit) continue
-    spans.set(masterKey, {
-      rowspan: Math.min(merge.bottom, rowLimit) - merge.top + 1,
-      colspan: Math.min(merge.right, colLimit) - merge.left + 1,
-    })
-    for (let row = merge.top; row <= Math.min(merge.bottom, rowLimit); row += 1) {
-      for (let col = merge.left; col <= Math.min(merge.right, colLimit); col += 1) {
+    spans.set(masterKey, { rowspan, colspan })
+    for (let row = merge.top; row <= clampedBottom; row += 1) {
+      for (let col = merge.left; col <= clampedRight; col += 1) {
         if (row === merge.top && col === merge.left) continue
         covered.add(`${row}:${col}`)
       }
@@ -1112,15 +1146,19 @@ export async function parseXlsx(
 
   const sheetElements = descendants(workbook, 'sheet')
   const sheets: XlsxSheet[] = []
-  const visibleSheets = sheetElements.filter((sheet) => attribute(sheet, 'state') !== 'hidden')
-  const orderedSheets = visibleSheets.length > 0 ? visibleSheets : sheetElements
+  const indexedSheets = sheetElements.map((sheet, originalIndex) => ({ sheet, originalIndex }))
+  const visibleSheets = indexedSheets.filter(({ sheet }) => {
+    const state = attribute(sheet, 'state')
+    return state !== 'hidden' && state !== 'veryHidden'
+  })
+  const orderedSheets = visibleSheets.length > 0 ? visibleSheets : indexedSheets
 
   for (let index = 0; index < orderedSheets.length; index += 1) {
-    const sheet = orderedSheets[index]!
-    const name = attribute(sheet, 'name') ?? `Sheet${index + 1}`
+    const { sheet, originalIndex } = orderedSheets[index]!
+    const name = attribute(sheet, 'name') ?? `Sheet${originalIndex + 1}`
     const relationshipId = attributeNS(sheet, RELATIONSHIP_NS, 'id')
     const target = relationshipId ? relationships.get(relationshipId)?.target : undefined
-    const sheetPath = sheetPathFor(target, index)
+    const sheetPath = sheetPathFor(target, originalIndex)
 
     try {
       const parsed = await parseSheetHtml(

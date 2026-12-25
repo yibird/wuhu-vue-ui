@@ -19,20 +19,25 @@
     "url": "git+https://github.com/yibird/wuhu-vue-ui.git"
   },
   "funding": "https://github.com/sponsors/yibird",
+  "style": "./dist/style.css",
   "files": [
     "dist"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "node": "./dist/index.node.js",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./style.css": "./dist/style.css",
     "./package.json": "./package.json"
   },
   "publishConfig": {

@@ -5,8 +5,6 @@ import { useMarquee } from './useMarquee'
 
 const props = withDefaults(defineProps<MarqueeProps>(), {
   direction: 'left',
-  duration: 40,
-  gap: 16,
   repeat: 4,
   pauseOnHover: false,
 })
@@ -22,7 +20,7 @@ const isReverse = computed(() => props.direction === 'right' || props.direction 
 const { copies } = useMarquee(rootRef, {
   repeat: () => props.repeat,
   vertical: () => isVertical.value,
-  gap: () => props.gap,
+  gap: () => props.gap ?? 16,
 })
 
 const rootClasses = computed(() => ({
@@ -36,11 +34,15 @@ function toCssTime(value: number | string): string {
     return Number.isFinite(value) ? `${Math.max(0, value)}s` : '40s'
   }
   const trimmed = value.trim()
+  if (!trimmed) return '40s'
   if (/^-?\d*\.?\d+$/.test(trimmed)) {
     const numeric = Number(trimmed)
     return Number.isFinite(numeric) ? `${Math.max(0, numeric)}s` : '40s'
   }
-  return trimmed || '40s'
+  if (/^-\d*\.?\d+[a-z]+$/i.test(trimmed)) {
+    return '0s'
+  }
+  return trimmed
 }
 
 function toCssLength(value: number | string): string {
@@ -48,18 +50,29 @@ function toCssLength(value: number | string): string {
     return Number.isFinite(value) ? `${Math.max(0, value)}px` : '0px'
   }
   const trimmed = value.trim()
+  if (!trimmed) return '0px'
   if (/^-?\d*\.?\d+$/.test(trimmed)) {
     const numeric = Number(trimmed)
     return Number.isFinite(numeric) ? `${Math.max(0, numeric)}px` : '0px'
   }
-  return trimmed || '0px'
+  if (trimmed.includes('%') || /^-\d*\.?\d+[a-z]+$/i.test(trimmed)) {
+    return '0px'
+  }
+  return trimmed
 }
 
-const rootStyle = computed<Record<string, string>>(() => ({
-  '--w-marquee-duration': toCssTime(props.duration),
-  '--w-marquee-gap': toCssLength(props.gap),
-  '--w-marquee-copies': String(copies.value),
-}))
+const rootStyle = computed<Record<string, string>>(() => {
+  const style: Record<string, string> = {
+    '--w-marquee-copies': String(copies.value),
+  }
+  if (props.duration !== undefined) {
+    style['--w-marquee-duration'] = toCssTime(props.duration)
+  }
+  if (props.gap !== undefined) {
+    style['--w-marquee-gap'] = toCssLength(props.gap)
+  }
+  return style
+})
 </script>
 
 <template>

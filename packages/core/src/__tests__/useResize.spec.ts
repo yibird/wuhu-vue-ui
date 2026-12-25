@@ -170,8 +170,35 @@ describe('useResize', () => {
     vi.useRealTimers()
   })
 
-  it('falls back to window resize events without ResizeObserver', async () => {
+  it('resets width and height to 0 when the target becomes null', async () => {
+    const source = ref<Element | null>(createElement(120, 80))
+    const scope = effectScope()
+    const { width, height, entry } = scope.run(() => useResize(source))!
+
+    expect(width.value).toBe(120)
+    expect(height.value).toBe(80)
+
+    source.value = null
+    await nextTick()
+
+    expect(width.value).toBe(0)
+    expect(height.value).toBe(0)
+    expect(entry.value).toBeNull()
+
+    scope.stop()
+  })
+
+  it('falls back to rAF-coalesced window resize events without ResizeObserver', async () => {
     vi.stubGlobal('ResizeObserver', undefined)
+    let frameCallback: FrameRequestCallback | undefined
+    const request = vi.fn((cb: FrameRequestCallback) => {
+      frameCallback = cb
+      return 42
+    })
+    const cancel = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', request)
+    vi.stubGlobal('cancelAnimationFrame', cancel)
+
     const element = createElement(100, 50)
     const scope = effectScope()
     const { width, isSupported } = scope.run(() => useResize(element))!
@@ -182,9 +209,16 @@ describe('useResize', () => {
     element.getBoundingClientRect = () =>
       ({ width: 150, height: 60, top: 0, left: 0, right: 150, bottom: 60 }) as DOMRect
     window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('resize'))
 
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(width.value).toBe(100)
+
+    frameCallback?.(16)
     expect(width.value).toBe(150)
 
+    window.dispatchEvent(new Event('resize'))
     scope.stop()
+    expect(cancel).toHaveBeenCalledWith(42)
   })
 })

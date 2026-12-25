@@ -70,11 +70,12 @@ afterEach(() => {
 })
 
 describe('TextAnimate', () => {
-  it('renders default tag, preset, word segments and accessible screen-reader copy', () => {
+  it('renders default tag, preset, word segments and accessible screen-reader copy', async () => {
     const wrapper = mount(TextAnimate, {
       props: { startOnView: false },
       slots: { default: 'Blur in by word' },
     })
+    await nextTick()
 
     expect(wrapper.element.tagName).toBe('P')
     expect(wrapper.classes()).toContain('w-text-animate')
@@ -114,7 +115,7 @@ describe('TextAnimate', () => {
     wrapper.unmount()
   })
 
-  it('splits by text, character (grapheme-safe), and line (including <br>)', () => {
+  it('splits by text, character (grapheme-safe), and line (including <br>)', async () => {
     const byText = mount(TextAnimate, {
       props: { text: 'Whole sentence here', by: 'text', startOnView: false },
     })
@@ -143,6 +144,7 @@ describe('TextAnimate', () => {
         default: () => ['First line', h('br'), 'Second line'],
       },
     })
+    await nextTick()
     const lineSegments = byLine.findAll('.w-text-animate__segment')
     expect(lineSegments.map((n) => n.text())).toEqual(['First line', 'Second line'])
     expect(lineSegments[0].classes()).toContain('w-text-animate__segment--line')
@@ -388,6 +390,7 @@ describe('TextAnimate', () => {
     })
 
     const wrapper = mount(Host)
+    await nextTick()
     const segs = wrapper.findAll('.w-text-animate__segment')
     expect(segs).toHaveLength(2)
     expect(segs[0].classes()).toContain('custom-seg')
@@ -396,6 +399,7 @@ describe('TextAnimate', () => {
     expect(segs[0].get('em').attributes('data-total')).toBe('2')
 
     content.value = 'One Two Three'
+    await nextTick()
     await nextTick()
     expect(wrapper.findAll('.w-text-animate__segment')).toHaveLength(3)
 

@@ -142,7 +142,7 @@ function print(): boolean {
 defineExpose({ print })
 
 watch(
-  () => [props.options.office?.maxPages, props.locale] as const,
+  () => props.options.office?.maxPages,
   () => {
     void parse()
   },
@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
   <div v-if="loaded && slides.length === 0" class="w-file-viewer__placeholder">
     <p>{{ messages.renderers.pptx.empty }}</p>
   </div>
-  <div v-else ref="viewport" class="w-file-viewer__pptx-viewport">
+  <div v-else ref="viewport" class="w-file-viewer__pptx-viewport w-file-viewer__scroll">
     <div v-if="currentSlide" class="w-file-viewer__pptx-stage" :style="stageStyle">
       <!--
         Controlled v-html exception: slide markup is assembled by core/pptx.ts

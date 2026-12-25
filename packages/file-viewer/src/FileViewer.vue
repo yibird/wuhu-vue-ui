@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  defineAsyncComponent,
   onBeforeUnmount,
   onErrorCaptured,
   ref,
@@ -9,11 +10,9 @@ import {
   type CSSProperties,
   type ComponentPublicInstance,
 } from 'vue'
-import FileInfoPanel from './components/FileInfoPanel.vue'
 import ViewerStateOverlay from './components/ViewerStateOverlay.vue'
 import ViewerStatusBar from './components/ViewerStatusBar.vue'
 import ViewerToolbar from './components/ViewerToolbar.vue'
-import ViewerWatermark from './components/ViewerWatermark.vue'
 import { useViewerDrop } from './composables/useViewerDrop'
 import { useViewerFullscreen } from './composables/useViewerFullscreen'
 import { useViewerNavigation } from './composables/useViewerNavigation'
@@ -21,6 +20,9 @@ import { useViewerSource } from './composables/useViewerSource'
 import { useViewerTheme } from './composables/useViewerTheme'
 import { toCssSize } from './core/format'
 import { resolveFileViewerMessages } from './i18n'
+
+const FileInfoPanel = defineAsyncComponent(() => import('./components/FileInfoPanel.vue'))
+const ViewerWatermark = defineAsyncComponent(() => import('./components/ViewerWatermark.vue'))
 import type {
   FileViewerCapabilities,
   FileViewerEmits,
@@ -270,7 +272,20 @@ defineExpose({
 
 watch(
   () => [props.src, props.file, props.name, props.type, props.size] as const,
-  () => rebuildSource(),
+  ([nextSrc, nextFile, nextName, nextType, nextSize], previous) => {
+    if (
+      previous &&
+      nextFile &&
+      nextFile === previous[1] &&
+      nextName === previous[2] &&
+      nextType === previous[3] &&
+      nextSize === previous[4] &&
+      nextSrc !== previous[0]
+    ) {
+      return
+    }
+    rebuildSource()
+  },
   { immediate: true },
 )
 

@@ -61,10 +61,11 @@ export function resolveZipPath(fromFile: string, target: string): string {
   if (!clean) return ''
   if (/^[a-z][a-z0-9+.-]*:/i.test(clean)) return clean
 
-  const base = fromFile.replace(/\\/g, '/').split('/')
-  base.pop()
+  const normalizedTarget = clean.replace(/\\/g, '/')
+  const base = normalizedTarget.startsWith('/') ? [] : fromFile.replace(/\\/g, '/').split('/')
+  if (base.length > 0) base.pop()
 
-  const parts = clean.replace(/\\/g, '/').split('/')
+  const parts = normalizedTarget.split('/')
   for (const part of parts) {
     if (!part || part === '.') continue
     if (part === '..') base.pop()
@@ -406,18 +407,22 @@ function readString(bytes: Uint8Array, offset: number, length: number): string {
 }
 
 function parsePax(data: Uint8Array): Record<string, string> {
-  const text = new TextDecoder().decode(data)
+  const decoder = new TextDecoder()
   const result: Record<string, string> = {}
   let cursor = 0
-  while (cursor < text.length) {
-    const space = text.indexOf(' ', cursor)
+  while (cursor < data.length) {
+    const space = data.indexOf(0x20, cursor)
     if (space < 0) break
-    const length = Number.parseInt(text.slice(cursor, space), 10)
-    if (!Number.isFinite(length) || length <= 0) break
-    const record = text.slice(space + 1, cursor + length - 1)
+    const lengthText = decoder.decode(data.subarray(cursor, space))
+    const length = Number.parseInt(lengthText, 10)
+    if (!Number.isFinite(length) || length <= 0 || cursor + length > data.length) break
+    const end = cursor + length
+    if (space >= end) break
+    const recordEnd = end > space + 1 && data[end - 1] === 0x0a ? end - 1 : end
+    const record = decoder.decode(data.subarray(space + 1, recordEnd))
     const equals = record.indexOf('=')
     if (equals > 0) result[record.slice(0, equals)] = record.slice(equals + 1)
-    cursor += length
+    cursor = end
   }
   return result
 }

@@ -129,8 +129,13 @@ export function useViewerNavigation(options: UseViewerNavigationOptions) {
   }
 
   function handleKeydown(event: KeyboardEvent) {
-    const target = event.target as HTMLElement | null
-    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+    const target = event.target
+    if (
+      target instanceof Element &&
+      target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+    ) {
+      return
+    }
 
     if (event.key === 'Escape') {
       if (options.exitPseudoFullscreen()) return
@@ -205,7 +210,7 @@ export function useViewerNavigation(options: UseViewerNavigationOptions) {
   watch(
     () => props.zoom,
     (value) => {
-      if (value === undefined) return
+      if (value === undefined || !Number.isFinite(value)) return
       const [min, max] = zoomBounds()
       const next = clamp(value, min, max)
       if (next !== zoom.value) zoom.value = next
@@ -227,7 +232,7 @@ export function useViewerNavigation(options: UseViewerNavigationOptions) {
   watch(
     () => props.rotation,
     (value) => {
-      if (value === undefined) return
+      if (value === undefined || !Number.isFinite(value)) return
       const next = normalizeRotation(value)
       if (next !== rotation.value) rotation.value = next
     },

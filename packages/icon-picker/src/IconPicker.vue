@@ -133,7 +133,7 @@ const filteredItems = computed<IconPickerItem[]>(() => {
 
 const columns = computed(() => {
   if (props.columns && Number.isFinite(props.columns) && props.columns > 0) {
-    return Math.floor(props.columns)
+    return Math.max(1, Math.floor(props.columns))
   }
 
   const width = viewportWidth.value
@@ -161,6 +161,7 @@ function observeElementRect(
   if (!element) return
 
   const measure = () => {
+    viewportWidth.value = element.clientWidth
     const rect = element.getBoundingClientRect()
     callback({
       width: rect.width || viewportWidth.value || 640,
@@ -246,30 +247,35 @@ function updateGroupIndicator(animate = true) {
   }
 }
 
-const tabbableKey = computed(() => {
+const tabbableCandidate = computed<{ key: string; index: number } | null>(() => {
   const items = filteredItems.value
   if (items.length === 0) return null
-  let candidate: string | null = null
-  if (focusedKey.value && items.some((item) => item.key === focusedKey.value)) {
-    candidate = focusedKey.value
-  } else {
-    const selectedInView = items.find((item) => selectedKeys.value.has(item.key))
-    candidate = selectedInView?.key ?? items[0]?.key ?? null
-  }
-  const rows = virtualRows.value
-  if (rows.length === 0) return candidate
-  if (candidate !== null) {
-    for (const row of rows) {
-      if (rowItems(row.index).some((item) => item.key === candidate)) {
-        return candidate
-      }
+  if (focusedKey.value) {
+    const focusedIndex = items.findIndex((item) => item.key === focusedKey.value)
+    if (focusedIndex >= 0) {
+      return { key: focusedKey.value, index: focusedIndex }
     }
   }
-  for (const row of rows) {
-    const first = rowItems(row.index)[0]
-    if (first) return first.key
+  const selectedIndex = items.findIndex((item) => selectedKeys.value.has(item.key))
+  if (selectedIndex >= 0) {
+    return { key: items[selectedIndex]!.key, index: selectedIndex }
   }
-  return candidate
+  const first = items[0]
+  return first ? { key: first.key, index: 0 } : null
+})
+
+const tabbableKey = computed(() => {
+  const candidate = tabbableCandidate.value
+  if (!candidate) return null
+  const rows = virtualRows.value
+  if (rows.length === 0) return candidate.key
+  const cols = columns.value
+  const start = rows[0]!.index * cols
+  const end = (rows[rows.length - 1]!.index + 1) * cols
+  if (candidate.index >= start && candidate.index < end) {
+    return candidate.key
+  }
+  return filteredItems.value[start]?.key ?? candidate.key
 })
 
 /**
@@ -350,6 +356,23 @@ function choose(item: IconPickerItem) {
 }
 
 watch(
+  () => props.multiple,
+  (multiple) => {
+    if (props.value !== undefined) return
+    const current = selectedValue.value
+    if (multiple) {
+      if (!Array.isArray(current)) setSelectedValue(current ? [current] : [])
+    } else if (Array.isArray(current)) {
+      setSelectedValue(current[0] ?? null)
+    }
+  },
+)
+
+const liveStatusText = computed(() =>
+  filteredItems.value.length > 0 ? `找到 ${filteredItems.value.length} 个图标` : props.emptyText,
+)
+
+watch(
   [query, activeGroupKey],
   async () => {
     focusedKey.value = null
@@ -388,21 +411,13 @@ watch(
 onMounted(() => {
   updateGroupIndicator(false)
 
-  const element = scrollRef.value
-  if (!element) return
+  const groupsElement = groupsRef.value
+  if (!groupsElement || typeof ResizeObserver === 'undefined') return
 
-  const measure = () => {
-    viewportWidth.value = element.clientWidth
+  resizeObserver = new ResizeObserver(() => {
     updateGroupIndicator(false)
-  }
-
-  measure()
-
-  if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(measure)
-    resizeObserver.observe(element)
-    if (groupsRef.value) resizeObserver.observe(groupsRef.value)
-  }
+  })
+  resizeObserver.observe(groupsElement)
 })
 
 onBeforeUnmount(() => {
@@ -525,6 +540,9 @@ onBeforeUnmount(() => {
           </span>
           <span class="w-icon-picker__head-count">{{ countLabel(filteredItems.length) }}</span>
         </header>
+        <span class="w-icon-picker__sr-only" role="status" aria-live="polite">
+          {{ liveStatusText }}
+        </span>
 
         <div ref="scrollRef" class="w-icon-picker__scroll">
           <div

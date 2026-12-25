@@ -106,6 +106,7 @@ export function useLens(options: UseLensOptions): UseLensReturn {
   let resizeObserver: ResizeObserver | undefined
   let trackingGeometry = false
   let pointerInside = false
+  let enterNotified = false
 
   const isDisabled = computed(() => Boolean(toValue(options.disabled)))
   const isStatic = computed(() => Boolean(toValue(options.isStatic)))
@@ -243,17 +244,22 @@ export function useLens(options: UseLensOptions): UseLensReturn {
     }
   }
 
+  function notifyEnter() {
+    if (enterNotified) return
+    enterNotified = true
+    options.onEnter?.(position.value)
+  }
+
   function hide() {
-    const wasHovering = isHovering.value || pointerInside
+    const wasHovering = isHovering.value
     pointerInside = false
+    enterNotified = false
     isKeyboardActive.value = false
     isDismissed.value = true
     stopGeometryTracking()
     invalidateRect()
     if (wasHovering) {
-      if (isHovering.value) {
-        setHovering(false)
-      }
+      setHovering(false)
       options.onLeave?.()
     }
   }
@@ -268,9 +274,9 @@ export function useLens(options: UseLensOptions): UseLensReturn {
     if (isHovering.value) {
       startGeometryTracking()
       updateFromPointer(event, true)
-    }
-    if (!wasHovering) {
-      options.onEnter?.(position.value)
+      if (!wasHovering) {
+        notifyEnter()
+      }
     }
   }
 
@@ -285,7 +291,7 @@ export function useLens(options: UseLensOptions): UseLensReturn {
         if (isHovering.value) {
           startGeometryTracking()
           updateFromPointer(event, true)
-          options.onEnter?.(position.value)
+          notifyEnter()
         }
         return
       }
@@ -297,14 +303,13 @@ export function useLens(options: UseLensOptions): UseLensReturn {
 
   function handlePointerLeave() {
     if (isDisabled.value || isStatic.value) return
-    const wasInside = pointerInside
+    const wasHovering = isHovering.value
     pointerInside = false
+    enterNotified = false
     stopGeometryTracking()
     invalidateRect()
-    if (isHovering.value || wasInside) {
-      if (isHovering.value) {
-        setHovering(false)
-      }
+    if (wasHovering) {
+      setHovering(false)
       options.onLeave?.()
     }
   }
@@ -410,10 +415,12 @@ export function useLens(options: UseLensOptions): UseLensReturn {
     },
   )
 
-  watch(isHovering, (hovering) => {
-    if (hovering && pointerInside) {
+  watch(isHovering, (hovering, wasHovering) => {
+    if (hovering && !wasHovering && pointerInside) {
       startGeometryTracking()
+      notifyEnter()
     } else if (!hovering) {
+      enterNotified = false
       stopGeometryTracking()
       invalidateRect()
     }
@@ -449,6 +456,14 @@ export function useLens(options: UseLensOptions): UseLensReturn {
       options.onLeave?.()
     }
   })
+
+  watch(
+    options.containerRef,
+    (el, prev) => {
+      if (el !== prev) setupResizeObserver()
+    },
+    { flush: 'post' },
+  )
 
   onMounted(() => {
     setupResizeObserver()

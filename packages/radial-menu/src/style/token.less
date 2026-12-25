@@ -14,16 +14,14 @@
   --w-radial-menu-active-end: var(--w-color-primary, #4338ca);
   --w-radial-menu-active-border: rgba(199, 210, 254, 0.7);
   --w-radial-menu-active-glow: rgba(79, 70, 229, 0.32);
-  --w-radial-menu-active-text: #ffffff;
   --w-radial-menu-indicator: var(--w-color-primary, #4f46e5);
 
   /* Text */
   --w-radial-menu-text: var(--w-color-text, #1e293b);
   --w-radial-menu-text-muted: var(--w-color-text-secondary, #64748b);
 
-  /* Elevation & Layering */
+  /* Elevation */
   --w-radial-menu-shadow: rgba(15, 23, 42, 0.16);
-  --w-radial-menu-z: var(--w-z-overlay, 1100);
 }
 
 .w-radial-menu-dark-tokens() {
@@ -42,7 +40,6 @@
   --w-radial-menu-active-end: #5965f7;
   --w-radial-menu-active-border: rgba(196, 206, 255, 0.5);
   --w-radial-menu-active-glow: rgba(105, 118, 255, 0.5);
-  --w-radial-menu-active-text: #ffffff;
   --w-radial-menu-indicator: #c7d2fe;
 
   /* Text */
@@ -66,7 +63,6 @@
   --w-radial-menu-active-end: #4338ca;
   --w-radial-menu-active-border: rgba(199, 210, 254, 0.7);
   --w-radial-menu-active-glow: rgba(79, 70, 229, 0.32);
-  --w-radial-menu-active-text: #ffffff;
   --w-radial-menu-indicator: #4f46e5;
   --w-radial-menu-text: #1e293b;
   --w-radial-menu-text-muted: #64748b;
@@ -74,6 +70,8 @@
 }
 
 .w-radial-menu {
+  --w-radial-menu-active-text: #ffffff;
+  --w-radial-menu-z: var(--w-z-overlay, 1100);
   .w-radial-menu-light-tokens();
 }
 

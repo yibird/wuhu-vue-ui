@@ -1,6 +1,6 @@
 // Component-scoped tokens for JsonViewer.
 // Self-contained light & dark palette + syntax tokens; override on `.w-json-viewer`.
-.w-json-viewer {
+.w-json-viewer-light-tokens() {
   color-scheme: light;
 
   /* Surfaces & borders */
@@ -46,15 +46,18 @@
   --w-json-viewer-match-active-row: rgba(245, 158, 11, 0.18);
   --w-json-viewer-mark-bg: #fef08a;
   --w-json-viewer-mark-text: #713f12;
-  --w-json-viewer-mark-active-bg: #d97706;
-  --w-json-viewer-mark-active-text: #ffffff;
 
   /* Scrollbar */
   --w-json-viewer-scrollbar-thumb: #cbd5e1;
   --w-json-viewer-scrollbar-thumb-hover: #94a3b8;
   --w-json-viewer-scrollbar-track: #ffffff;
 
-  /* Typography, geometry & motion */
+  --w-json-viewer-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --w-json-viewer-focus-ring-color: #4f46e5;
+}
+
+.w-json-viewer {
+  /* Theme-invariant typography, geometry, motion & active highlight */
   --w-json-viewer-font-family: inherit;
   --w-json-viewer-font-mono:
     ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
@@ -64,10 +67,12 @@
   --w-json-viewer-indent-unit: 8px;
   --w-json-viewer-radius: 12px;
   --w-json-viewer-radius-sm: 6px;
-  --w-json-viewer-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --w-json-viewer-focus-ring-color: #4f46e5;
   --w-json-viewer-duration-fast: 120ms;
   --w-json-viewer-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --w-json-viewer-mark-active-bg: #b45309;
+  --w-json-viewer-mark-active-text: #ffffff;
+
+  .w-json-viewer-light-tokens();
 }
 
 .w-json-viewer-dark-tokens() {
@@ -116,8 +121,6 @@
   --w-json-viewer-match-active-row: rgba(245, 158, 11, 0.22);
   --w-json-viewer-mark-bg: rgba(250, 204, 21, 0.26);
   --w-json-viewer-mark-text: #fef08a;
-  --w-json-viewer-mark-active-bg: #d97706;
-  --w-json-viewer-mark-active-text: #ffffff;
 
   /* Scrollbar */
   --w-json-viewer-scrollbar-thumb: #334155;
@@ -136,7 +139,13 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .w-json-viewer:not(.is-light):not(.is-dark) {
+  :where(:root:not([data-theme='light'])) .w-json-viewer:where(:not(.is-light):not(.is-dark)) {
     .w-json-viewer-dark-tokens();
   }
+}
+
+.w-json-viewer.is-light,
+.w-json-viewer[data-theme='light'],
+[data-theme='light'] .w-json-viewer:not(.is-dark):not([data-theme='dark']) {
+  .w-json-viewer-light-tokens();
 }

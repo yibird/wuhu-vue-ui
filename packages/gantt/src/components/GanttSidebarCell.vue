@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { GanttRow, GanttSidebarSlotProps } from '../types'
+import GanttIcon from './GanttIcon.vue'
 
 defineProps<{
   row: GanttRow
@@ -38,20 +39,7 @@ defineSlots<{
         :aria-expanded="row.expanded"
         @click.stop="emit('toggle', row)"
       >
-        <svg
-          viewBox="0 0 16 16"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          :class="{ 'is-collapsed': !row.expanded }"
-        >
-          <path
-            d="m4.5 6.5 3.5 3 3.5-3"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
+        <GanttIcon name="chevron-down" :class="{ 'is-collapsed': !row.expanded }" />
       </button>
       <span
         v-else

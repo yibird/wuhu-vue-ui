@@ -7,6 +7,7 @@ import type { EllipsisActionSlotProps } from '../types'
 
 let resizeCallback: ResizeObserverCallback | undefined
 let observer: MockResizeObserver | undefined
+let observerCount = 0
 
 class MockResizeObserver {
   disconnect = vi.fn()
@@ -15,6 +16,7 @@ class MockResizeObserver {
 
   constructor(callback: ResizeObserverCallback) {
     resizeCallback = callback
+    observerCount += 1
     // oxlint-disable-next-line typescript/no-this-alias
     observer = this
   }
@@ -23,6 +25,7 @@ class MockResizeObserver {
 beforeEach(() => {
   resizeCallback = undefined
   observer = undefined
+  observerCount = 0
   vi.stubGlobal('ResizeObserver', MockResizeObserver)
 })
 
@@ -283,5 +286,19 @@ describe('Ellipsis', () => {
     wrapper.unmount()
 
     expect(current?.disconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('creates a single ResizeObserver on mount and uses span inside inline/paragraph tags', () => {
+    const inline = mount(Ellipsis, { props: { text: longText, tag: 'span' } })
+    expect(observerCount).toBe(1)
+    expect(observer?.observe).toHaveBeenCalledTimes(1)
+    expect(inline.element.tagName).toBe('SPAN')
+    expect(inline.get('.w-ellipsis__content').element.tagName).toBe('SPAN')
+    inline.unmount()
+
+    const paragraph = mount(Ellipsis, { props: { text: longText, tag: 'p' } })
+    expect(paragraph.element.tagName).toBe('P')
+    expect(paragraph.get('.w-ellipsis__content').element.tagName).toBe('SPAN')
+    paragraph.unmount()
   })
 })

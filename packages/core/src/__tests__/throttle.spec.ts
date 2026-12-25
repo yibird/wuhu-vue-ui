@@ -113,4 +113,20 @@ describe('throttle', () => {
     vi.advanceTimersByTime(100)
     expect(fn).toHaveBeenCalledTimes(1)
   })
+
+  it('clamps invalid or negative wait values to 0', () => {
+    const fn = vi.fn()
+    const nanThrottled = throttle(fn, Number.NaN)
+    const negativeThrottled = throttle(fn, -50)
+
+    nanThrottled('a')
+    nanThrottled('b')
+    expect(fn).toHaveBeenCalledTimes(2)
+    expect(fn).toHaveBeenLastCalledWith('b')
+
+    negativeThrottled('c')
+    negativeThrottled('d')
+    expect(fn).toHaveBeenCalledTimes(4)
+    expect(fn).toHaveBeenLastCalledWith('d')
+  })
 })

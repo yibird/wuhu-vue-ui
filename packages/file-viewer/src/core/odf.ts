@@ -453,6 +453,40 @@ async function renderList(
   return html
 }
 
+function positiveIntAttr(element: Element, name: string): number {
+  const parsed = Number.parseInt(attribute(element, name) ?? '1', 10)
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
+}
+
+function isEmptyOdfCell(cell: Element, context: OdfContext): boolean {
+  if (cell.localName === 'covered-table-cell') return true
+  if (attribute(cell, 'value-type') !== undefined) return false
+  if (attribute(cell, 'string-value') !== undefined) return false
+  if (attribute(cell, 'value') !== undefined) return false
+  if (attribute(cell, 'date-value') !== undefined) return false
+  if (attribute(cell, 'boolean-value') !== undefined) return false
+  if (cell.children.length > 0) return false
+  const style = resolveStyle(context, attribute(cell, 'style-name'), 'table-cell')
+  if (style.cell.background || style.cell.border) return false
+  if (positiveIntAttr(cell, 'number-columns-spanned') > 1) return false
+  if (positiveIntAttr(cell, 'number-rows-spanned') > 1) return false
+  return !(cell.textContent ?? '').trim()
+}
+
+function isEmptyOdfRow(row: Element, context: OdfContext): boolean {
+  for (const cell of Array.from(row.children)) {
+    if (cell.localName !== 'table-cell' && cell.localName !== 'covered-table-cell') continue
+    if (!isEmptyOdfCell(cell, context)) return false
+  }
+  return true
+}
+
+function trimTrailingEmpty<T>(items: T[], isEmpty: (item: T) => boolean): number {
+  let last = items.length - 1
+  while (last >= 0 && isEmpty(items[last]!)) last -= 1
+  return last
+}
+
 async function renderOdtTable(
   table: Element,
   context: OdfContext,
@@ -460,25 +494,40 @@ async function renderOdtTable(
 ): Promise<string> {
   let html = '<table class="w-file-viewer__odf-table"><tbody>'
   let renderedRows = 0
+  const rows = children(table, 'table-row')
+  const lastNonEmptyRow = trimTrailingEmpty(rows, (row) => isEmptyOdfRow(row, context))
 
-  for (const row of children(table, 'table-row')) {
+  for (let rowIndex = 0; rowIndex <= lastNonEmptyRow; rowIndex += 1) {
+    const row = rows[rowIndex]!
     const repeatRows = Math.min(
-      Number.parseInt(attribute(row, 'number-rows-repeated') ?? '1', 10) || 1,
-      Math.max(1, context.maxRows - renderedRows),
+      positiveIntAttr(row, 'number-rows-repeated'),
+      Math.max(0, context.maxRows - renderedRows),
     )
+    if (repeatRows <= 0) break
+
+    const cellNodes = Array.from(row.children).filter(
+      (cell) => cell.localName === 'table-cell' || cell.localName === 'covered-table-cell',
+    )
+    const lastNonEmptyCell = trimTrailingEmpty(cellNodes, (cell) => isEmptyOdfCell(cell, context))
+
     for (let repeat = 0; repeat < repeatRows; repeat += 1) {
       if (renderedRows >= context.maxRows) break
       let cellCount = 0
       let rowHtml = '<tr>'
-      for (const cell of Array.from(row.children)) {
-        if (cell.localName !== 'table-cell' && cell.localName !== 'covered-table-cell') continue
-        if (cell.localName === 'covered-table-cell') continue
+      for (let cellIdx = 0; cellIdx <= lastNonEmptyCell; cellIdx += 1) {
+        if (cellCount >= context.maxColumns) break
+        const cell = cellNodes[cellIdx]!
+        const rawRepeatColumns = positiveIntAttr(cell, 'number-columns-repeated')
+        if (cell.localName === 'covered-table-cell') {
+          cellCount += rawRepeatColumns
+          continue
+        }
         const repeatColumns = Math.min(
-          Number.parseInt(attribute(cell, 'number-columns-repeated') ?? '1', 10) || 1,
-          Math.max(1, context.maxColumns - cellCount),
+          rawRepeatColumns,
+          Math.max(0, context.maxColumns - cellCount),
         )
-        const colspan = Number.parseInt(attribute(cell, 'number-columns-spanned') ?? '1', 10) || 1
-        const rowspan = Number.parseInt(attribute(cell, 'number-rows-spanned') ?? '1', 10) || 1
+        const colspan = positiveIntAttr(cell, 'number-columns-spanned')
+        const rowspan = positiveIntAttr(cell, 'number-rows-spanned')
         const style = resolveStyle(context, attribute(cell, 'style-name'), 'table-cell')
         const cellCss: string[] = []
         const textCss = textStyleCss(style.text)
@@ -520,15 +569,19 @@ async function renderOdtBlocks(
   context: OdfContext,
   pages: string[],
   basePath = 'content.xml',
+  sharedCurrent?: string[],
 ): Promise<void> {
-  let current: string[] = []
+  const current = sharedCurrent ?? []
   const flush = () => {
     if (current.length > 0) pages.push(current.join(''))
-    current = []
+    current.length = 0
   }
 
   for (const child of Array.from(parent.children)) {
     const name = child.localName
+    if (name === 'tracked-changes' || name === 'forms' || name.endsWith('-decls')) {
+      continue
+    }
     if (name === 'h' || name === 'p') {
       const style = resolveStyle(context, attribute(child, 'style-name'), 'paragraph')
       if (style.paragraph.breakBefore) flush()
@@ -538,16 +591,16 @@ async function renderOdtBlocks(
     } else if (name === 'table') {
       current.push(await renderOdtTable(child, context, basePath))
     } else if (name === 'section') {
-      await renderOdtBlocks(child, context, pages, basePath)
+      await renderOdtBlocks(child, context, pages, basePath, current)
     } else if (name === 'frame') {
       current.push(await renderFrame(child, context, basePath))
     } else if (name === 'soft-page-break') {
       flush()
     } else if (child.children.length > 0) {
-      await renderOdtBlocks(child, context, pages, basePath)
+      await renderOdtBlocks(child, context, pages, basePath, current)
     }
   }
-  flush()
+  if (!sharedCurrent) flush()
 }
 
 export async function parseOdt(
@@ -652,22 +705,38 @@ export async function parseOds(
     let columnCount = 0
     let truncated = false
 
-    for (const row of children(table, 'table-row')) {
-      const repeat = Number.parseInt(attribute(row, 'number-rows-repeated') ?? '1', 10) || 1
+    const rows = children(table, 'table-row')
+    const lastNonEmptyRow = trimTrailingEmpty(rows, (row) => isEmptyOdfRow(row, context))
+
+    for (let rowIndex = 0; rowIndex <= lastNonEmptyRow; rowIndex += 1) {
+      const row = rows[rowIndex]!
+      const repeat = positiveIntAttr(row, 'number-rows-repeated')
+      const cellNodes = Array.from(row.children).filter(
+        (cell) => cell.localName === 'table-cell' || cell.localName === 'covered-table-cell',
+      )
+      const lastNonEmptyCell = trimTrailingEmpty(cellNodes, (cell) => isEmptyOdfCell(cell, context))
+      const rowIsEmpty = lastNonEmptyCell < 0
+
       for (let rowRepeat = 0; rowRepeat < repeat; rowRepeat += 1) {
         if (rowCount >= context.maxRows) {
-          truncated = true
+          if (!rowIsEmpty || rowIndex < lastNonEmptyRow) truncated = true
           break
         }
         let htmlRow = '<tr>'
         let column = 0
-        for (const cell of Array.from(row.children)) {
-          if (cell.localName !== 'table-cell' && cell.localName !== 'covered-table-cell') continue
-          const cellRepeat =
-            Number.parseInt(attribute(cell, 'number-columns-repeated') ?? '1', 10) || 1
-          const colspan = Number.parseInt(attribute(cell, 'number-columns-spanned') ?? '1', 10) || 1
-          const rowspan = Number.parseInt(attribute(cell, 'number-rows-spanned') ?? '1', 10) || 1
-          if (cell.localName === 'covered-table-cell') continue
+        for (let cellIdx = 0; cellIdx <= lastNonEmptyCell; cellIdx += 1) {
+          if (column >= context.maxColumns) {
+            truncated = true
+            break
+          }
+          const cell = cellNodes[cellIdx]!
+          const cellRepeat = positiveIntAttr(cell, 'number-columns-repeated')
+          const colspan = positiveIntAttr(cell, 'number-columns-spanned')
+          const rowspan = positiveIntAttr(cell, 'number-rows-spanned')
+          if (cell.localName === 'covered-table-cell') {
+            column += cellRepeat
+            continue
+          }
 
           const style = resolveStyle(context, attribute(cell, 'style-name'), 'table-cell')
           const css: string[] = []
@@ -695,7 +764,7 @@ export async function parseOds(
         columnCount = Math.max(columnCount, column)
       }
       if (rowCount >= context.maxRows) {
-        truncated = true
+        if (rowIndex < lastNonEmptyRow) truncated = true
         break
       }
     }

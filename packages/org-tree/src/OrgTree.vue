@@ -125,6 +125,8 @@ const contextMenu = useOrgTreeContextMenu(props, contextMenuRef, interaction.ent
 closeMenuBridge = contextMenu.closeMenu
 
 function toggleNodeWithAnchor(node: OrgTreeNode) {
+  if (!props.collapsable || props.disabled || node.disabled) return
+  viewport.clearAnimation()
   const key = nodeKey(node, index.keys.value)
   const cardBefore = index.getCardElement(key)
   const beforeRect = cardBefore?.getBoundingClientRect()

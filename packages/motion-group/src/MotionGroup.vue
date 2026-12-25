@@ -92,28 +92,53 @@ const springLayout = useSpringLayout({
   isDisabled: () => props.disabled,
 })
 
+interface ContainerMetrics {
+  rect: DOMRect
+  scrollLeft: number
+  scrollTop: number
+  borderLeft: number
+  borderTop: number
+}
+
 const preUpdateRects = new WeakMap<HTMLElement, DOMRect>()
+const preUpdateMargins = new WeakMap<HTMLElement, { marginLeft: number; marginTop: number }>()
 let containingBlockCache = new WeakMap<HTMLElement, HTMLElement>()
+let containerMetricsCache = new WeakMap<HTMLElement, ContainerMetrics>()
 
 function captureChildRects(captured?: Map<HTMLElement, DOMRect> | null) {
   if (!props.absoluteLeave || props.disabled) return
   if (captured) {
     for (const [child, rect] of captured) {
       preUpdateRects.set(child, rect)
+      const style = getComputedStyle(child)
+      preUpdateMargins.set(child, {
+        marginLeft: toPixels(style.marginLeft),
+        marginTop: toPixels(style.marginTop),
+      })
     }
     return
   }
   const root = groupRef.value?.$el
   if (!(root instanceof HTMLElement)) return
+  const children: HTMLElement[] = []
   for (const child of Array.from(root.children)) {
     if (child instanceof HTMLElement) {
       preUpdateRects.set(child, child.getBoundingClientRect())
+      children.push(child)
     }
+  }
+  for (const child of children) {
+    const style = getComputedStyle(child)
+    preUpdateMargins.set(child, {
+      marginLeft: toPixels(style.marginLeft),
+      marginTop: toPixels(style.marginTop),
+    })
   }
 }
 
 onBeforeUpdate(() => {
   containingBlockCache = new WeakMap<HTMLElement, HTMLElement>()
+  containerMetricsCache = new WeakMap<HTMLElement, ContainerMetrics>()
   const captured = springLayout.capture()
   captureChildRects(captured)
 })
@@ -184,6 +209,24 @@ function toPixels(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+function getContainerMetrics(container: HTMLElement, doc: Document): ContainerMetrics {
+  const cached = containerMetricsCache.get(container)
+  if (cached) return cached
+
+  const isRoot = container === doc.documentElement
+  const containerStyle = getComputedStyle(container)
+  const metrics: ContainerMetrics = {
+    rect: container.getBoundingClientRect(),
+    // The root element's bounding rect already reflects viewport scroll.
+    scrollLeft: isRoot ? 0 : container.scrollLeft || 0,
+    scrollTop: isRoot ? 0 : container.scrollTop || 0,
+    borderLeft: toPixels(containerStyle.borderLeftWidth),
+    borderTop: toPixels(containerStyle.borderTopWidth),
+  }
+  containerMetricsCache.set(container, metrics)
+  return metrics
+}
+
 /**
  * Pins a leaving item to its current visual position and size before it is
  * taken out of the document flow. Incorporates any mid-flight spring offset
@@ -200,19 +243,26 @@ function handleBeforeLeave(element: Element) {
   const container = getContainingBlock(element)
   const rect = preUpdateRects.get(element) ?? element.getBoundingClientRect()
   preUpdateRects.delete(element)
-  const containerRect = container.getBoundingClientRect()
-  const containerStyle = getComputedStyle(container)
-  const elementStyle = getComputedStyle(element)
-
-  // `getBoundingClientRect()` is affected by scrolling while absolute offsets
-  // are relative to the un-scrolled padding box, so add the scroll delta back.
-  const scrollLeft = container.scrollLeft || 0
-  const scrollTop = container.scrollTop || 0
-  const borderLeft = toPixels(containerStyle.borderLeftWidth)
-  const borderTop = toPixels(containerStyle.borderTopWidth)
+  const {
+    rect: containerRect,
+    scrollLeft,
+    scrollTop,
+    borderLeft,
+    borderTop,
+  } = getContainerMetrics(container, element.ownerDocument)
+  const cachedMargins = preUpdateMargins.get(element)
+  preUpdateMargins.delete(element)
   // Absolute `left` / `top` address the margin edge.
-  const marginLeft = toPixels(elementStyle.marginLeft)
-  const marginTop = toPixels(elementStyle.marginTop)
+  let marginLeft: number
+  let marginTop: number
+  if (cachedMargins) {
+    marginLeft = cachedMargins.marginLeft
+    marginTop = cachedMargins.marginTop
+  } else {
+    const elementStyle = getComputedStyle(element)
+    marginLeft = toPixels(elementStyle.marginLeft)
+    marginTop = toPixels(elementStyle.marginTop)
+  }
 
   savedLeaveStyles.set(element, {
     position: element.style.position,
@@ -248,7 +298,7 @@ function restoreLeaveStyle(element: HTMLElement) {
 function handleAfterLeave(element: Element) {
   if (element instanceof HTMLElement) {
     springLayout.unmarkLeaving(element)
-    savedLeaveStyles.delete(element)
+    restoreLeaveStyle(element)
   }
 }
 

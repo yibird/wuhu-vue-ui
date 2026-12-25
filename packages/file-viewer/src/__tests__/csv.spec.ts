@@ -36,4 +36,35 @@ describe('CSV parser', () => {
   it('returns no rows for empty input', () => {
     expect(parseCsv('').rows).toEqual([])
   })
+
+  it('keeps quotes mid-field literal and handles maxRows <= 0', () => {
+    expect(parseCsv('a,b\nfoo"bar,baz', { delimiter: ',' }).rows).toEqual([
+      ['a', 'b'],
+      ['foo"bar', 'baz'],
+    ])
+    expect(parseCsv('a,b\n1,2', { delimiter: ',', maxRows: 0 })).toEqual({
+      rows: [],
+      delimiter: ',',
+      truncated: true,
+      nextOffset: 0,
+    })
+    expect(parseCsv('', { delimiter: ',', maxRows: 0 }).truncated).toBe(false)
+  })
+
+  it('supports incremental startOffset after BOM and sep= header', () => {
+    const source = '\uFEFFsep=;\na;b\n1;2\n3;4'
+    const first = parseCsv(source, { maxRows: 2 })
+    expect(first.rows).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+    ])
+    expect(first.truncated).toBe(true)
+    const second = parseCsv(source, {
+      delimiter: first.delimiter,
+      startOffset: first.nextOffset,
+      maxRows: 5,
+    })
+    expect(second.rows).toEqual([['3', '4']])
+    expect(second.truncated).toBe(false)
+  })
 })

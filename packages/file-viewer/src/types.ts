@@ -141,6 +141,8 @@ export interface FileViewerVideoOptions {
 export interface FileViewerArchiveOptions {
   /** Maximum number of listed entries. Defaults to 2000. */
   maxEntries?: number
+  /** Maximum uncompressed bytes allowed for a single entry. Defaults to 64 MiB. */
+  maxEntryBytes?: number
   /** Maximum entry size that can be previewed. Defaults to 1 MiB. */
   maxPreviewBytes?: number
 }

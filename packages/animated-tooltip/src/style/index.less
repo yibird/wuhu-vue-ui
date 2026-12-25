@@ -25,7 +25,8 @@
     margin-left: calc(var(--w-animated-tooltip-overlap, 16px) * -1);
   }
 
-  &.is-active {
+  &.is-active,
+  &:focus-within {
     z-index: 30;
   }
 }
@@ -121,6 +122,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  max-width: var(--w-tooltip-max-width, min(320px, calc(100vw - 16px)));
   padding: var(--w-animated-tooltip-card-padding, 8px 16px);
   border: 1px solid var(--w-animated-tooltip-card-border, rgba(255, 255, 255, 0.1));
   border-radius: var(--w-animated-tooltip-card-radius, 8px);
@@ -128,7 +130,6 @@
   box-shadow: var(--w-animated-tooltip-card-shadow);
   font-family: var(--w-animated-tooltip-font-family, inherit);
   text-align: center;
-  white-space: nowrap;
   transform-origin: center bottom;
   backface-visibility: hidden;
 
@@ -152,6 +153,8 @@
 .w-animated-tooltip__name {
   position: relative;
   z-index: 2;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--w-animated-tooltip-name-color, #ffffff);
   font-size: 14px;
   font-weight: 700;
@@ -162,6 +165,8 @@
 .w-animated-tooltip__designation {
   position: relative;
   z-index: 2;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   margin-top: 1px;
   color: var(--w-animated-tooltip-designation-color, rgba(248, 250, 252, 0.78));
   font-size: 12px;

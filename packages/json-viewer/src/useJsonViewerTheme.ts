@@ -34,7 +34,7 @@ export interface UseJsonViewerThemeOptions {
  */
 export function useJsonViewerTheme(options: UseJsonViewerThemeOptions) {
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
-  const hostTheme = ref<JsonViewerResolvedTheme | null>(readHostTheme())
+  const hostTheme = ref<JsonViewerResolvedTheme | null>(null)
   const userOverride = ref<JsonViewerResolvedTheme | null>(null)
 
   const configuredTheme = computed(() => normalizeConfiguredTheme(options.theme()))

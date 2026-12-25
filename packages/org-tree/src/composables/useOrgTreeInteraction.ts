@@ -1,4 +1,4 @@
-import { usePointerDrag } from '@wuhu-vue-ui/core'
+import { usePointerDrag, useRaf } from '@wuhu-vue-ui/core'
 import { ref, watch, type Ref } from 'vue'
 import type { OrgTreeNodeEntry } from '../context'
 import type {
@@ -56,6 +56,8 @@ export function useOrgTreeInteraction(
   let pointerState: PointerState | null = null
   let lastDragAt = 0
   let dragRequest = 0
+  let pendingMove: { clientX: number; clientY: number; target: EventTarget | null } | null = null
+  let moveCoalescing = false
 
   function entryFromElement(element: Element | null): OrgTreeNodeEntry | null {
     const key = element?.closest('.w-org-tree__node-card')?.getAttribute('data-org-key')
@@ -178,8 +180,16 @@ export function useOrgTreeInteraction(
 
     if (request !== dragRequest || unmounted.value) return
 
-    const previousParent = index.indexState.value.byKey.get(key)?.parent ?? null
-    if (canceled || (target && !canDrop(key, target))) {
+    const previousEntry = index.indexState.value.byKey.get(key)
+    const previousParent = previousEntry?.parent ?? null
+    const targetValid =
+      !target || index.indexState.value.byKey.get(target.key)?.node === target.node
+    if (
+      canceled ||
+      previousEntry?.node !== node ||
+      !targetValid ||
+      (target && !canDrop(key, target))
+    ) {
       emit('node-drag-end', { node, parent: previousParent, canceled: true, changed: false })
       return
     }
@@ -209,6 +219,52 @@ export function useOrgTreeInteraction(
     emit('node-drag-end', { node, parent, canceled: !changed, changed })
   }
 
+  function applyPointerMove(clientX: number, clientY: number, target: EventTarget | null) {
+    const state = pointerState
+    if (!state || !state.active) return
+
+    if (state.mode === 'pan') {
+      viewport.setTranslation(
+        viewport.translate.x + clientX - state.lastX,
+        viewport.translate.y + clientY - state.lastY,
+        true,
+      )
+      state.lastX = clientX
+      state.lastY = clientY
+      emit('pan', { x: viewport.translate.x, y: viewport.translate.y })
+      return
+    }
+
+    if (state.node && state.nodeKey) {
+      const entry = resolveEntryAt(clientX, clientY, target)
+      dropKey.value = entry && canDrop(state.nodeKey, entry) ? entry.key : null
+      emit('node-drag', state.node, { x: clientX, y: clientY })
+    }
+  }
+
+  const moveRaf = useRaf(() => {
+    if (pendingMove) {
+      const move = pendingMove
+      pendingMove = null
+      applyPointerMove(move.clientX, move.clientY, move.target)
+      moveRaf.schedule()
+      return
+    }
+    moveCoalescing = false
+  })
+
+  function clearPendingMove() {
+    moveRaf.cancel()
+    pendingMove = null
+    moveCoalescing = false
+  }
+
+  function flushPendingMove() {
+    const move = pendingMove
+    clearPendingMove()
+    if (move) applyPointerMove(move.clientX, move.clientY, move.target)
+  }
+
   function handlePointerMove(event: PointerEvent) {
     const state = pointerState
     if (!state || event.pointerId !== state.pointerId) return
@@ -225,25 +281,24 @@ export function useOrgTreeInteraction(
         draggingKey.value = state.nodeKey
         emit('node-drag-start', state.node)
       }
-    }
-
-    if (state.mode === 'pan') {
-      viewport.setTranslation(
-        viewport.translate.x + event.clientX - state.lastX,
-        viewport.translate.y + event.clientY - state.lastY,
-        true,
-      )
-      state.lastX = event.clientX
-      state.lastY = event.clientY
-      emit('pan', { x: viewport.translate.x, y: viewport.translate.y })
+      applyPointerMove(event.clientX, event.clientY, event.target)
+      if (typeof requestAnimationFrame === 'function') {
+        moveCoalescing = true
+        moveRaf.schedule()
+      }
       return
     }
 
-    if (state.node && state.nodeKey) {
-      const entry = resolveEntryAt(event.clientX, event.clientY, event.target)
-      dropKey.value = entry && canDrop(state.nodeKey, entry) ? entry.key : null
-      emit('node-drag', state.node, { x: event.clientX, y: event.clientY })
+    if (typeof requestAnimationFrame !== 'function' || !moveCoalescing) {
+      applyPointerMove(event.clientX, event.clientY, event.target)
+      if (typeof requestAnimationFrame === 'function') {
+        moveCoalescing = true
+        moveRaf.schedule()
+      }
+      return
     }
+
+    pendingMove = { clientX: event.clientX, clientY: event.clientY, target: event.target }
   }
 
   function handlePointerUp(event: PointerEvent) {
@@ -254,6 +309,8 @@ export function useOrgTreeInteraction(
       finishPointer()
       return
     }
+
+    flushPendingMove()
 
     if (state.mode === 'pan') {
       emit('pan', { x: viewport.translate.x, y: viewport.translate.y })
@@ -283,6 +340,7 @@ export function useOrgTreeInteraction(
   }
 
   function finishPointer() {
+    clearPendingMove()
     const state = pointerState
     pointerState = null
     isPanning.value = false
@@ -323,7 +381,7 @@ export function useOrgTreeInteraction(
   }
 
   function handlePointerDown(event: PointerEvent) {
-    if (props.disabled || event.button !== 0) return
+    if (pointerState || props.disabled || event.button !== 0) return
 
     const target = event.target as Element | null
     if (isInteractiveTarget(target)) return
@@ -363,7 +421,9 @@ export function useOrgTreeInteraction(
   function resolveClickableEntry(event: MouseEvent): OrgTreeNodeEntry | null {
     if (props.disabled || Date.now() - lastDragAt < 120) return null
     const target = event.target as Element | null
-    return isInteractiveTarget(target) ? null : entryFromElement(target)
+    if (isInteractiveTarget(target)) return null
+    const entry = entryFromElement(target)
+    return entry && !entry.node.disabled ? entry : null
   }
 
   function handleClick(event: MouseEvent) {
@@ -467,6 +527,7 @@ export function useOrgTreeInteraction(
 
   function cleanup() {
     dragRequest += 1
+    clearPendingMove()
     cancelInteraction()
   }
 

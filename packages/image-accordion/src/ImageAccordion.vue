@@ -26,6 +26,7 @@ const GROWTH = 8
 const rootRef = shallowRef<HTMLElement | null>(null)
 const activeIndex = ref<number | null>(null)
 const itemRefs: (HTMLButtonElement | null)[] = []
+let isHovered = false
 
 function clamp(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min
@@ -136,10 +137,16 @@ function handleKeydown(event: KeyboardEvent, index: number) {
   itemRefs[next]?.focus()
 }
 
+function handleItemPointerEnter(index: number) {
+  isHovered = true
+  setActive(index)
+}
+
 function handlePointerLeave() {
+  isHovered = false
   const activeEl = typeof document !== 'undefined' ? document.activeElement : null
-  if (activeEl instanceof HTMLButtonElement && rootRef.value?.contains(activeEl)) {
-    const focusedIndex = itemRefs.indexOf(activeEl)
+  if (activeEl instanceof Node && rootRef.value?.contains(activeEl)) {
+    const focusedIndex = itemRefs.findIndex((node) => node?.contains(activeEl))
     if (focusedIndex >= 0) {
       setActive(focusedIndex)
       return
@@ -151,6 +158,7 @@ function handlePointerLeave() {
 function handleFocusOut(event: FocusEvent) {
   const next = event.relatedTarget
   if (next instanceof Node && rootRef.value?.contains(next)) return
+  if (isHovered) return
   collapse()
 }
 
@@ -182,7 +190,8 @@ defineExpose<ImageAccordionExpose>({
       :class="[props.classes?.item, { 'is-active': activeIndex === index }]"
       :style="[itemStyle(index), props.styles?.item]"
       :aria-label="itemLabel(index)"
-      @pointerenter="setActive(index)"
+      :aria-expanded="activeIndex === index"
+      @pointerenter="handleItemPointerEnter(index)"
       @focus="setActive(index)"
       @click="handleClick(index)"
       @keydown="handleKeydown($event, index)"

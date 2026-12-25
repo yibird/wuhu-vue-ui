@@ -35,11 +35,6 @@
     }
   }
 
-  &:hover &__item,
-  &:focus-within &__item {
-    will-change: flex-grow;
-  }
-
   & &__image {
     display: block;
     width: 100%;
@@ -66,8 +61,6 @@
 @media (prefers-reduced-motion: reduce) {
   .w-image-accordion__item,
   .w-image-accordion__image,
-  .w-image-accordion:hover .w-image-accordion__item,
-  .w-image-accordion:focus-within .w-image-accordion__item,
   .w-image-accordion:hover .w-image-accordion__image,
   .w-image-accordion:focus-within .w-image-accordion__image {
     transition: none;

@@ -2,8 +2,18 @@
 import { copyText, toCssUnit, useResize, useTimeoutFn } from '@wuhu-vue-ui/core'
 import { Empty } from '@wuhu-vue-ui/empty'
 import { vTooltip } from '@wuhu-vue-ui/tooltip'
-import { computed, nextTick, onMounted, ref, shallowRef, watch, type CSSProperties } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  ref,
+  shallowRef,
+  useId,
+  watch,
+  type CSSProperties,
+} from 'vue'
 import { formatJsonValue } from './json'
+import JsonViewerIcon from './JsonViewerIcon.vue'
 import {
   buildJsonTree,
   collectInitialCollapsed,
@@ -55,6 +65,7 @@ const OVERSCAN = 14
 const bodyRef = shallowRef<HTMLElement | null>(null)
 const searchInputRef = shallowRef<HTMLInputElement | null>(null)
 const rowHeight = ref(DEFAULT_ROW_HEIGHT)
+const uid = useId()
 
 /** Reads the rendered row height so virtual scrolling follows custom font sizes. */
 function syncRowHeight() {
@@ -236,15 +247,23 @@ const isVirtualized = computed(
     effectiveViewportHeight.value > 0,
 )
 
+const virtualStart = computed<number>(() => {
+  if (!isVirtualized.value) return 0
+  return Math.max(0, Math.floor(scrollTop.value / rowHeight.value) - OVERSCAN)
+})
+
+const virtualEnd = computed<number>(() => {
+  const total = rows.value.length
+  if (!isVirtualized.value) return total
+  const visibleCount = Math.ceil(effectiveViewportHeight.value / rowHeight.value)
+  return Math.min(total, virtualStart.value + visibleCount + OVERSCAN * 2)
+})
+
 const virtualRange = computed(() => {
   const total = rows.value.length
   const rh = rowHeight.value
-  if (!isVirtualized.value) {
-    return { start: 0, end: total, offsetY: 0, totalHeight: total * rh }
-  }
-  const start = Math.max(0, Math.floor(scrollTop.value / rh) - OVERSCAN)
-  const visibleCount = Math.ceil(effectiveViewportHeight.value / rh)
-  const end = Math.min(total, start + visibleCount + OVERSCAN * 2)
+  const start = virtualStart.value
+  const end = virtualEnd.value
   return {
     start,
     end,
@@ -273,7 +292,7 @@ watch(
 
 const renderedRows = computed(() => {
   if (!isVirtualized.value) return rows.value
-  return rows.value.slice(virtualRange.value.start, virtualRange.value.end)
+  return rows.value.slice(virtualStart.value, virtualEnd.value)
 })
 
 const allExpanded = computed(
@@ -313,6 +332,7 @@ const rootStyle = computed<CSSProperties>(() => ({
 }))
 
 function handleScroll(event: Event) {
+  if (!isVirtualized.value) return
   const target = event.target as HTMLElement | null
   if (target) scrollTop.value = target.scrollTop
 }
@@ -574,6 +594,20 @@ function handleRowClick(row: FlatJsonRow) {
   emitNodeSelect(row.node)
 }
 
+const selectedRowIndex = computed<number>(() => {
+  if (documentData.value.mode !== 'tree' || !selectedPath.value) return -1
+  return rows.value.findIndex((row) => row.kind === 'node' && row.node.path === selectedPath.value)
+})
+
+const activeDescendantId = computed(() => {
+  const index = selectedRowIndex.value
+  if (index === -1) return undefined
+  if (isVirtualized.value && (index < virtualStart.value || index >= virtualEnd.value)) {
+    return undefined
+  }
+  return `${uid}-row-${index}`
+})
+
 function handleRowKeydown(event: KeyboardEvent) {
   if (
     (event.ctrlKey || event.metaKey) &&
@@ -587,11 +621,10 @@ function handleRowKeydown(event: KeyboardEvent) {
     return
   }
 
+  if (event.target !== event.currentTarget) return
   if (documentData.value.mode !== 'tree' || rows.value.length === 0) return
 
-  const currentIndex = selectedPath.value
-    ? rows.value.findIndex((row) => row.kind === 'node' && row.node.path === selectedPath.value)
-    : -1
+  const currentIndex = selectedRowIndex.value
   const safeIndex = currentIndex === -1 ? 0 : currentIndex
   const currentRow = rows.value[safeIndex]!
 
@@ -726,20 +759,7 @@ defineExpose<JsonViewerExpose>({
           :class="props.classes?.search"
           :style="props.styles?.search"
         >
-          <svg
-            class="w-json-viewer__search-icon"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.4" />
-            <path
-              d="m10.75 10.75 3 3"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linecap="round"
-            />
-          </svg>
+          <JsonViewerIcon name="search" class="w-json-viewer__search-icon" />
           <input
             ref="searchInputRef"
             :value="searchInput"
@@ -769,15 +789,7 @@ defineExpose<JsonViewerExpose>({
               aria-label="上一个匹配"
               @click="prevMatch"
             >
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="m4 10 4-4 4 4"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <JsonViewerIcon name="chevron-up" />
             </button>
             <button
               type="button"
@@ -786,15 +798,7 @@ defineExpose<JsonViewerExpose>({
               aria-label="下一个匹配"
               @click="nextMatch"
             >
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="m4 6 4 4 4-4"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <JsonViewerIcon name="chevron-down" />
             </button>
           </div>
           <button
@@ -804,14 +808,7 @@ defineExpose<JsonViewerExpose>({
             aria-label="清空搜索"
             @click="clearSearch"
           >
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="m4.5 4.5 7 7m0-7-7 7"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-              />
-            </svg>
+            <JsonViewerIcon name="close" />
           </button>
         </div>
 
@@ -829,15 +826,7 @@ defineExpose<JsonViewerExpose>({
               aria-label="全部展开"
               @click="expandAll()"
             >
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="m4.5 6 3.5-3.2L11.5 6M4.5 10l3.5 3.2L11.5 10"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <JsonViewerIcon name="expand-all" />
             </button>
             <button
               type="button"
@@ -846,15 +835,7 @@ defineExpose<JsonViewerExpose>({
               aria-label="全部折叠"
               @click="collapseAll(1)"
             >
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="m4.5 3.2 3.5 3.2 3.5-3.2M4.5 12.8 8 9.6l3.5 3.2"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <JsonViewerIcon name="collapse-all" />
             </button>
           </template>
 
@@ -866,23 +847,7 @@ defineExpose<JsonViewerExpose>({
             :aria-label="isDark ? '切换为亮色模式' : '切换为暗色模式'"
             @click="toggleTheme"
           >
-            <svg v-if="isDark" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4" />
-              <path
-                d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.58 3.58l1.06 1.06M11.36 11.36l1.06 1.06M12.42 3.58l-1.06 1.06M4.64 11.36l-1.06 1.06"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linecap="round"
-              />
-            </svg>
-            <svg v-else viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M13.2 9.9A5.4 5.4 0 0 1 6.1 2.8a5.5 5.5 0 1 0 7.1 7.1Z"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linejoin="round"
-              />
-            </svg>
+            <JsonViewerIcon :name="isDark ? 'sun' : 'moon'" />
           </button>
 
           <button
@@ -894,31 +859,7 @@ defineExpose<JsonViewerExpose>({
             :aria-label="copiedKey === '__all__' ? '已复制' : '复制 JSON'"
             @click="copy()"
           >
-            <svg v-if="copiedKey === '__all__'" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="m3.5 8.5 3 3 6-6.5"
-                stroke="currentColor"
-                stroke-width="1.7"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <svg v-else viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect
-                x="5.5"
-                y="5.5"
-                width="7.5"
-                height="8"
-                rx="1.5"
-                stroke="currentColor"
-                stroke-width="1.35"
-              />
-              <path
-                d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4.5A1.5 1.5 0 0 0 3 4v6.5A1.5 1.5 0 0 0 4.5 12h1"
-                stroke="currentColor"
-                stroke-width="1.35"
-              />
-            </svg>
+            <JsonViewerIcon :name="copiedKey === '__all__' ? 'check' : 'copy'" />
           </button>
         </div>
       </slot>
@@ -929,9 +870,10 @@ defineExpose<JsonViewerExpose>({
       class="w-json-viewer__body"
       :class="props.classes?.body"
       :style="props.styles?.body"
-      role="tree"
+      :role="documentData.mode === 'tree' ? 'tree' : 'region'"
       tabindex="0"
       aria-label="JSON 数据树"
+      :aria-activedescendant="activeDescendantId"
       @scroll.passive="handleScroll"
       @keydown="handleRowKeydown"
     >
@@ -1006,6 +948,7 @@ defineExpose<JsonViewerExpose>({
         >
           <div
             v-for="row in renderedRows"
+            :id="row.kind === 'node' ? `${uid}-row-${row.lineNumber - 1}` : undefined"
             :key="row.id"
             class="w-json-viewer__row"
             :class="[
@@ -1053,15 +996,7 @@ defineExpose<JsonViewerExpose>({
               :aria-label="row.expanded ? '折叠节点' : '展开节点'"
               @click.stop="togglePath(row.node.path)"
             >
-              <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path
-                  d="m4.25 2.75 3.5 3.25-3.5 3.25"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <JsonViewerIcon name="caret" />
             </button>
             <span v-else class="w-json-viewer__caret-spacer" aria-hidden="true" />
 
@@ -1206,15 +1141,7 @@ defineExpose<JsonViewerExpose>({
                     aria-label="新标签页打开链接"
                     @click.stop
                   >
-                    <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                      <path
-                        d="M5.5 3H3.5A1.5 1.5 0 0 0 2 4.5v6A1.5 1.5 0 0 0 3.5 12h6A1.5 1.5 0 0 0 11 10.5v-2M8 2h4v4M12 2 6.5 7.5"
-                        stroke="currentColor"
-                        stroke-width="1.3"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      />
-                    </svg>
+                    <JsonViewerIcon name="external-link" />
                   </a>
                   <span v-if="row.hasComma" class="w-json-viewer__punct">,</span>
                 </template>
@@ -1231,36 +1158,7 @@ defineExpose<JsonViewerExpose>({
                 aria-label="复制当前节点值"
                 @click.stop="copy(row.node.path)"
               >
-                <svg
-                  v-if="copiedKey === row.node.path"
-                  viewBox="0 0 14 14"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="m3 7.5 2.5 2.5 5.5-5.8"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-                <svg v-else viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <rect
-                    x="4.8"
-                    y="4.8"
-                    width="6.7"
-                    height="7"
-                    rx="1.3"
-                    stroke="currentColor"
-                    stroke-width="1.25"
-                  />
-                  <path
-                    d="M9.2 4.8V3.5A1.3 1.3 0 0 0 7.9 2.2H3.8A1.3 1.3 0 0 0 2.5 3.5v5.6a1.3 1.3 0 0 0 1.3 1.3h1"
-                    stroke="currentColor"
-                    stroke-width="1.25"
-                  />
-                </svg>
+                <JsonViewerIcon :name="copiedKey === row.node.path ? 'check-sm' : 'copy-sm'" />
               </button>
               <button
                 type="button"
@@ -1271,28 +1169,9 @@ defineExpose<JsonViewerExpose>({
                 aria-label="复制当前节点路径"
                 @click.stop="copyNodePath(row.node.path)"
               >
-                <svg
-                  v-if="copiedKey === `${row.node.path}:path`"
-                  viewBox="0 0 14 14"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="m3 7.5 2.5 2.5 5.5-5.8"
-                    stroke="currentColor"
-                    stroke-width="1.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-                <svg v-else viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path
-                    d="M4.5 2.5h1.2l-2 9H2.5l2-9Zm4.8 0h1.2l-2 9H7.3l2-9ZM2 5.4h9.5M1.5 8.6h9.5"
-                    stroke="currentColor"
-                    stroke-width="1.15"
-                    stroke-linecap="round"
-                  />
-                </svg>
+                <JsonViewerIcon
+                  :name="copiedKey === `${row.node.path}:path` ? 'check-sm' : 'hash'"
+                />
               </button>
             </span>
           </div>

@@ -102,23 +102,33 @@ const moveX = ref(0)
 const moveY = ref(0)
 const sizeWidth = ref('')
 const sizeHeight = ref('')
-const ratioX = ref(1)
-const ratioY = ref(1)
 const visibleX = ref(false)
 const visibleY = ref(false)
 const hasBothAxes = ref(false)
 const dragging = ref<'X' | 'Y' | null>(null)
 
+interface DragMetrics {
+  axis: 'X' | 'Y'
+  info: BarInfo
+  barStart: number
+  maxThumbOffset: number
+  maxScroll: number
+  pointerOffsetInThumb: number
+}
+
 let cursorDown = false
 let cursorLeave = false
 let cursorInside = false
-let draggingAxis: 'X' | 'Y' | null = null
-const thumbState: Partial<Record<'X' | 'Y', number>> = {}
+let dragMetrics: DragMetrics | null = null
+let dragRaf = 0
+let pendingDragClient: number | null = null
 
 let resizeObserver: ResizeObserver | undefined
 let wrapScrollTop = 0
 let wrapScrollLeft = 0
 let barRaf = 0
+let thumbSizeX = 0
+let thumbSizeY = 0
 
 /**
  * Scroll events can fire more than once per frame. Coalesce the visual bar
@@ -203,14 +213,15 @@ function barInfo(axis: 'X' | 'Y') {
   return axis === 'X' ? BAR_MAP.horizontal : BAR_MAP.vertical
 }
 
-function ratio(axis: 'X' | 'Y') {
-  return axis === 'X' ? ratioX.value : ratioY.value
+function effectiveClientSize(wrap: HTMLDivElement, axis: 'X' | 'Y') {
+  const client = axis === 'Y' ? wrap.clientHeight : wrap.clientWidth
+  return client || (axis === 'Y' ? wrap.offsetHeight : wrap.offsetWidth)
 }
 
 /**
- * Usable track length. When both axes scroll, each bar is shortened at the
- * corner so the two bars do not overlap; the thumb math must use the same
- * length or the thumb would run past the rounded bar end.
+ * Fallback usable track length when the bar has not been laid out yet (e.g. jsdom).
+ * Prefer the rendered `bar[info.offset]` whenever it is non-zero so render,
+ * track-click, and drag math share one exact length.
  */
 function trackLength(axis: 'X' | 'Y') {
   const wrap = wrapRef.value
@@ -218,7 +229,7 @@ function trackLength(axis: 'X' | 'Y') {
 
   const vertical = axis === 'Y'
   const base = (vertical ? wrap.offsetHeight : wrap.offsetWidth) - GAP
-  if (!hasBothAxes.value) return base
+  if (!hasBothAxes.value) return Math.max(0, base)
 
   const perpendicular = vertical ? horizontalBarRef.value : verticalBarRef.value
   const thickness = perpendicular
@@ -229,60 +240,78 @@ function trackLength(axis: 'X' | 'Y') {
   return Math.max(0, base - thickness - CORNER_GAP)
 }
 
+function renderedBarLength(axis: 'X' | 'Y') {
+  const bar = barElement(axis)
+  const info = barInfo(axis)
+  const measured = bar?.[info.offset] ?? 0
+  return measured > 0 ? measured : trackLength(axis)
+}
+
+function computeThumbMove(scroll: number, maxScroll: number, barLen: number, thumbSize: number) {
+  const maxThumbOffset = barLen - thumbSize
+  if (maxScroll <= 0 || maxThumbOffset <= 0 || thumbSize <= 0) return 0
+  const clampedScroll = Math.min(maxScroll, Math.max(0, scroll))
+  return (clampedScroll / maxScroll) * (maxThumbOffset / thumbSize) * 100
+}
+
 let cachedTrackHeight = 0
 let cachedTrackWidth = 0
 
 function handleBarScroll(wrap: HTMLDivElement) {
-  const trackHeight = cachedTrackHeight || trackLength('Y')
-  const trackWidth = cachedTrackWidth || trackLength('X')
+  const trackHeight = cachedTrackHeight || renderedBarLength('Y')
+  const trackWidth = cachedTrackWidth || renderedBarLength('X')
+  const maxScrollY = Math.max(0, wrap.scrollHeight - effectiveClientSize(wrap, 'Y'))
+  const maxScrollX = Math.max(0, wrap.scrollWidth - effectiveClientSize(wrap, 'X'))
 
-  moveY.value = trackHeight ? ((wrap.scrollTop * 100) / trackHeight) * ratioY.value : 0
-  moveX.value = trackWidth ? ((wrap.scrollLeft * 100) / trackWidth) * ratioX.value : 0
+  moveY.value = computeThumbMove(wrap.scrollTop, maxScrollY, trackHeight, thumbSizeY)
+  moveX.value = computeThumbMove(wrap.scrollLeft, maxScrollX, trackWidth, thumbSizeX)
 }
 
 function updateBar() {
   const wrap = wrapRef.value
   if (!wrap) return
 
-  hasBothAxes.value = wrap.scrollWidth > wrap.clientWidth && wrap.scrollHeight > wrap.clientHeight
+  const prevBothAxes = hasBothAxes.value
+  const clientHeight = effectiveClientSize(wrap, 'Y')
+  const clientWidth = effectiveClientSize(wrap, 'X')
+  const maxScrollY = Math.max(0, wrap.scrollHeight - clientHeight)
+  const maxScrollX = Math.max(0, wrap.scrollWidth - clientWidth)
+  hasBothAxes.value = maxScrollX > 0 && maxScrollY > 0
 
-  const trackHeight = trackLength('Y')
-  const trackWidth = trackLength('X')
+  const trackHeight = renderedBarLength('Y')
+  const trackWidth = renderedBarLength('X')
   cachedTrackHeight = trackHeight
   cachedTrackWidth = trackWidth
 
-  if (trackHeight > 0 && wrap.scrollHeight > 0) {
-    const originalHeight = trackHeight ** 2 / wrap.scrollHeight
-    const height = Math.max(originalHeight, MIN_THUMB_SIZE)
-    const rawRatioY =
-      originalHeight / (trackHeight - originalHeight) / (height / (trackHeight - height))
-    ratioY.value = Number.isFinite(rawRatioY) && rawRatioY > 0 ? rawRatioY : 1
-    sizeHeight.value = height + GAP < trackHeight ? `${height}px` : ''
+  if (maxScrollY > 0 && trackHeight > 0 && wrap.scrollHeight > 0) {
+    const originalHeight = (clientHeight / wrap.scrollHeight) * trackHeight
+    const height = Math.min(trackHeight, Math.max(originalHeight, MIN_THUMB_SIZE))
+    thumbSizeY = height < trackHeight ? height : 0
+    sizeHeight.value = thumbSizeY > 0 ? `${thumbSizeY}px` : ''
   } else {
-    ratioY.value = 1
+    thumbSizeY = 0
     sizeHeight.value = ''
   }
 
-  if (trackWidth > 0 && wrap.scrollWidth > 0) {
-    const originalWidth = trackWidth ** 2 / wrap.scrollWidth
-    const width = Math.max(originalWidth, MIN_THUMB_SIZE)
-    const rawRatioX = originalWidth / (trackWidth - originalWidth) / (width / (trackWidth - width))
-    ratioX.value = Number.isFinite(rawRatioX) && rawRatioX > 0 ? rawRatioX : 1
-    sizeWidth.value = width + GAP < trackWidth ? `${width}px` : ''
+  if (maxScrollX > 0 && trackWidth > 0 && wrap.scrollWidth > 0) {
+    const originalWidth = (clientWidth / wrap.scrollWidth) * trackWidth
+    const width = Math.min(trackWidth, Math.max(originalWidth, MIN_THUMB_SIZE))
+    thumbSizeX = width < trackWidth ? width : 0
+    sizeWidth.value = thumbSizeX > 0 ? `${thumbSizeX}px` : ''
   } else {
-    ratioX.value = 1
+    thumbSizeX = 0
     sizeWidth.value = ''
   }
 
-  const canScrollY = wrap.scrollHeight > wrap.clientHeight
-  const canScrollX = wrap.scrollWidth > wrap.clientWidth
-  if (!canScrollY || wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight - 1) {
+  const canScrollY = maxScrollY > 0
+  const canScrollX = maxScrollX > 0
+  if (!canScrollY || wrap.scrollTop + clientHeight < wrap.scrollHeight - 1) {
     endState.bottom = false
   }
   if (!canScrollY || wrap.scrollTop > 0) {
     endState.top = false
   }
-  if (!canScrollX || wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 1) {
+  if (!canScrollX || wrap.scrollLeft + clientWidth < wrap.scrollWidth - 1) {
     endState.right = false
   }
   if (!canScrollX || wrap.scrollLeft > 0) {
@@ -294,6 +323,13 @@ function updateBar() {
   } else {
     if (!sizeWidth.value) visibleX.value = false
     if (!sizeHeight.value) visibleY.value = false
+  }
+
+  // Re-read rendered bar length once `.is-both-axes` class updates in DOM.
+  if (prevBothAxes !== hasBothAxes.value) {
+    nextTick(() => {
+      if (wrapRef.value === wrap) updatePosition()
+    })
   }
 }
 
@@ -392,14 +428,15 @@ function handleTrackMouseDown(axis: 'X' | 'Y', event: MouseEvent) {
   if (!wrap || !bar || !thumb) return
 
   const info = barInfo(axis)
-  const offset = Math.abs(bar.getBoundingClientRect()[info.direction] - event[info.client])
-  const thumbHalf = thumb[info.offset] / 2
-  const offsetRatio =
-    bar[info.offset] ** 2 / wrap[info.scrollSize] / ratio(axis) / thumb[info.offset]
-  const thumbPositionPercentage = ((offset - thumbHalf) * 100 * offsetRatio) / bar[info.offset]
+  const barLen = bar[info.offset]
+  const thumbSize = thumb[info.offset]
+  const maxThumbOffset = barLen - thumbSize
+  const maxScroll = wrap[info.scrollSize] - effectiveClientSize(wrap, axis)
+  if (barLen <= 0 || maxThumbOffset <= 0 || maxScroll <= 0) return
 
-  if (!Number.isFinite(thumbPositionPercentage)) return
-  wrap[info.scroll] = (thumbPositionPercentage * wrap[info.scrollSize]) / 100
+  const offset = event[info.client] - bar.getBoundingClientRect()[info.direction]
+  const targetThumbOffset = Math.min(maxThumbOffset, Math.max(0, offset - thumbSize / 2))
+  wrap[info.scroll] = (targetThumbOffset / maxThumbOffset) * maxScroll
 }
 
 function handleThumbMouseDown(axis: 'X' | 'Y', event: MouseEvent) {
@@ -407,22 +444,34 @@ function handleThumbMouseDown(axis: 'X' | 'Y', event: MouseEvent) {
   if (event.ctrlKey || event.button !== 0) return
 
   window.getSelection()?.removeAllRanges()
-  startDrag(axis)
-
-  const thumb = thumbElement(axis)
-  if (!thumb) return
-
-  const info = barInfo(axis)
-  thumbState[axis] =
-    thumb[info.offset] - (event[info.client] - thumb.getBoundingClientRect()[info.direction])
+  startDrag(axis, event)
 }
 
-function startDrag(axis: 'X' | 'Y') {
-  const wrap = wrapRef.value
-  if (!wrap) return
+function cancelDragRaf() {
+  if (!dragRaf) return
+  if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(dragRaf)
+  dragRaf = 0
+}
 
+function startDrag(axis: 'X' | 'Y', event: MouseEvent) {
+  const wrap = wrapRef.value
+  const bar = barElement(axis)
+  const thumb = thumbElement(axis)
+  if (!wrap || !bar || !thumb) return
+
+  const info = barInfo(axis)
+  const barLen = bar[info.offset]
+  const thumbSize = thumb[info.offset]
+  dragMetrics = {
+    axis,
+    info,
+    barStart: bar.getBoundingClientRect()[info.direction],
+    maxThumbOffset: barLen - thumbSize,
+    maxScroll: wrap[info.scrollSize] - effectiveClientSize(wrap, axis),
+    pointerOffsetInThumb: event[info.client] - thumb.getBoundingClientRect()[info.direction],
+  }
+  pendingDragClient = null
   cursorDown = true
-  draggingAxis = axis
   dragging.value = axis
 
   document.addEventListener('mousemove', handleDocumentMouseMove)
@@ -448,36 +497,37 @@ function removeDragListeners() {
   document.removeEventListener('visibilitychange', handleVisibilityChange)
 }
 
-function handleDocumentMouseMove(event: MouseEvent) {
-  if (!cursorDown || !draggingAxis) return
-
-  const axis = draggingAxis
+function flushDragScroll() {
+  dragRaf = 0
+  const metrics = dragMetrics
   const wrap = wrapRef.value
-  const bar = barElement(axis)
-  const thumb = thumbElement(axis)
-  if (!wrap || !bar || !thumb) return
+  if (!cursorDown || !metrics || !wrap || pendingDragClient === null) return
+  if (metrics.maxThumbOffset <= 0 || metrics.maxScroll <= 0) return
 
-  const prevPage = thumbState[axis]
-  if (prevPage === undefined) return
+  const desiredThumbOffset = pendingDragClient - metrics.barStart - metrics.pointerOffsetInThumb
+  const clampedThumbOffset = Math.min(metrics.maxThumbOffset, Math.max(0, desiredThumbOffset))
+  wrap[metrics.info.scroll] = (clampedThumbOffset / metrics.maxThumbOffset) * metrics.maxScroll
+}
 
-  const info = barInfo(axis)
-  const offset = (bar.getBoundingClientRect()[info.direction] - event[info.client]) * -1
-  const thumbClickPosition = thumb[info.offset] - prevPage
-  const offsetRatio =
-    bar[info.offset] ** 2 / wrap[info.scrollSize] / ratio(axis) / thumb[info.offset]
-  const thumbPositionPercentage =
-    ((offset - thumbClickPosition) * 100 * offsetRatio) / bar[info.offset]
+function handleDocumentMouseMove(event: MouseEvent) {
+  if (!cursorDown || !dragMetrics) return
 
-  if (!Number.isFinite(thumbPositionPercentage)) return
-  wrap[info.scroll] = (thumbPositionPercentage * wrap[info.scrollSize]) / 100
+  pendingDragClient = event[dragMetrics.info.client]
+  if (typeof requestAnimationFrame !== 'function') {
+    flushDragScroll()
+    return
+  }
+  if (!dragRaf) {
+    dragRaf = requestAnimationFrame(flushDragScroll)
+  }
 }
 
 function handleDocumentMouseUp() {
-  const axis = draggingAxis
+  cancelDragRaf()
+  pendingDragClient = null
+  dragMetrics = null
   cursorDown = false
-  draggingAxis = null
   dragging.value = null
-  if (axis) thumbState[axis] = undefined
 
   removeDragListeners()
 
@@ -559,6 +609,9 @@ onActivated(() => {
 onBeforeUnmount(() => {
   stopResizeObservers()
   cancelBarScroll()
+  cancelDragRaf()
+  dragMetrics = null
+  pendingDragClient = null
   removeDragListeners()
 })
 

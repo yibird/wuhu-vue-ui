@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { usePrefersReducedMotion } from '@wuhu-vue-ui/core'
 import { Tooltip } from '@wuhu-vue-ui/tooltip'
-import { computed, onBeforeUnmount, ref, shallowReactive, toRaw, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, toRaw, watch } from 'vue'
 import type { TooltipPlacement } from '@wuhu-vue-ui/tooltip'
 import type { ComponentPublicInstance } from 'vue'
 import type { DockItem, DockProps, DockSlots } from './types'
@@ -71,14 +71,20 @@ const tooltipPlacement = computed<TooltipPlacement>(() => {
 
 function measureRestingCenters(): (number | null)[] {
   const horizontal = isHorizontal.value
+  const offsets = layoutMetrics.value.offsets
   restingCenters = items.value.map((item, index) => {
     if (item.separator || item.disabled) return null
     const element = itemRefs[index]
     if (!element) return null
     const rect = element.getBoundingClientRect()
-    return horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2
+    const appliedOffset = offsets[index] ?? 0
+    return (horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2) - appliedOffset
   })
   return restingCenters
+}
+
+function invalidateRestingCenters() {
+  restingCenters = null
 }
 
 function getRestingCenters(): (number | null)[] {
@@ -240,15 +246,33 @@ function handleItemBlur(index: number) {
   if (focusIndex.value === index) focusIndex.value = -1
 }
 
+function handleTooltipOpenUpdate(open: boolean) {
+  if (!open) {
+    hoverIndex.value = -1
+    focusIndex.value = -1
+  }
+}
+
+const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:'])
+
+function isSafeUrl(url: string): boolean {
+  const trimmed = url.trim()
+  if (!trimmed) return false
+  const base = trimmed.startsWith('//') ? window.location.href : 'https://example.invalid'
+  try {
+    return SAFE_URL_PROTOCOLS.has(new URL(trimmed, base).protocol)
+  } catch {
+    return false
+  }
+}
+
 function navigate(item: DockItem) {
-  if (!item.url || typeof window === 'undefined') return
+  if (!item.url || typeof window === 'undefined' || !isSafeUrl(item.url)) return
   window.open(item.url, item.target ?? '_self', 'noopener,noreferrer')
 }
 
-function activate(item: DockItem | undefined, index: number, event: Event) {
+function activate(item: DockItem | undefined, _index: number, event: Event) {
   if (!item || item.disabled || item.separator) return
-
-  focusIndex.value = index
 
   if (typeof item.command === 'function') {
     item.command(item, event)
@@ -294,7 +318,17 @@ watch(
   { immediate: true },
 )
 
+onMounted(() => {
+  if (typeof window === 'undefined') return
+  window.addEventListener('resize', invalidateRestingCenters, { passive: true })
+  window.addEventListener('scroll', invalidateRestingCenters, { capture: true, passive: true })
+})
+
 onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', invalidateRestingCenters)
+    window.removeEventListener('scroll', invalidateRestingCenters, true)
+  }
   pointerPosition = null
   restingCenters = null
   spring.stop()
@@ -363,6 +397,7 @@ onBeforeUnmount(() => {
       :anchor="activeAnchor"
       :placement="tooltipPlacement"
       :offset="tooltipOffset"
+      @update:open="handleTooltipOpenUpdate"
     >
       <template #content>
         <slot v-if="activeItem" name="tooltip" :item="activeItem">{{ activeItem.label }}</slot>

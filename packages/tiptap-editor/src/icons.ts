@@ -1,6 +1,15 @@
 export type ToolbarIconName =
   | 'undo'
   | 'redo'
+  | 'bold'
+  | 'italic'
+  | 'underline'
+  | 'strike'
+  | 'code'
+  | 'heading1'
+  | 'heading2'
+  | 'heading3'
+  | 'blockquote'
   | 'font'
   | 'bullet-list'
   | 'ordered-list'
@@ -42,22 +51,37 @@ export type ToolbarIconName =
   | 'unlink'
 
 export const TOOLBAR_ICON_PATHS: Record<ToolbarIconName, string[]> = {
-  undo: ['M3 7v6h6', 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13'],
-  redo: ['M21 7v6h-6', 'M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13'],
+  undo: ['M9 14 4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11'],
+  redo: ['m15 14 5-5-5-5', 'M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13'],
+  bold: ['M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8'],
+  italic: ['M19 4h-9', 'M14 20H5', 'M15 4 9 20'],
+  underline: ['M6 4v6a6 6 0 0 0 12 0V4', 'M4 20h16'],
+  strike: ['M16 4H9a3 3 0 0 0-2.83 4', 'M14 12a4 4 0 0 1 0 8H6', 'M4 12h16'],
+  code: ['m16 18 6-6-6-6', 'm8 6-6 6 6 6'],
+  heading1: ['M4 12h8', 'M4 18V6', 'M12 18V6', 'm17 12 3-2v8'],
+  heading2: ['M4 12h8', 'M4 18V6', 'M12 18V6', 'M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1'],
+  heading3: [
+    'M4 12h8',
+    'M4 18V6',
+    'M12 18V6',
+    'M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2',
+    'M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2',
+  ],
+  blockquote: ['M17 5H3', 'M21 12H8', 'M21 18H8', 'M3 12v6'],
   font: ['M4 7V4h16v3', 'M9 20h6', 'M12 4v16'],
-  'bullet-list': ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
+  'bullet-list': ['M3 12h.01', 'M3 18h.01', 'M3 6h.01', 'M8 12h13', 'M8 18h13', 'M8 6h13'],
   'ordered-list': [
-    'M10 6h11',
     'M10 12h11',
     'M10 18h11',
-    'M4 6h1v4',
+    'M10 6h11',
     'M4 10h2',
+    'M4 6h1v4',
     'M6 18H4c0-1 2-2 2-3s-1-1.5-2-1',
   ],
-  'task-list': ['m9 11 3 3L22 4', 'M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'],
+  'task-list': ['m3 17 2 2 4-4', 'm3 7 2 2 4-4', 'M13 6h8', 'M13 12h8', 'M13 18h8'],
   'code-block': [
-    'M10 9l-3 3 3 3',
-    'M14 9l3 3-3 3',
+    'M10 9.5 8 12l2 2.5',
+    'm14 9.5 2 2.5-2 2.5',
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
   ],
   link: [
@@ -66,8 +90,8 @@ export const TOOLBAR_ICON_PATHS: Record<ToolbarIconName, string[]> = {
   ],
   image: [
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
-    'm3 16 5-5 5 5 3-3 5 5',
-    'M8.5 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+    'M9 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+    'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21',
   ],
   table: [
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
@@ -83,8 +107,8 @@ export const TOOLBAR_ICON_PATHS: Record<ToolbarIconName, string[]> = {
     'M9 9h.01',
     'M15 9h.01',
   ],
-  indent: ['M3 6h18', 'M3 12h10', 'M3 18h18', 'm17 9 3 3-3 3'],
-  outdent: ['M3 6h18', 'M11 12h10', 'M3 18h18', 'm7 9-3 3 3 3'],
+  indent: ['M21 12H11', 'M21 18H11', 'M21 6H11', 'm3 8 4 4-4 4'],
+  outdent: ['M21 12H11', 'M21 18H11', 'M21 6H11', 'm7 8-4 4 4 4'],
   'align-left': ['M21 6H3', 'M15 12H3', 'M17 18H3'],
   'align-center': ['M21 6H3', 'M17 12H7', 'M19 18H5'],
   'align-right': ['M21 6H3', 'M21 12H9', 'M21 18H7'],

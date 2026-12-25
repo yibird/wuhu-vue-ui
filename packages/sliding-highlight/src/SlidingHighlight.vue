@@ -169,6 +169,15 @@ const syncObservers = () => {
 const isPillNode = (node: Node) =>
   node.nodeType === Node.COMMENT_NODE || (node instanceof Element && node.matches(PILL_SELECTOR))
 
+const onWindowScroll = (event: Event) => {
+  const root = rootRef.value
+  if (!root || !hoveredElement.value) return
+  const target = event.target
+  if (target === root || target === document || (target instanceof Node && target.contains(root))) {
+    scheduleMeasure()
+  }
+}
+
 /**
  * Direct-child insertions/removals and reorders change item positions without
  * necessarily changing any observed box size. The pill's own mutations are
@@ -179,11 +188,11 @@ const syncWindowListeners = (active: boolean) => {
   if (active && !listeningWindow) {
     listeningWindow = true
     window.addEventListener('resize', scheduleMeasure, { passive: true })
-    window.addEventListener('scroll', scheduleMeasure, { passive: true, capture: true })
+    window.addEventListener('scroll', onWindowScroll, { passive: true, capture: true })
   } else if (!active && listeningWindow) {
     listeningWindow = false
     window.removeEventListener('resize', scheduleMeasure)
-    window.removeEventListener('scroll', scheduleMeasure, true)
+    window.removeEventListener('scroll', onWindowScroll, true)
   }
 }
 

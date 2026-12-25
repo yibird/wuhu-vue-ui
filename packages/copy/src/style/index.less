@@ -101,7 +101,7 @@
    * The success state is intentionally inert: keep full contrast and clear the
    * disabled cursor that `aria-disabled` would otherwise apply.
    */
-  &.is-copied &__trigger[aria-disabled='true'] {
+  &:not(.is-disabled).is-copied &__trigger[aria-disabled='true'] {
     opacity: 1;
     cursor: default;
   }
@@ -142,6 +142,18 @@
 
   &__spinner {
     animation: w-copy-spin 750ms linear infinite;
+  }
+
+  &__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 }
 

@@ -150,4 +150,50 @@ describe('ErrorBoundary', () => {
     warn.mockRestore()
     error.mockRestore()
   })
+
+  it('propagates errors thrown by the fallback slot without looping', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const BrokenChild = defineComponent({
+      setup() {
+        throw new Error('child-boom')
+      },
+    })
+    const BrokenFallback = defineComponent({
+      setup() {
+        throw new Error('fallback-boom')
+      },
+    })
+
+    const innerOnError = vi.fn()
+    const wrapper = mount(ErrorBoundary, {
+      slots: {
+        default: () =>
+          h(
+            ErrorBoundary,
+            { onError: innerOnError },
+            {
+              default: () => h(BrokenChild),
+              fallback: () => h(BrokenFallback),
+            },
+          ),
+      },
+    })
+    await nextTick()
+
+    expect(innerOnError).toHaveBeenCalledTimes(1)
+    expect(innerOnError.mock.calls[0]?.[0]).toMatchObject({
+      error: expect.objectContaining({ message: 'child-boom' }),
+    })
+
+    expect(wrapper.emitted('error')).toHaveLength(1)
+    expect(wrapper.emitted('error')?.[0]?.[0]).toMatchObject({
+      error: expect.objectContaining({ message: 'fallback-boom' }),
+    })
+
+    wrapper.unmount()
+    warn.mockRestore()
+    error.mockRestore()
+  })
 })

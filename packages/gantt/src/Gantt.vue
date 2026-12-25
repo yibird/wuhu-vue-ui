@@ -429,7 +429,10 @@ function findBar(key: string): HTMLElement | null {
   return null
 }
 
+let focusBarToken = 0
+
 function focusBar(row: GanttRow) {
+  const token = ++focusBarToken
   activeBarKey.value = row.key
   if (!findBar(row.key)) {
     rowVirtualizer.value.scrollToIndex(row.index, { align: 'auto' })
@@ -438,12 +441,14 @@ function focusBar(row: GanttRow) {
   void (async () => {
     for (let attempt = 0; attempt < 6; attempt += 1) {
       await nextTick()
+      if (token !== focusBarToken) return
       const bar = findBar(row.key)
       if (bar) {
         bar.focus()
         return
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      if (token !== focusBarToken) return
     }
   })()
 }
@@ -601,6 +606,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  focusBarToken += 1
   scrollRaf.cancel()
 })
 
@@ -815,14 +821,17 @@ defineExpose({
         v-if="sidebarResizable && rows.length > 0"
         class="w-gantt__resizer"
         :class="{ 'is-resizing': sidebarResize.resizing.value }"
-        :style="{ left: `${currentSidebarWidth}px` }"
+        :style="{
+          left: `${currentSidebarWidth}px`,
+          bottom: `${sidebarResize.scrollbarHeight.value}px`,
+        }"
         role="separator"
         tabindex="0"
         aria-orientation="vertical"
         aria-label="调整任务列宽度"
         :aria-valuenow="currentSidebarWidth"
         :aria-valuemin="sidebarResize.minWidth.value"
-        :aria-valuemax="sidebarResize.maxWidth.value"
+        :aria-valuemax="sidebarResize.effectiveMaxWidth.value"
         @pointerdown="sidebarResize.beginResize"
         @dblclick="sidebarResize.resetWidth"
         @keydown="sidebarResize.handleKeydown"

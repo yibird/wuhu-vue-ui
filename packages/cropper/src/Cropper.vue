@@ -145,6 +145,13 @@ function handleSelectionChange(event: Event) {
 }
 
 function handleActionStart(event: Event) {
+  if (
+    interactions.value.keyboard &&
+    rootRef.value &&
+    !rootRef.value.contains(document.activeElement)
+  ) {
+    rootRef.value.focus({ preventScroll: true })
+  }
   emit('actionstart', event)
 }
 
@@ -179,6 +186,10 @@ function applyKeyboardState() {
   }
 }
 
+function isValidInitialCoverage(value: number): boolean {
+  return Number.isFinite(value) && value > 0 && value <= 1
+}
+
 function applyOptions() {
   const options = interactions.value
   const image = imageRef.value
@@ -190,7 +201,9 @@ function applyOptions() {
 
   const selection = selectionRef.value
   if (selection) {
-    selection.initialCoverage = props.initialCoverage
+    selection.initialCoverage = isValidInitialCoverage(props.initialCoverage)
+      ? props.initialCoverage
+      : 0.5
     setAspectRatio(props.aspectRatio ?? Number.NaN)
     selection.movable = options.movable
     selection.resizable = options.resizable
@@ -534,12 +547,10 @@ watch(
   () => props.initialCoverage,
   (coverage) => {
     const selection = selectionRef.value
-    if (!selection) return
+    if (!selection || !isValidInitialCoverage(coverage)) return
 
-    // `initialCoverage` only applies when Cropper.js (re)initialises the
-    // selection, so reset it to make runtime changes take effect.
+    // Assigning `initialCoverage` schedules Cropper.js `$initSelection` on the next tick.
     selection.initialCoverage = coverage
-    selection.$reset()
   },
 )
 
@@ -604,7 +615,7 @@ defineExpose<CropperExpose>({
     <img
       ref="sourceRef"
       class="w-cropper__source"
-      :src="src"
+      :src="src || undefined"
       :alt="labels.image"
       :crossorigin="crossOrigin || undefined"
       aria-hidden="true"

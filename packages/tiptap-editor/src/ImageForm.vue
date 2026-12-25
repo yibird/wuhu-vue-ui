@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { sanitizeImageUrl } from './extensions'
+import { sanitizeImageUrl } from './url'
 import type { TiptapEditorImageUpload, TiptapEditorLabels } from './types'
 
 const props = defineProps<{
@@ -64,8 +64,10 @@ async function handleFile(event: Event) {
     message.value = error.message || props.labels.imageUploadFailed
     emit('error', error, file)
   } finally {
-    if (currentUploadController === controller) currentUploadController = null
-    uploading.value = false
+    if (currentUploadController === controller) {
+      currentUploadController = null
+      uploading.value = false
+    }
   }
 }
 

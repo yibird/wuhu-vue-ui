@@ -28,6 +28,20 @@ const scrollRef = shallowRef<HTMLElement>()
 let urls = createObjectUrlPool()
 let disposed = false
 let parseToken = 0
+let scrollLockTarget: number | null = null
+let scrollLockTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearScrollLock() {
+  scrollLockTarget = null
+  if (scrollLockTimer !== undefined) {
+    clearTimeout(scrollLockTimer)
+    scrollLockTimer = undefined
+  }
+}
+
+function zoomScale(): number {
+  return Number.isFinite(props.zoom) && props.zoom > 0 ? props.zoom : 1
+}
 
 const pageSize = computed(() => props.options.office?.pageSize ?? 'a4')
 const pageWidth = computed(() => (pageSize.value === 'letter' ? 816 : 794))
@@ -130,18 +144,24 @@ function scrollToPage(page: number) {
   if (!target) return
 
   try {
+    const scale = zoomScale()
     const offset =
       target.getBoundingClientRect().top -
       container.getBoundingClientRect().top +
       container.scrollTop -
-      16
+      16 * scale
     const top = Math.max(0, offset)
     if (typeof container.scrollTo === 'function') {
+      scrollLockTarget = top
+      if (scrollLockTimer !== undefined) clearTimeout(scrollLockTimer)
+      scrollLockTimer = setTimeout(clearScrollLock, 600)
       container.scrollTo({ top, behavior: 'smooth' })
     } else {
+      clearScrollLock()
       container.scrollTop = top
     }
   } catch {
+    clearScrollLock()
     // Ignore environments without layout support.
   }
 }
@@ -170,16 +190,35 @@ function print(): boolean {
 function syncScrollPage() {
   const container = scrollRef.value
   if (!container) return
+  if (scrollLockTarget !== null) {
+    if (Math.abs(container.scrollTop - scrollLockTarget) <= 4) {
+      clearScrollLock()
+    }
+    return
+  }
   const count = pages.value.length
   if (count === 0) return
 
+  const threshold = 24 * zoomScale()
   const containerTop = container.getBoundingClientRect().top
   let current = 1
-  for (let index = 0; index < count; index += 1) {
-    const el = pageElements[index]
-    if (!el) continue
-    if (el.getBoundingClientRect().top - containerTop > 24) break
-    current = index + 1
+  let low = 0
+  let high = count - 1
+  while (low <= high) {
+    const mid = (low + high) >> 1
+    let probe = mid
+    while (probe <= high && !pageElements[probe]) probe += 1
+    if (probe > high) {
+      high = mid - 1
+      continue
+    }
+    const el = pageElements[probe]!
+    if (el.getBoundingClientRect().top - containerTop <= threshold) {
+      current = probe + 1
+      low = probe + 1
+    } else {
+      high = mid - 1
+    }
   }
 
   if (current === reportedPage) return
@@ -205,7 +244,7 @@ watch(
 )
 
 watch(
-  () => [props.options.office?.maxPages, props.locale] as const,
+  () => props.options.office?.maxPages,
   () => {
     if (props.source.extension === 'rtf') return
     void parse()
@@ -215,6 +254,7 @@ watch(
 onMounted(parse)
 onBeforeUnmount(() => {
   disposed = true
+  clearScrollLock()
   scrollRaf.cancel()
   pageElements.length = 0
   urls.clear()
@@ -228,9 +268,12 @@ onBeforeUnmount(() => {
   <div
     v-else
     ref="scrollRef"
-    class="w-file-viewer__docx-scroll"
+    class="w-file-viewer__docx-scroll w-file-viewer__scroll"
     tabindex="0"
     @scroll.passive="handleScroll"
+    @wheel.passive="clearScrollLock"
+    @pointerdown.passive="clearScrollLock"
+    @touchstart.passive="clearScrollLock"
   >
     <div class="w-file-viewer__docx-pages" :style="{ zoom: String(zoom) }">
       <!--

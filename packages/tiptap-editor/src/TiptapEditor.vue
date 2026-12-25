@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import type { Editor as CoreEditor } from '@tiptap/core'
-import { EditorContent, useEditor } from '@tiptap/vue-3'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import EditorPreview from './EditorPreview.vue'
+import type { Editor as CoreEditor, Extensions } from '@tiptap/core'
+import { EditorContent, Editor as VueEditor } from '@tiptap/vue-3'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import EditorToolbar from './EditorToolbar.vue'
-import TableBubbleMenu from './TableBubbleMenu.vue'
-import { createTiptapExtensions } from './extensions'
+import {
+  createCoreExtensions,
+  detectLazyExtensions,
+  hasLazyExtensions,
+  loadTiptapExtensions,
+} from './extensions'
 import { defaultTiptapEditorLabels } from './labels'
 import { lockBodyScroll, unlockBodyScroll } from './scrollLock'
+import { resolveActiveTools } from './tools'
+import { sanitizeImageUrl } from './url'
 import type {
   TiptapEditorEmits,
   TiptapEditorExpose,
@@ -16,12 +29,16 @@ import type {
   TiptapEditorSlots,
 } from './types'
 
+const EditorPreview = defineAsyncComponent(() => import('./EditorPreview.vue'))
+const TableBubbleMenu = defineAsyncComponent(() => import('./TableBubbleMenu.vue'))
+
 const props = withDefaults(defineProps<TiptapEditorProps>(), {
   value: '',
   placeholder: '请输入内容…',
   editable: true,
   disabled: false,
   toolbar: true,
+  tools: undefined,
   preview: false,
   minHeight: 160,
   maxHeight: 520,
@@ -329,7 +346,12 @@ async function insertImageFiles(files: File[], position?: number): Promise<void>
   results.forEach((result, index) => {
     const file = files[index]!
     if (result.status === 'fulfilled') {
-      nodes.push({ type: 'image', attrs: { src: result.value, alt: file.name } })
+      const safeSrc = sanitizeImageUrl(result.value)
+      if (safeSrc) {
+        nodes.push({ type: 'image', attrs: { src: safeSrc, alt: file.name } })
+      } else {
+        emit('image-upload-error', new Error(labels.value.imageInvalidType), file)
+      }
     } else {
       emit('image-upload-error', toError(result.reason), file)
     }
@@ -434,63 +456,78 @@ function syncEditorEditable(instance: CoreEditor | undefined = editor.value) {
   editorEditable.value = instance.isEditable
 }
 
-const editor = useEditor({
-  content: props.value,
-  editable: props.editable && !props.disabled,
-  extensions: createTiptapExtensions(() => props.placeholder, props.extensions),
-  editorProps: {
-    attributes: {
-      class: 'w-tiptap-editor__prosemirror',
-      role: 'textbox',
-      'aria-multiline': 'true',
-      'aria-label': ariaLabel.value,
-    },
-    handlePaste(view, event) {
-      const files = imageFilesFrom(event.clipboardData?.files, event.clipboardData?.items)
-      if (!files.length) return false
+const editor = shallowRef<VueEditor | undefined>(undefined)
+const resolvedExtensions = shallowRef<Extensions>([])
+const hasTableExtension = computed(() =>
+  resolvedExtensions.value.some((extension) => extension.name === 'table'),
+)
+const previewExtensions = computed(() =>
+  resolvedExtensions.value.filter((extension) => extension.name !== 'placeholder'),
+)
 
-      event.preventDefault()
-      insertImageFiles(files, view.state.selection.from)
-      return true
-    },
-    handleDrop(view, event, _slice, moved) {
-      if (moved) return false
+function mountEditor(extensions: Extensions) {
+  if (disposed) return
+  resolvedExtensions.value = extensions
+  const instance = new VueEditor({
+    content: props.value,
+    editable: props.editable && !props.disabled,
+    extensions,
+    editorProps: {
+      attributes: {
+        class: 'w-tiptap-editor__prosemirror',
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': ariaLabel.value,
+      },
+      handlePaste(view, event) {
+        const files = imageFilesFrom(event.clipboardData?.files, event.clipboardData?.items)
+        if (!files.length) return false
 
-      const files = imageFilesFrom(event.dataTransfer?.files, event.dataTransfer?.items)
-      if (!files.length) return false
+        event.preventDefault()
+        insertImageFiles(files, view.state.selection.from)
+        return true
+      },
+      handleDrop(view, event, _slice, moved) {
+        if (moved) return false
 
-      event.preventDefault()
-      const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY })
-      insertImageFiles(files, coordinates?.pos)
-      return true
+        const files = imageFilesFrom(event.dataTransfer?.files, event.dataTransfer?.items)
+        if (!files.length) return false
+
+        event.preventDefault()
+        const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY })
+        insertImageFiles(files, coordinates?.pos)
+        return true
+      },
     },
-  },
-  onCreate: ({ editor: instance }) => {
-    syncEditorEditable(instance)
-    updateStats(instance)
-    syncAria()
-    if (previewEnabled.value) previewHtml.value = instance.getHTML()
-    emit('ready', instance)
-  },
-  onTransaction: ({ editor: instance }) => {
-    syncEditorEditable(instance)
-  },
-  onUpdate: ({ editor: instance }) => {
-    syncEditorEditable(instance)
-    scheduleStats(instance)
-    const html = instance.getHTML()
-    lastEmittedHtml = html
-    if (previewEnabled.value) schedulePreviewHtml(html)
-    if (html === props.value) return
-    emit('update:value', html)
-    emit('change', html)
-  },
-  onFocus: ({ editor: instance }) => emit('focus', instance),
-  onBlur: ({ editor: instance }) => {
-    updateStats(instance)
-    emit('blur', instance)
-  },
-})
+    onCreate: ({ editor: created }) => {
+      syncEditorEditable(created)
+      updateStats(created)
+      syncAria()
+      if (previewEnabled.value) previewHtml.value = created.getHTML()
+      emit('ready', created)
+    },
+    onTransaction: ({ editor: updated }) => {
+      syncEditorEditable(updated)
+    },
+    onUpdate: ({ editor: updated }) => {
+      syncEditorEditable(updated)
+      scheduleStats(updated)
+      const html = updated.getHTML()
+      lastEmittedHtml = html
+      if (previewEnabled.value) schedulePreviewHtml(html)
+      if (html === props.value) return
+      emit('update:value', html)
+      emit('change', html)
+    },
+    onFocus: ({ editor: focused }) => emit('focus', focused),
+    onBlur: ({ editor: blurred }) => {
+      updateStats(blurred)
+      emit('blur', blurred)
+    },
+  })
+  editor.value = instance
+  syncAria()
+}
 
 let lastEmittedHtml: string | null = null
 
@@ -584,6 +621,23 @@ watch(fullscreen, (value) => {
 
 onMounted(() => {
   window.addEventListener('keydown', handleWindowKeydown)
+  const required = detectLazyExtensions(
+    props.tools === undefined ? undefined : resolveActiveTools(props.tools, props.allowFullscreen),
+    props.value,
+  )
+  if (!hasLazyExtensions(required)) {
+    mountEditor(createCoreExtensions(() => props.placeholder, props.extensions))
+    return
+  }
+  void loadTiptapExtensions(() => props.placeholder, required, props.extensions)
+    .then((extensions) => {
+      if (disposed) return
+      mountEditor(extensions)
+    })
+    .catch(() => {
+      if (disposed) return
+      mountEditor(createCoreExtensions(() => props.placeholder, props.extensions))
+    })
 })
 
 onBeforeUnmount(() => {
@@ -594,6 +648,10 @@ onBeforeUnmount(() => {
   statsTimer = undefined
   splitCleanup?.()
   window.removeEventListener('keydown', handleWindowKeydown)
+  if (editor.value && !editor.value.isDestroyed) {
+    editor.value.destroy()
+  }
+  editor.value = undefined
   if (bodyLocked) {
     unlockBodyScroll()
     bodyLocked = false
@@ -651,6 +709,7 @@ defineExpose<TiptapEditorExpose>({
       <EditorToolbar
         :editor="editor"
         :labels="labels"
+        :tools="tools"
         :disabled="disabled"
         :upload-image="runUpload"
         :image-accept="imageAccept"
@@ -688,12 +747,17 @@ defineExpose<TiptapEditorExpose>({
         @keydown="handleSplitterKeydown"
       />
       <div v-if="previewEnabled" class="w-tiptap-editor__preview">
-        <EditorPreview :content="previewHtml" :label="labels.preview" :extensions="extensions" />
+        <EditorPreview
+          v-if="editor"
+          :content="previewHtml"
+          :label="labels.preview"
+          :extensions="previewExtensions"
+        />
       </div>
     </div>
 
     <TableBubbleMenu
-      v-if="editor"
+      v-if="editor && hasTableExtension"
       :editor="editor"
       :labels="labels"
       :suppressed="toolbarPopoverOpen || !editable"

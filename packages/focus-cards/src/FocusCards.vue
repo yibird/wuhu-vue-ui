@@ -21,6 +21,7 @@ defineSlots<FocusCardsSlots>()
 
 const rootRef = shallowRef<HTMLElement | null>(null)
 const focusedIndex = ref<number | null>(null)
+let hoveredIndex: number | null = null
 
 function toCssUnit(value: number | string, fallback = '320px'): string {
   if (typeof value === 'number') {
@@ -72,13 +73,22 @@ watch(focusedIndex, (index) => {
 watch(
   () => props.cards.length,
   (len) => {
+    if (hoveredIndex !== null && hoveredIndex >= len) {
+      hoveredIndex = null
+    }
     if (focusedIndex.value !== null && focusedIndex.value >= len) {
       focusedIndex.value = null
     }
   },
 )
 
+function handleCardPointerEnter(index: number) {
+  hoveredIndex = index
+  setFocused(index)
+}
+
 function handlePointerLeave() {
+  hoveredIndex = null
   const active = typeof document !== 'undefined' ? document.activeElement : null
   if (active instanceof Node && rootRef.value?.contains(active)) {
     const cardNodes = rootRef.value.querySelectorAll('.w-focus-cards__card')
@@ -94,6 +104,10 @@ function handlePointerLeave() {
 function handleFocusOut(event: FocusEvent) {
   const target = event.relatedTarget
   if (target instanceof Node && rootRef.value?.contains(target)) return
+  if (hoveredIndex !== null) {
+    setFocused(hoveredIndex)
+    return
+  }
   clearFocused()
 }
 
@@ -131,7 +145,7 @@ defineExpose<FocusCardsExpose>({
       ]"
       :style="props.styles?.card"
       :aria-label="card.title"
-      @pointerenter="setFocused(index)"
+      @pointerenter="handleCardPointerEnter(index)"
       @focus="setFocused(index)"
       @click="handleSelect(card, index)"
     >

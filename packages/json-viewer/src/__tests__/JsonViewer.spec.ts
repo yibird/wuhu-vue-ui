@@ -313,6 +313,7 @@ describe('JsonViewer', () => {
   it('supports auto, light, dark and legacy vs/vs-dark themes with reactive toggling', async () => {
     document.documentElement.setAttribute('data-theme', 'dark')
     const wrapper = mount(JsonViewer, { props: { value: { a: 1 } } })
+    await nextTick()
     const vm = getVm(wrapper)
 
     expect(wrapper.attributes('data-w-json-viewer-theme')).toBe('dark')
@@ -372,7 +373,30 @@ describe('JsonViewer', () => {
     await body.trigger('keydown', { key: 'ArrowRight' })
     expect(wrapper.find('[data-path="$.beta.gamma"]').exists()).toBe(true)
 
+    // Keydown originating on nested controls must not navigate tree rows
+    const selectionCount = wrapper.emitted('select')?.length ?? 0
+    await wrapper.get('[data-path="$.beta"] .w-json-viewer__caret').trigger('keydown', {
+      key: 'ArrowDown',
+    })
+    expect(wrapper.emitted('select')?.length ?? 0).toBe(selectionCount)
+
+    // aria-activedescendant points at the selected row element
+    const activeId = body.attributes('aria-activedescendant')
+    expect(activeId).toBeTruthy()
+    expect(wrapper.get(`[id="${activeId}"]`).attributes('data-path')).toBe('$.beta')
+
     wrapper.unmount()
+  })
+
+  it('distinguishes max depth truncation from circular references', () => {
+    let deep: Record<string, unknown> = { leaf: true }
+    for (let i = 0; i < 105; i += 1) {
+      deep = { child: deep }
+    }
+    const doc = buildJsonTree(deep)
+    const nodes = Array.from(doc.nodeMap.values())
+    expect(nodes.some((n) => n.displayValue === '"[Max Depth]"')).toBe(true)
+    expect(nodes.some((n) => n.displayValue === '"[Circular]"')).toBe(false)
   })
 
   it('copies formatted JSON and node values via clipboard and emits copy', async () => {

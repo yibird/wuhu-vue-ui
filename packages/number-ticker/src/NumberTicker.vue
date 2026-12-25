@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useRaf } from '@wuhu-vue-ui/core'
+import { usePrefersReducedMotion, useRaf } from '@wuhu-vue-ui/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { NumberTickerCharacter, NumberTickerProps } from './types'
 
@@ -15,7 +15,10 @@ const props = withDefaults(defineProps<NumberTickerProps>(), {
   animateOnMount: true,
 })
 
-const displayValue = ref(props.animateOnMount ? props.startValue : props.value)
+const reducedMotion = usePrefersReducedMotion()
+const displayValue = ref(
+  props.animateOnMount && !reducedMotion.value ? props.startValue : props.value,
+)
 /**
  * Two frames: the first paints `startValue`, the second switches to the target
  * value so the CSS wheel transition has a real starting position to animate from.
@@ -73,9 +76,9 @@ const digitLookup = computed(() => {
 })
 
 function formatNumber(value: number): string {
-  if (!Number.isFinite(value)) return (0).toFixed(normalizedDecimals.value)
-  if (numberFormatter.value) return numberFormatter.value.format(value)
-  return value.toFixed(normalizedDecimals.value)
+  const safeValue = Number.isFinite(value) ? value : 0
+  if (numberFormatter.value) return numberFormatter.value.format(safeValue)
+  return safeValue.toFixed(normalizedDecimals.value)
 }
 
 const characters = computed<NumberTickerCharacter[]>(() =>
@@ -107,9 +110,16 @@ function collectDigitKeys(list: NumberTickerCharacter[]): number[] {
 
 const settledKeys = shallowRef<Set<number>>(new Set(collectDigitKeys(characters.value)))
 
+let settleFrames = 0
+
 const settleRaf = useRaf(() => {
   if (unmounted) return
-  settledKeys.value = new Set(collectDigitKeys(characters.value))
+  settleFrames += 1
+  if (settleFrames >= MOUNT_ANIMATION_FRAMES) {
+    settledKeys.value = new Set(collectDigitKeys(characters.value))
+    return
+  }
+  settleRaf.schedule()
 })
 
 function digitTransform(digit: number, rightKey: number): string {
@@ -119,6 +129,11 @@ function digitTransform(digit: number, rightKey: number): string {
 
 watch(characters, (nextCharacters) => {
   const keys = collectDigitKeys(nextCharacters)
+  if (reducedMotion.value) {
+    settleRaf.cancel()
+    settledKeys.value = new Set(keys)
+    return
+  }
   const current = settledKeys.value
   const retained = new Set<number>()
   let hasNewDigit = false
@@ -135,8 +150,17 @@ watch(characters, (nextCharacters) => {
   }
 
   if (hasNewDigit) {
+    settleFrames = 0
     settleRaf.schedule()
   }
+})
+
+watch(reducedMotion, (reduced) => {
+  if (!reduced) return
+  mountRaf.cancel()
+  settleRaf.cancel()
+  displayValue.value = props.value
+  settledKeys.value = new Set(collectDigitKeys(characters.value))
 })
 
 watch(
@@ -158,7 +182,7 @@ watch(
 let unmounted = false
 
 onMounted(() => {
-  if (!props.animateOnMount || displayValue.value === props.value) return
+  if (!props.animateOnMount || reducedMotion.value || displayValue.value === props.value) return
 
   nextTick(() => {
     if (unmounted) return

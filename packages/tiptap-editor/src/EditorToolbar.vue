@@ -1,18 +1,30 @@
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core'
 import { vTooltip } from '@wuhu-vue-ui/tooltip'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import ImageForm from './ImageForm.vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import ToolbarIcon from './ToolbarIcon.vue'
-import { sanitizeImageUrl, sanitizeUrl } from './extensions'
-import { computeFloatingPosition, resolveScopedTheme, type FloatingPosition } from './floating'
+import { resolveScopedTheme } from './floating'
 import { TIPTAP_FONT_FAMILIES } from './fonts'
 import type { ToolbarIconName } from './icons'
-import type { TiptapEditorImageUpload, TiptapEditorLabels } from './types'
+import { resolveActiveTools } from './tools'
+import type { TiptapEditorImageUpload, TiptapEditorLabels, TiptapEditorToolId } from './types'
+
+const ImageForm = defineAsyncComponent(() => import('./ImageForm.vue'))
+const ToolbarFloatingPopover = defineAsyncComponent(() => import('./ToolbarFloatingPopover.vue'))
 
 const props = defineProps<{
   editor: Editor
   labels: TiptapEditorLabels
+  tools?: readonly TiptapEditorToolId[]
   disabled?: boolean
   uploadImage: TiptapEditorImageUpload
   imageAccept: string
@@ -60,10 +72,12 @@ const FLOATING_KINDS = new Set<Popover>([
 ])
 
 const popover = ref<Popover>(null)
-const isFloatingPopover = computed(() => FLOATING_KINDS.has(popover.value))
-const floatingRef = ref<HTMLElement>()
+const floatingKind = computed<FloatingKind | null>(() =>
+  FLOATING_KINDS.has(popover.value) ? (popover.value as FloatingKind) : null,
+)
+const isFloatingPopover = computed(() => floatingKind.value !== null)
+const floatingPopoverRef = ref<{ updatePosition: () => void } | null>(null)
 const floatingAnchor = shallowRef<HTMLElement | null>(null)
-const floatingPos = ref<FloatingPosition>({ x: 0, y: 0, placement: 'bottom' })
 const scopedTheme = ref<'dark' | 'light' | undefined>(undefined)
 
 const linkValue = ref('')
@@ -73,24 +87,17 @@ const linkInput = ref<HTMLInputElement>()
 const videoInput = ref<HTMLInputElement>()
 const attachmentInput = ref<HTMLInputElement>()
 const aiInput = ref<HTMLInputElement>()
-const customColorInput = ref<HTMLInputElement>()
 const toolbarRef = ref<HTMLElement>()
 const activeToolId = ref('')
 let refreshScheduled = false
 let unmounted = false
+let viewportFrame = 0
+let viewportListenersAttached = false
 const printCleanups = new Set<() => void>()
 
 watch(popover, (next) => {
   emit('popover-change', next !== null)
 })
-
-function updateFloatingPosition() {
-  if (!isFloatingPopover.value || !floatingAnchor.value || !floatingRef.value) return
-  floatingPos.value = computeFloatingPosition(floatingAnchor.value, floatingRef.value, {
-    offset: 6,
-    margin: 8,
-  })
-}
 
 function syncScopedTheme() {
   scopedTheme.value = resolveScopedTheme(toolbarRef.value)
@@ -113,22 +120,7 @@ function openFloating(kind: FloatingKind, triggerId: string) {
   const trigger =
     toolbarRef.value?.querySelector<HTMLElement>(`[data-tool-id="${triggerId}"]`) ?? null
   floatingAnchor.value = trigger
-  if (kind === 'table') {
-    tablePickerRows.value = 0
-    tablePickerCols.value = 0
-  }
-  if (trigger) {
-    const rect = trigger.getBoundingClientRect()
-    floatingPos.value = {
-      x: Math.round(rect.left),
-      y: Math.round(rect.bottom + 6),
-      placement: 'bottom',
-    }
-  }
   popover.value = kind
-  void nextTick(() => {
-    updateFloatingPosition()
-  })
 }
 
 function closePopover(focusEditor = false) {
@@ -236,7 +228,11 @@ function refresh() {
 function onDocumentPointerDown(event: PointerEvent) {
   if (!popover.value) return
   const target = event.target as Node | null
-  if (target && (toolbarRef.value?.contains(target) || floatingRef.value?.contains(target))) return
+  if (target) {
+    if (toolbarRef.value?.contains(target)) return
+    const element = target instanceof Element ? target : target.parentElement
+    if (element?.closest('.w-tiptap-editor__floating')) return
+  }
   closePopover(false)
 }
 
@@ -256,9 +252,45 @@ function onDocumentKeydown(event: KeyboardEvent) {
   }
 }
 
-function onViewportChange() {
-  if (isFloatingPopover.value) updateFloatingPosition()
+function cancelViewportFrame() {
+  if (viewportFrame && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(viewportFrame)
+  }
+  viewportFrame = 0
 }
+
+function onViewportChange() {
+  if (!isFloatingPopover.value || viewportFrame) return
+  if (typeof requestAnimationFrame !== 'function') {
+    floatingPopoverRef.value?.updatePosition()
+    return
+  }
+  viewportFrame = requestAnimationFrame(() => {
+    viewportFrame = 0
+    if (unmounted || !isFloatingPopover.value) return
+    floatingPopoverRef.value?.updatePosition()
+  })
+}
+
+function attachViewportListeners() {
+  if (viewportListenersAttached || typeof window === 'undefined') return
+  viewportListenersAttached = true
+  window.addEventListener('resize', onViewportChange, { passive: true })
+  window.addEventListener('scroll', onViewportChange, { capture: true, passive: true })
+}
+
+function detachViewportListeners() {
+  cancelViewportFrame()
+  if (!viewportListenersAttached || typeof window === 'undefined') return
+  viewportListenersAttached = false
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
+}
+
+watch(isFloatingPopover, (open) => {
+  if (open) attachViewportListeners()
+  else detachViewportListeners()
+})
 
 onMounted(() => {
   syncScopedTheme()
@@ -267,8 +299,6 @@ onMounted(() => {
   props.editor.on('update', refresh)
   document.addEventListener('pointerdown', onDocumentPointerDown)
   window.addEventListener('keydown', onDocumentKeydown)
-  window.addEventListener('resize', onViewportChange, { passive: true })
-  window.addEventListener('scroll', onViewportChange, { capture: true, passive: true })
 })
 
 onBeforeUnmount(() => {
@@ -283,8 +313,7 @@ onBeforeUnmount(() => {
   stopFormatPainter()
   document.removeEventListener('pointerdown', onDocumentPointerDown)
   window.removeEventListener('keydown', onDocumentKeydown)
-  window.removeEventListener('resize', onViewportChange)
-  window.removeEventListener('scroll', onViewportChange, true)
+  detachViewportListeners()
 })
 
 function chain() {
@@ -317,8 +346,7 @@ function onToolbarKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null
   if (
     !target?.classList.contains('w-tiptap-editor__tool') &&
-    !target?.classList.contains('w-tiptap-editor__select-trigger') &&
-    !target?.classList.contains('w-tiptap-editor__split-caret')
+    !target?.classList.contains('w-tiptap-editor__select-trigger')
   ) {
     return
   }
@@ -385,39 +413,6 @@ function removeLink() {
   closePopover(false)
 }
 
-const TEXT_COLORS = [
-  '#0f172a',
-  '#475569',
-  '#64748b',
-  '#dc2626',
-  '#ea580c',
-  '#d97706',
-  '#16a34a',
-  '#0d9488',
-  '#0284c7',
-  '#2563eb',
-  '#5a54f9',
-  '#7c3aed',
-  '#c026d3',
-  '#e11d48',
-] as const
-
-const HIGHLIGHT_COLORS = [
-  '#fef08a',
-  '#fde68a',
-  '#fed7aa',
-  '#fecaca',
-  '#fbcfe8',
-  '#e9d5ff',
-  '#ddd6fe',
-  '#bfdbfe',
-  '#bae6fd',
-  '#a7f3d0',
-  '#bbf7d0',
-  '#e2e8f0',
-] as const
-
-const currentColor = computed(() => snapshot.value.color || '#0f172a')
 const currentHighlightColor = computed(() => snapshot.value.highlightColor || '#fef08a')
 
 function applyTextColor(value: string) {
@@ -427,16 +422,9 @@ function applyTextColor(value: string) {
   closePopover(false)
 }
 
-function handleCustomColorInput(event: Event) {
+function handleCustomColorInput(value: string) {
   if (!canMutate()) return
-  const value = (event.target as HTMLInputElement).value
   props.editor.chain().setColor(value).run()
-}
-
-function toggleHighlightQuick() {
-  if (!canMutate()) return
-  closePopover(false)
-  chain().toggleHighlight().run()
 }
 
 function applyHighlightColor(value: string) {
@@ -460,8 +448,6 @@ function selectFontFamily(value: string) {
   closePopover(false)
 }
 
-const FONT_SIZES = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px', '36px'] as const
-
 const currentFontSize = computed(() => snapshot.value.fontSize)
 
 const currentFontSizeLabel = computed(() =>
@@ -475,13 +461,6 @@ function selectFontSize(value: string) {
   closePopover(false)
 }
 
-const BLOCK_OPTIONS = [
-  { value: 'paragraph', label: 'paragraph', previewClass: 'is-paragraph' },
-  { value: '1', label: 'heading1', previewClass: 'is-h1' },
-  { value: '2', label: 'heading2', previewClass: 'is-h2' },
-  { value: '3', label: 'heading3', previewClass: 'is-h3' },
-] as const
-
 const currentBlock = computed(() => {
   const active = snapshot.value.active
   if (active.heading1) return '1'
@@ -491,8 +470,10 @@ const currentBlock = computed(() => {
 })
 
 const currentBlockLabel = computed(() => {
-  const match = BLOCK_OPTIONS.find((item) => item.value === currentBlock.value)
-  return match ? props.labels[match.label] : props.labels.paragraph
+  if (currentBlock.value === '1') return props.labels.heading1
+  if (currentBlock.value === '2') return props.labels.heading2
+  if (currentBlock.value === '3') return props.labels.heading3
+  return props.labels.paragraph
 })
 
 function selectBlock(value: string) {
@@ -507,79 +488,11 @@ function selectBlock(value: string) {
   closePopover(false)
 }
 
-const TABLE_PICKER_ROWS = 8
-const TABLE_PICKER_COLS = 8
-
-const tablePickerRows = ref(0)
-const tablePickerCols = ref(0)
-
-const tablePickerCells = Array.from(
-  { length: TABLE_PICKER_ROWS * TABLE_PICKER_COLS },
-  (_, index) => ({
-    row: Math.floor(index / TABLE_PICKER_COLS) + 1,
-    col: (index % TABLE_PICKER_COLS) + 1,
-  }),
-)
-
-const tableSizeLabel = computed(() => {
-  const rows = tablePickerRows.value || 3
-  const cols = tablePickerCols.value || 3
-  return props.labels.tableSize.replace('{rows}', String(rows)).replace('{cols}', String(cols))
-})
-
-function previewTableSize(rows: number, cols: number) {
-  tablePickerRows.value = rows
-  tablePickerCols.value = cols
-}
-
 function insertTable(rows: number, cols: number) {
   if (!canMutate()) return
   chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run()
   closePopover(false)
 }
-
-const EMOJIS = [
-  '😀',
-  '😄',
-  '😁',
-  '🙂',
-  '😉',
-  '😍',
-  '🤔',
-  '😎',
-  '🥳',
-  '😅',
-  '😢',
-  '😡',
-  '👍',
-  '👎',
-  '👏',
-  '🙏',
-  '🤝',
-  '👌',
-  '💪',
-  '🎉',
-  '💡',
-  '✅',
-  '❌',
-  '⚠️',
-  '🔥',
-  '✨',
-  '❤️',
-  '⭐',
-  '📌',
-  '🚀',
-  '📎',
-  '📝',
-  '📅',
-  '📊',
-  '🔒',
-  '🔍',
-  '💬',
-  '📢',
-  '🎯',
-  '🏆',
-] as const
 
 function insertEmoji(emoji: string) {
   if (!canMutate()) return
@@ -672,185 +585,32 @@ function applyAi() {
   closePopover(false)
 }
 
+function hasExtension(name: string): boolean {
+  return props.editor.extensionManager.extensions.some((extension) => extension.name === name)
+}
+
 function clearAllFormatting() {
   if (!canMutate()) return
-  chain()
-    .unsetAllMarks()
-    .clearNodes()
-    .unsetTextAlign()
-    .updateAttributes('paragraph', { indent: 0 })
-    .updateAttributes('heading', { indent: 0 })
-    .run()
-}
-
-const PRINT_FORBIDDEN_TAGS = new Set([
-  'script',
-  'style',
-  'iframe',
-  'frame',
-  'frameset',
-  'object',
-  'embed',
-  'applet',
-  'base',
-  'link',
-  'meta',
-  'form',
-  'noscript',
-  'template',
-  'svg',
-  'math',
-])
-
-const UNSAFE_PRINT_STYLE_PATTERN = /url\s*\(|expression\s*\(|@import|javascript:/i
-
-function sanitizePrintTree(root: Element) {
-  const elements = Array.from(root.querySelectorAll('*'))
-  for (const el of elements) {
-    const tag = el.tagName.toLowerCase()
-    if (PRINT_FORBIDDEN_TAGS.has(tag)) {
-      el.remove()
-      continue
-    }
-    for (const attr of Array.from(el.attributes)) {
-      const name = attr.name.toLowerCase()
-      if (
-        name.startsWith('on') ||
-        name === 'srcdoc' ||
-        name === 'formaction' ||
-        name === 'xlink:href'
-      ) {
-        el.removeAttribute(attr.name)
-        continue
-      }
-      if (name === 'style' && UNSAFE_PRINT_STYLE_PATTERN.test(attr.value)) {
-        el.removeAttribute(attr.name)
-        continue
-      }
-      if (name === 'href' || name === 'src' || name === 'poster' || name === 'action') {
-        let safe: string | null = null
-        if (name === 'src' && tag === 'img') {
-          safe = sanitizeImageUrl(attr.value)
-        } else if (name === 'poster' && tag === 'video') {
-          safe = sanitizeImageUrl(attr.value)
-        } else if (name === 'src' && tag === 'video') {
-          safe = sanitizeUrl(attr.value, { allowDataPrefix: 'data:video/' })
-        } else if (name === 'href' && tag === 'a') {
-          safe = sanitizeUrl(attr.value, { allowMailtoTel: true })
-        } else {
-          safe = sanitizeUrl(attr.value)
-        }
-        if (safe === null) {
-          el.removeAttribute(attr.name)
-        } else {
-          el.setAttribute(attr.name, safe)
-        }
-      }
-    }
+  const editorChain = chain().unsetAllMarks().clearNodes()
+  if (hasExtension('textAlign')) editorChain.unsetTextAlign()
+  if (hasExtension('indent')) {
+    editorChain.updateAttributes('paragraph', { indent: 0 })
+    editorChain.updateAttributes('heading', { indent: 0 })
   }
+  editorChain.run()
 }
 
-function printContent() {
+async function printContent() {
   if (typeof document === 'undefined') return
-
-  const iframe = document.createElement('iframe')
-  iframe.setAttribute('aria-hidden', 'true')
-  iframe.setAttribute('sandbox', 'allow-modals allow-same-origin')
-  iframe.style.position = 'fixed'
-  iframe.style.right = '0'
-  iframe.style.bottom = '0'
-  iframe.style.width = '0'
-  iframe.style.height = '0'
-  iframe.style.border = '0'
-  document.body.appendChild(iframe)
-
-  const frameDocument = iframe.contentDocument
-  const frameWindow = iframe.contentWindow
-  if (!frameDocument || !frameWindow) {
-    iframe.remove()
-    return
-  }
-
-  const parsed = new DOMParser().parseFromString(props.editor.getHTML(), 'text/html')
-  sanitizePrintTree(parsed.body)
-
-  const head = frameDocument.head
-  head.textContent = ''
-  const meta = frameDocument.createElement('meta')
-  meta.setAttribute('charset', 'utf-8')
-  const style = frameDocument.createElement('style')
-  style.textContent = PRINT_STYLES
-  head.append(meta, style)
-
-  const body = frameDocument.body
-  body.textContent = ''
-  for (const node of Array.from(parsed.body.childNodes)) {
-    body.appendChild(frameDocument.importNode(node, true))
-  }
-
-  let fallbackTimer: ReturnType<typeof setTimeout> | undefined
-  let imgTimer: ReturnType<typeof setTimeout> | undefined
-  let cleaned = false
-  let printed = false
-
-  const cleanup = () => {
-    if (cleaned) return
-    cleaned = true
-    if (fallbackTimer !== undefined) {
-      clearTimeout(fallbackTimer)
-      fallbackTimer = undefined
+  const { printEditorContent } = await import('./print')
+  if (unmounted || props.editor.isDestroyed) return
+  printEditorContent(props.editor.getHTML(), (cleanup) => {
+    printCleanups.add(cleanup)
+    return () => {
+      printCleanups.delete(cleanup)
     }
-    if (imgTimer !== undefined) {
-      clearTimeout(imgTimer)
-      imgTimer = undefined
-    }
-    frameWindow.removeEventListener('afterprint', cleanup)
-    printCleanups.delete(cleanup)
-    iframe.remove()
-  }
-
-  const triggerPrint = () => {
-    if (cleaned || printed) return
-    printed = true
-    if (imgTimer !== undefined) {
-      clearTimeout(imgTimer)
-      imgTimer = undefined
-    }
-    fallbackTimer = setTimeout(cleanup, 60_000)
-    frameWindow.focus()
-    frameWindow.print()
-  }
-
-  printCleanups.add(cleanup)
-  frameWindow.addEventListener('afterprint', cleanup, { once: true })
-
-  const pendingImages = Array.from(frameDocument.images).filter((img) => !img.complete)
-  if (pendingImages.length === 0) {
-    triggerPrint()
-    return
-  }
-
-  let remaining = pendingImages.length
-  const onImageSettled = () => {
-    remaining -= 1
-    if (remaining <= 0) triggerPrint()
-  }
-  for (const img of pendingImages) {
-    img.addEventListener('load', onImageSettled, { once: true })
-    img.addEventListener('error', onImageSettled, { once: true })
-  }
-  imgTimer = setTimeout(triggerPrint, 2000)
+  })
 }
-
-const PRINT_STYLES = `
-  body { margin: 0; padding: 24px; color: #0f172a; font: 14px/1.6 system-ui, sans-serif; }
-  img, video { max-width: 100%; height: auto; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 6px 8px; border: 1px solid #cbd5e1; vertical-align: top; }
-  blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid #cbd5e1; }
-  pre { padding: 10px 12px; background: #f1f5f9; overflow-x: auto; }
-  a { color: #5a54f9; }
-`
 
 interface PaintedMark {
   type: string
@@ -955,355 +715,371 @@ const groups = computed<ToolbarItem[][]>(() => {
   const { active: isActive, canUndo, canRedo, editable } = snapshot.value
   const enabled = editable && !props.disabled
 
-  return [
-    [
-      {
-        id: 'undo',
-        label: props.labels.undo,
-        icon: 'undo',
-        disabled: !enabled || !canUndo,
-        action: () => chain().undo().run(),
-      },
-      {
-        id: 'redo',
-        label: props.labels.redo,
-        icon: 'redo',
-        disabled: !enabled || !canRedo,
-        action: () => chain().redo().run(),
-      },
-      {
-        id: 'format-painter',
-        label: props.labels.formatPainter,
-        icon: 'format-painter',
+  const primary: ToolbarItem[] = [
+    {
+      id: 'undo',
+      label: props.labels.undo,
+      icon: 'undo',
+      disabled: !enabled || !canUndo,
+      action: () => chain().undo().run(),
+    },
+    {
+      id: 'redo',
+      label: props.labels.redo,
+      icon: 'redo',
+      disabled: !enabled || !canRedo,
+      action: () => chain().redo().run(),
+    },
+    {
+      id: 'bold',
+      label: props.labels.bold,
+      icon: 'bold',
+      toggle: true,
+      active: isActive.bold,
+      disabled: !enabled,
+      action: () => chain().toggleBold().run(),
+    },
+    {
+      id: 'italic',
+      label: props.labels.italic,
+      icon: 'italic',
+      toggle: true,
+      active: isActive.italic,
+      disabled: !enabled,
+      action: () => chain().toggleItalic().run(),
+    },
+    {
+      id: 'underline',
+      label: props.labels.underline,
+      icon: 'underline',
+      toggle: true,
+      active: isActive.underline,
+      disabled: !enabled,
+      action: () => chain().toggleUnderline().run(),
+    },
+    {
+      id: 'strike',
+      label: props.labels.strike,
+      icon: 'strike',
+      toggle: true,
+      active: isActive.strike,
+      disabled: !enabled,
+      action: () => chain().toggleStrike().run(),
+    },
+    {
+      id: 'code',
+      label: props.labels.code,
+      icon: 'code',
+      toggle: true,
+      active: isActive.code,
+      disabled: !enabled,
+      action: () => chain().toggleCode().run(),
+    },
+    {
+      id: 'code-block',
+      label: props.labels.codeBlock,
+      icon: 'code-block',
+      toggle: true,
+      active: isActive.codeBlock,
+      disabled: !enabled,
+      action: () => chain().toggleCodeBlock().run(),
+    },
+    ...([1, 2, 3] as const).map((level) => {
+      const id = `heading${level}` as const
+      return {
+        id,
+        label: props.labels[id],
+        icon: id,
         toggle: true,
-        active: painterActive.value,
+        active: isActive[id],
         disabled: !enabled,
-        action: toggleFormatPainter,
-      },
-    ],
-    [
-      {
-        id: 'block',
-        label: props.labels.paragraphStyle,
-        disabled: !enabled,
-      },
-      {
-        id: 'font',
-        label: props.labels.fontFamily,
-        disabled: !enabled,
-      },
-      {
-        id: 'size',
-        label: props.labels.fontSize,
-        disabled: !enabled,
-      },
-      {
-        id: 'bold',
-        label: props.labels.bold,
-        text: 'B',
-        textClass: 'is-bold',
-        toggle: true,
-        active: isActive.bold,
-        disabled: !enabled,
-        action: () => chain().toggleBold().run(),
-      },
-      {
-        id: 'italic',
-        label: props.labels.italic,
-        text: 'I',
-        textClass: 'is-italic',
-        toggle: true,
-        active: isActive.italic,
-        disabled: !enabled,
-        action: () => chain().toggleItalic().run(),
-      },
-      {
-        id: 'underline',
-        label: props.labels.underline,
-        text: 'U',
-        textClass: 'is-underline',
-        toggle: true,
-        active: isActive.underline,
-        disabled: !enabled,
-        action: () => chain().toggleUnderline().run(),
-      },
-      {
-        id: 'strike',
-        label: props.labels.strike,
-        text: 'S',
-        textClass: 'is-strike',
-        toggle: true,
-        active: isActive.strike,
-        disabled: !enabled,
-        action: () => chain().toggleStrike().run(),
-      },
-      {
-        id: 'code',
-        label: props.labels.code,
-        text: '</>',
-        textClass: 'is-code',
-        toggle: true,
-        active: isActive.code,
-        disabled: !enabled,
-        action: () => chain().toggleCode().run(),
-      },
-      {
-        id: 'subscript',
-        label: props.labels.subscript,
-        text: 'X₂',
-        textClass: 'is-subscript',
-        toggle: true,
-        active: isActive.subscript,
-        disabled: !enabled,
-        action: () => chain().toggleSubscript().run(),
-      },
-      {
-        id: 'superscript',
-        label: props.labels.superscript,
-        text: 'X²',
-        textClass: 'is-superscript',
-        toggle: true,
-        active: isActive.superscript,
-        disabled: !enabled,
-        action: () => chain().toggleSuperscript().run(),
-      },
-      {
-        id: 'highlight',
-        label: props.labels.highlight,
-        icon: 'highlight',
-        toggle: true,
-        active: isActive.highlight,
-        disabled: !enabled,
-      },
-      {
-        id: 'color',
-        label: props.labels.color,
-        text: 'A',
-        textClass: 'is-color',
-        disabled: !enabled,
-      },
-    ],
-    [
-      {
-        id: 'bullet-list',
-        label: props.labels.bulletList,
-        icon: 'bullet-list',
-        toggle: true,
-        active: isActive.bulletList,
-        disabled: !enabled,
-        action: () => chain().toggleBulletList().run(),
-      },
-      {
-        id: 'ordered-list',
-        label: props.labels.orderedList,
-        icon: 'ordered-list',
-        toggle: true,
-        active: isActive.orderedList,
-        disabled: !enabled,
-        action: () => chain().toggleOrderedList().run(),
-      },
-      {
-        id: 'task-list',
-        label: props.labels.taskList,
-        icon: 'task-list',
-        toggle: true,
-        active: isActive.taskList,
-        disabled: !enabled,
-        action: () => chain().toggleTaskList().run(),
-      },
-    ],
-    [
-      {
-        id: 'blockquote',
-        label: props.labels.blockquote,
-        text: '“',
-        textClass: 'is-quote',
-        toggle: true,
-        active: isActive.blockquote,
-        disabled: !enabled,
-        action: () => chain().toggleBlockquote().run(),
-      },
-      {
-        id: 'code-block',
-        label: props.labels.codeBlock,
-        icon: 'code-block',
-        toggle: true,
-        active: isActive.codeBlock,
-        disabled: !enabled,
-        action: () => chain().toggleCodeBlock().run(),
-      },
-      {
-        id: 'horizontal-rule',
-        label: props.labels.horizontalRule,
-        icon: 'horizontal-rule',
-        disabled: !enabled,
-        action: () => chain().setHorizontalRule().run(),
-      },
-    ],
-    [
-      {
-        id: 'link',
-        label: props.labels.link,
-        icon: 'link',
-        toggle: true,
-        active: isActive.link || popover.value === 'link',
-        disabled: !enabled,
-        action: toggleLink,
-      },
-      {
-        id: 'image',
-        label: props.labels.image,
-        icon: 'image',
-        toggle: true,
-        active: popover.value === 'image',
-        disabled: !enabled,
-        action: () => toggleSubbar('image'),
-      },
-      {
-        id: 'video',
-        label: props.labels.video,
-        icon: 'video',
-        toggle: true,
-        active: popover.value === 'video',
-        disabled: !enabled,
-        action: toggleVideoForm,
-      },
-      {
-        id: 'attachment',
-        label: props.labels.attachment,
-        icon: 'attachment',
-        toggle: true,
-        active: popover.value === 'attachment',
-        disabled: !enabled,
-        action: toggleAttachmentForm,
-      },
-      {
-        id: 'table',
-        label: props.labels.insertTable,
-        icon: 'table',
-        active: popover.value === 'table',
-        disabled: !enabled,
-      },
-      {
-        id: 'emoji',
-        label: props.labels.emoji,
-        icon: 'emoji',
-        active: popover.value === 'emoji',
-        disabled: !enabled,
-      },
-    ],
-    [
-      {
-        id: 'outdent',
-        label: props.labels.outdent,
-        icon: 'outdent',
-        disabled: !enabled,
-        action: () => chain().decreaseIndent().run(),
-      },
-      {
-        id: 'indent',
-        label: props.labels.indent,
-        icon: 'indent',
-        disabled: !enabled,
-        action: () => chain().increaseIndent().run(),
-      },
-      {
-        id: 'align-left',
-        label: props.labels.alignLeft,
-        icon: 'align-left',
-        toggle: true,
-        active: isActive.alignLeft,
-        disabled: !enabled,
-        action: () => chain().setTextAlign('left').run(),
-      },
-      {
-        id: 'align-center',
-        label: props.labels.alignCenter,
-        icon: 'align-center',
-        toggle: true,
-        active: isActive.alignCenter,
-        disabled: !enabled,
-        action: () => chain().setTextAlign('center').run(),
-      },
-      {
-        id: 'align-right',
-        label: props.labels.alignRight,
-        icon: 'align-right',
-        toggle: true,
-        active: isActive.alignRight,
-        disabled: !enabled,
-        action: () => chain().setTextAlign('right').run(),
-      },
-      {
-        id: 'align-justify',
-        label: props.labels.alignJustify,
-        icon: 'align-justify',
-        toggle: true,
-        active: isActive.alignJustify,
-        disabled: !enabled,
-        action: () => chain().setTextAlign('justify').run(),
-      },
-    ],
-    [
-      {
-        id: 'preview',
-        label: props.labels.preview,
-        icon: 'preview',
-        toggle: true,
-        active: props.preview,
-        disabled: !enabled,
-        action: () => emit('toggle-preview'),
-      },
-      {
-        id: 'print',
-        label: props.labels.print,
-        icon: 'print',
-        disabled: !enabled,
-        action: printContent,
-      },
-      ...(props.allowFullscreen
-        ? [
-            {
-              id: 'fullscreen',
-              label: props.fullscreen ? props.labels.exitFullscreen : props.labels.fullscreen,
-              icon: props.fullscreen ? ('fullscreen-exit' as const) : ('fullscreen' as const),
-              toggle: true,
-              active: props.fullscreen,
-              disabled: !enabled,
-              action: () => emit('toggle-fullscreen'),
-            },
-          ]
-        : []),
-      {
-        id: 'clear-formatting',
-        label: props.labels.clearFormatting,
-        icon: 'clear-formatting',
-        disabled: !enabled,
-        action: clearAllFormatting,
-      },
-      {
-        id: 'ai',
-        label: props.labels.ai,
-        text: 'AI',
-        textClass: 'is-ai',
-        toggle: true,
-        active: popover.value === 'ai',
-        disabled: !enabled,
-        action: toggleAiForm,
-      },
-    ],
+        action: () => chain().toggleHeading({ level }).run(),
+      }
+    }),
+    {
+      id: 'horizontal-rule',
+      label: props.labels.horizontalRule,
+      icon: 'horizontal-rule',
+      disabled: !enabled,
+      action: () => chain().setHorizontalRule().run(),
+    },
+    {
+      id: 'blockquote',
+      label: props.labels.blockquote,
+      icon: 'blockquote',
+      toggle: true,
+      active: isActive.blockquote,
+      disabled: !enabled,
+      action: () => chain().toggleBlockquote().run(),
+    },
+    {
+      id: 'bullet-list',
+      label: props.labels.bulletList,
+      icon: 'bullet-list',
+      toggle: true,
+      active: isActive.bulletList,
+      disabled: !enabled,
+      action: () => chain().toggleBulletList().run(),
+    },
+    {
+      id: 'ordered-list',
+      label: props.labels.orderedList,
+      icon: 'ordered-list',
+      toggle: true,
+      active: isActive.orderedList,
+      disabled: !enabled,
+      action: () => chain().toggleOrderedList().run(),
+    },
+    {
+      id: 'task-list',
+      label: props.labels.taskList,
+      icon: 'task-list',
+      toggle: true,
+      active: isActive.taskList,
+      disabled: !enabled,
+      action: () => chain().toggleTaskList().run(),
+    },
+    {
+      id: 'indent',
+      label: props.labels.indent,
+      icon: 'indent',
+      disabled: !enabled,
+      action: () => chain().increaseIndent().run(),
+    },
+    {
+      id: 'outdent',
+      label: props.labels.outdent,
+      icon: 'outdent',
+      disabled: !enabled,
+      action: () => chain().decreaseIndent().run(),
+    },
+    {
+      id: 'image',
+      label: props.labels.image,
+      icon: 'image',
+      toggle: true,
+      active: popover.value === 'image',
+      disabled: !enabled,
+      action: () => toggleSubbar('image'),
+    },
   ]
+
+  const secondary: ToolbarItem[] = [
+    { id: 'block', label: props.labels.paragraphStyle, disabled: !enabled },
+    { id: 'font', label: props.labels.fontFamily, disabled: !enabled },
+    { id: 'size', label: props.labels.fontSize, disabled: !enabled },
+    {
+      id: 'format-painter',
+      label: props.labels.formatPainter,
+      icon: 'format-painter',
+      toggle: true,
+      active: painterActive.value,
+      disabled: !enabled,
+      action: toggleFormatPainter,
+    },
+    {
+      id: 'subscript',
+      label: props.labels.subscript,
+      text: 'X₂',
+      textClass: 'is-subscript',
+      toggle: true,
+      active: isActive.subscript,
+      disabled: !enabled,
+      action: () => chain().toggleSubscript().run(),
+    },
+    {
+      id: 'superscript',
+      label: props.labels.superscript,
+      text: 'X²',
+      textClass: 'is-superscript',
+      toggle: true,
+      active: isActive.superscript,
+      disabled: !enabled,
+      action: () => chain().toggleSuperscript().run(),
+    },
+    {
+      id: 'highlight',
+      label: props.labels.highlight,
+      icon: 'highlight',
+      toggle: true,
+      active: isActive.highlight,
+      disabled: !enabled,
+    },
+    {
+      id: 'color',
+      label: props.labels.color,
+      text: 'A',
+      textClass: 'is-color',
+      disabled: !enabled,
+    },
+    {
+      id: 'link',
+      label: props.labels.link,
+      icon: 'link',
+      toggle: true,
+      active: isActive.link || popover.value === 'link',
+      disabled: !enabled,
+      action: toggleLink,
+    },
+    {
+      id: 'video',
+      label: props.labels.video,
+      icon: 'video',
+      toggle: true,
+      active: popover.value === 'video',
+      disabled: !enabled,
+      action: toggleVideoForm,
+    },
+    {
+      id: 'attachment',
+      label: props.labels.attachment,
+      icon: 'attachment',
+      toggle: true,
+      active: popover.value === 'attachment',
+      disabled: !enabled,
+      action: toggleAttachmentForm,
+    },
+    {
+      id: 'table',
+      label: props.labels.insertTable,
+      icon: 'table',
+      active: popover.value === 'table',
+      disabled: !enabled,
+    },
+    {
+      id: 'emoji',
+      label: props.labels.emoji,
+      icon: 'emoji',
+      active: popover.value === 'emoji',
+      disabled: !enabled,
+    },
+    {
+      id: 'align-left',
+      label: props.labels.alignLeft,
+      icon: 'align-left',
+      toggle: true,
+      active: isActive.alignLeft,
+      disabled: !enabled,
+      action: () => chain().setTextAlign('left').run(),
+    },
+    {
+      id: 'align-center',
+      label: props.labels.alignCenter,
+      icon: 'align-center',
+      toggle: true,
+      active: isActive.alignCenter,
+      disabled: !enabled,
+      action: () => chain().setTextAlign('center').run(),
+    },
+    {
+      id: 'align-right',
+      label: props.labels.alignRight,
+      icon: 'align-right',
+      toggle: true,
+      active: isActive.alignRight,
+      disabled: !enabled,
+      action: () => chain().setTextAlign('right').run(),
+    },
+    {
+      id: 'align-justify',
+      label: props.labels.alignJustify,
+      icon: 'align-justify',
+      toggle: true,
+      active: isActive.alignJustify,
+      disabled: !enabled,
+      action: () => chain().setTextAlign('justify').run(),
+    },
+    {
+      id: 'preview',
+      label: props.labels.preview,
+      icon: 'preview',
+      toggle: true,
+      active: props.preview,
+      disabled: !enabled,
+      action: () => emit('toggle-preview'),
+    },
+    {
+      id: 'print',
+      label: props.labels.print,
+      icon: 'print',
+      disabled: !enabled,
+      action: printContent,
+    },
+    ...(props.allowFullscreen
+      ? [
+          {
+            id: 'fullscreen',
+            label: props.fullscreen ? props.labels.exitFullscreen : props.labels.fullscreen,
+            icon: props.fullscreen ? ('fullscreen-exit' as const) : ('fullscreen' as const),
+            toggle: true,
+            active: props.fullscreen,
+            disabled: !enabled,
+            action: () => emit('toggle-fullscreen'),
+          },
+        ]
+      : []),
+    {
+      id: 'clear-formatting',
+      label: props.labels.clearFormatting,
+      icon: 'clear-formatting',
+      disabled: !enabled,
+      action: clearAllFormatting,
+    },
+    {
+      id: 'ai',
+      label: props.labels.ai,
+      text: 'AI',
+      textClass: 'is-ai',
+      toggle: true,
+      active: popover.value === 'ai',
+      disabled: !enabled,
+      action: toggleAiForm,
+    },
+  ]
+  const allItems: ToolbarItem[] = [...primary, ...secondary]
+  const byId = new Map<TiptapEditorToolId, ToolbarItem>(
+    allItems.map((item) => [item.id as TiptapEditorToolId, item]),
+  )
+  const visible = activeToolIds.value
+    .map((id) => byId.get(id))
+    .filter((item): item is ToolbarItem => item !== undefined)
+  return visible.length > 0 ? [visible] : []
 })
 
-const flatItems = computed(() =>
-  groups.value
-    .flat()
-    .flatMap((item) =>
-      item.id === 'highlight'
-        ? [item, { id: 'highlight-color', label: `${item.label}颜色`, disabled: item.disabled }]
-        : [item],
-    ),
+const TOOL_REQUIRED_EXTENSION: Partial<Record<TiptapEditorToolId, string>> = {
+  'align-left': 'textAlign',
+  'align-center': 'textAlign',
+  'align-right': 'textAlign',
+  'align-justify': 'textAlign',
+  font: 'fontFamily',
+  size: 'fontSize',
+  color: 'color',
+  highlight: 'highlight',
+  image: 'image',
+  table: 'table',
+  'task-list': 'taskList',
+  subscript: 'subscript',
+  superscript: 'superscript',
+  indent: 'indent',
+  outdent: 'indent',
+  video: 'video',
+  attachment: 'attachment',
+}
+
+const activeToolIds = computed(() =>
+  resolveActiveTools(props.tools, props.allowFullscreen ?? true).filter((id) => {
+    const required = TOOL_REQUIRED_EXTENSION[id]
+    return !required || hasExtension(required)
+  }),
 )
+
+watch(activeToolIds, (ids) => {
+  if (popover.value && !ids.includes(popover.value as TiptapEditorToolId)) {
+    closePopover(false)
+  }
+})
+
+const flatItems = computed(() => groups.value.flat())
 
 const tabbableId = computed(() => {
   const flat = flatItems.value
@@ -1315,14 +1091,20 @@ const tabbableId = computed(() => {
 </script>
 
 <template>
-  <div ref="toolbarRef" class="w-tiptap-editor__toolbar-wrap">
+  <div v-if="flatItems.length > 0" ref="toolbarRef" class="w-tiptap-editor__toolbar-wrap">
     <div
       class="w-tiptap-editor__toolbar"
       role="toolbar"
       :aria-label="labels.toolbar"
       @keydown="onToolbarKeydown"
     >
-      <div v-for="(group, index) in groups" :key="index" class="w-tiptap-editor__group">
+      <div
+        v-for="(group, index) in groups"
+        :key="index"
+        class="w-tiptap-editor__group"
+        role="group"
+        :aria-label="labels.toolbar"
+      >
         <template v-for="item in group" :key="item.id">
           <button
             v-if="item.id === 'block'"
@@ -1381,43 +1163,28 @@ const tabbableId = computed(() => {
             <ToolbarIcon name="chevron-down" class="w-tiptap-editor__select-caret" />
           </button>
 
-          <span v-else-if="item.id === 'highlight'" class="w-tiptap-editor__split-tool">
-            <button
-              type="button"
-              class="w-tiptap-editor__tool w-tiptap-editor__split-main"
-              :class="{ 'is-active': item.active }"
-              data-tool-id="highlight"
-              :tabindex="item.id === tabbableId ? 0 : -1"
-              :aria-label="item.label"
-              :aria-pressed="item.active"
-              v-tooltip="popover ? '' : item.label"
-              :disabled="item.disabled"
-              @focus="activeToolId = item.id"
-              @click="toggleHighlightQuick"
+          <button
+            v-else-if="item.id === 'highlight'"
+            type="button"
+            class="w-tiptap-editor__tool"
+            :class="{ 'is-active': item.active || popover === 'highlight' }"
+            data-tool-id="highlight"
+            :tabindex="item.id === tabbableId ? 0 : -1"
+            :aria-label="item.label"
+            aria-haspopup="true"
+            :aria-expanded="popover === 'highlight'"
+            v-tooltip="popover ? '' : item.label"
+            :disabled="item.disabled"
+            @focus="activeToolId = item.id"
+            @click="openFloating('highlight', 'highlight')"
+          >
+            <span
+              class="w-tiptap-editor__highlight-swatch"
+              :style="{ '--w-tiptap-editor-current-highlight': currentHighlightColor }"
             >
-              <span
-                class="w-tiptap-editor__highlight-swatch"
-                :style="{ '--w-tiptap-editor-current-highlight': currentHighlightColor }"
-              >
-                <ToolbarIcon name="highlight" />
-              </span>
-            </button>
-            <button
-              type="button"
-              class="w-tiptap-editor__split-caret"
-              :class="{ 'is-open': popover === 'highlight' }"
-              data-tool-id="highlight-color"
-              :aria-label="`${item.label}颜色`"
-              aria-haspopup="true"
-              :aria-expanded="popover === 'highlight'"
-              :tabindex="tabbableId === 'highlight-color' ? 0 : -1"
-              :disabled="item.disabled"
-              @focus="activeToolId = 'highlight-color'"
-              @click="openFloating('highlight', 'highlight')"
-            >
-              <ToolbarIcon name="chevron-down" class="w-tiptap-editor__select-caret" />
-            </button>
-          </span>
+              <ToolbarIcon name="highlight" />
+            </span>
+          </button>
 
           <button
             v-else-if="item.id === 'color'"
@@ -1644,231 +1411,28 @@ const tabbableId = computed(() => {
       @error="handleImageError"
     />
 
-    <!-- Teleported floating dropdowns & pickers so overflow:hidden never clips them. -->
-    <Teleport to="body">
-      <div
-        v-if="isFloatingPopover"
-        ref="floatingRef"
-        class="w-tiptap-editor__floating"
-        :data-theme="scopedTheme"
-        :data-placement="floatingPos.placement"
-        :style="{ left: `${floatingPos.x}px`, top: `${floatingPos.y}px` }"
-        @mousedown.prevent
-      >
-        <div
-          v-if="popover === 'block'"
-          class="w-tiptap-editor__dropdown-list"
-          role="listbox"
-          :aria-label="labels.paragraphStyle"
-        >
-          <button
-            v-for="option in BLOCK_OPTIONS"
-            :key="option.value"
-            type="button"
-            role="option"
-            class="w-tiptap-editor__dropdown-item"
-            :class="[option.previewClass, { 'is-selected': currentBlock === option.value }]"
-            :aria-selected="currentBlock === option.value"
-            :data-option-value="option.value"
-            @click="selectBlock(option.value)"
-          >
-            <span>{{ labels[option.label] }}</span>
-            <ToolbarIcon
-              v-if="currentBlock === option.value"
-              name="check"
-              class="w-tiptap-editor__dropdown-check"
-            />
-          </button>
-        </div>
-
-        <div
-          v-else-if="popover === 'font'"
-          class="w-tiptap-editor__dropdown-list w-tiptap-editor__dropdown-list--font"
-          role="listbox"
-          :aria-label="labels.fontFamily"
-        >
-          <button
-            v-for="font in TIPTAP_FONT_FAMILIES"
-            :key="font.label"
-            type="button"
-            role="option"
-            class="w-tiptap-editor__dropdown-item"
-            :class="{ 'is-selected': currentFontFamily === font.value }"
-            :aria-selected="currentFontFamily === font.value"
-            :data-option-value="font.value"
-            :style="font.value ? { fontFamily: font.value } : undefined"
-            @click="selectFontFamily(font.value)"
-          >
-            <span>{{ font.label }}</span>
-            <ToolbarIcon
-              v-if="currentFontFamily === font.value"
-              name="check"
-              class="w-tiptap-editor__dropdown-check"
-            />
-          </button>
-        </div>
-
-        <div
-          v-else-if="popover === 'size'"
-          class="w-tiptap-editor__dropdown-list w-tiptap-editor__dropdown-list--size"
-          role="listbox"
-          :aria-label="labels.fontSize"
-        >
-          <button
-            type="button"
-            role="option"
-            class="w-tiptap-editor__dropdown-item"
-            :class="{ 'is-selected': currentFontSize === '' }"
-            :aria-selected="currentFontSize === ''"
-            data-option-value=""
-            @click="selectFontSize('')"
-          >
-            <span>{{ labels.defaultSize }}</span>
-            <ToolbarIcon
-              v-if="currentFontSize === ''"
-              name="check"
-              class="w-tiptap-editor__dropdown-check"
-            />
-          </button>
-          <button
-            v-for="size in FONT_SIZES"
-            :key="size"
-            type="button"
-            role="option"
-            class="w-tiptap-editor__dropdown-item"
-            :class="{ 'is-selected': currentFontSize === size }"
-            :aria-selected="currentFontSize === size"
-            :data-option-value="size"
-            @click="selectFontSize(size)"
-          >
-            <span class="is-tabular">{{ size.replace('px', '') }} px</span>
-            <ToolbarIcon
-              v-if="currentFontSize === size"
-              name="check"
-              class="w-tiptap-editor__dropdown-check"
-            />
-          </button>
-        </div>
-
-        <div
-          v-else-if="popover === 'color'"
-          class="w-tiptap-editor__color-panel"
-          role="group"
-          :aria-label="labels.color"
-        >
-          <div class="w-tiptap-editor__color-grid">
-            <button
-              v-for="swatch in TEXT_COLORS"
-              :key="swatch"
-              type="button"
-              class="w-tiptap-editor__color-swatch"
-              :class="{ 'is-selected': snapshot.color.toLowerCase() === swatch }"
-              :style="{ background: swatch }"
-              :aria-label="swatch"
-              @click="applyTextColor(swatch)"
-            />
-          </div>
-          <div class="w-tiptap-editor__color-actions">
-            <button type="button" class="w-tiptap-editor__color-action" @click="applyTextColor('')">
-              {{ labels.colorReset }}
-            </button>
-            <button
-              type="button"
-              class="w-tiptap-editor__color-action"
-              @click="customColorInput?.click()"
-            >
-              {{ labels.colorCustom }}
-            </button>
-            <input
-              ref="customColorInput"
-              class="w-tiptap-editor__color-input"
-              type="color"
-              tabindex="-1"
-              aria-hidden="true"
-              :value="currentColor"
-              @input="handleCustomColorInput"
-            />
-          </div>
-        </div>
-
-        <div
-          v-else-if="popover === 'highlight'"
-          class="w-tiptap-editor__color-panel"
-          role="group"
-          :aria-label="labels.highlight"
-        >
-          <div class="w-tiptap-editor__color-grid w-tiptap-editor__color-grid--highlight">
-            <button
-              v-for="swatch in HIGHLIGHT_COLORS"
-              :key="swatch"
-              type="button"
-              class="w-tiptap-editor__color-swatch"
-              :class="{
-                'is-selected': snapshot.active.highlight && currentHighlightColor === swatch,
-              }"
-              :style="{ background: swatch }"
-              :aria-label="swatch"
-              @click="applyHighlightColor(swatch)"
-            />
-          </div>
-          <div class="w-tiptap-editor__color-actions">
-            <button
-              type="button"
-              class="w-tiptap-editor__color-action"
-              @click="applyHighlightColor('')"
-            >
-              {{ labels.highlightReset }}
-            </button>
-          </div>
-        </div>
-
-        <div
-          v-else-if="popover === 'table'"
-          class="w-tiptap-editor__table-picker"
-          role="group"
-          :aria-label="labels.insertTablePanel"
-        >
-          <div class="w-tiptap-editor__table-picker-head">
-            <span>{{ labels.insertTablePanel }}</span>
-            <span class="w-tiptap-editor__table-picker-size">{{ tableSizeLabel }}</span>
-          </div>
-          <div class="w-tiptap-editor__table-picker-grid">
-            <button
-              v-for="cell in tablePickerCells"
-              :key="`${cell.row}-${cell.col}`"
-              type="button"
-              class="w-tiptap-editor__table-picker-cell"
-              :class="{
-                'is-active': cell.row <= tablePickerRows && cell.col <= tablePickerCols,
-              }"
-              :data-rows="cell.row"
-              :data-cols="cell.col"
-              :aria-label="`${cell.row} × ${cell.col}`"
-              @pointerenter="previewTableSize(cell.row, cell.col)"
-              @focus="previewTableSize(cell.row, cell.col)"
-              @click="insertTable(cell.row, cell.col)"
-            />
-          </div>
-        </div>
-
-        <div
-          v-else-if="popover === 'emoji'"
-          class="w-tiptap-editor__emoji-panel"
-          role="group"
-          :aria-label="labels.emoji"
-        >
-          <button
-            v-for="emoji in EMOJIS"
-            :key="emoji"
-            type="button"
-            class="w-tiptap-editor__emoji"
-            :aria-label="emoji"
-            @click="insertEmoji(emoji)"
-          >
-            {{ emoji }}
-          </button>
-        </div>
-      </div>
-    </Teleport>
+    <!-- Teleported floating dropdowns & pickers loaded lazily so overflow:hidden never clips them. -->
+    <ToolbarFloatingPopover
+      v-if="floatingKind"
+      ref="floatingPopoverRef"
+      :kind="floatingKind"
+      :anchor="floatingAnchor"
+      :scoped-theme="scopedTheme"
+      :labels="labels"
+      :current-block="currentBlock"
+      :current-font-family="currentFontFamily"
+      :current-font-size="currentFontSize"
+      :color="snapshot.color"
+      :highlight-color="currentHighlightColor"
+      :highlight-active="snapshot.active.highlight"
+      @select-block="selectBlock"
+      @select-font="selectFontFamily"
+      @select-size="selectFontSize"
+      @select-color="applyTextColor"
+      @input-color="handleCustomColorInput"
+      @select-highlight="applyHighlightColor"
+      @insert-table="insertTable"
+      @insert-emoji="insertEmoji"
+    />
   </div>
 </template>

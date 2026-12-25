@@ -195,15 +195,15 @@ describe('vPermission', () => {
     )
 
     const target = wrapper.get('.reactive-target').element as HTMLElement
-    expect(target.style.display).toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
 
     granted.value = ['read']
     await nextTick()
-    expect(target.style.display).not.toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
 
     granted.value = []
     await nextTick()
-    expect(target.style.display).toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
 
     wrapper.unmount()
   })
@@ -231,17 +231,17 @@ describe('vPermission', () => {
     )
 
     const target = wrapper.get('.latest-target').element as HTMLElement
-    expect(target.style.display).not.toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
 
     required.value = 'b'
     await nextTick()
-    expect(target.style.display).toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
 
     // The reactive effect created on mount must use the updated binding, not
     // the old 'a' value captured when the directive was mounted.
     granted.value = ['b']
     await nextTick()
-    expect(target.style.display).not.toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
 
     wrapper.unmount()
   })
@@ -262,11 +262,13 @@ describe('vPermission', () => {
     )
 
     const target = wrapper.get('.target').element as HTMLElement
-    expect(target.style.display).toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
+    expect(target.style.display).toBe('flex')
 
     allowed.value = true
     await nextTick()
 
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
     expect(target.style.display).toBe('flex')
     wrapper.unmount()
   })
@@ -285,7 +287,7 @@ describe('vPermission', () => {
     )
 
     const target = wrapper.get('.target').element as HTMLElement
-    expect(target.style.display).not.toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
     wrapper.unmount()
   })
 
@@ -299,11 +301,11 @@ describe('vPermission', () => {
     )
 
     const target = wrapper.get('.target').element as HTMLElement
-    expect(target.style.display).toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
     wrapper.unmount()
   })
 
-  it('restores the original display on unmount while hidden', () => {
+  it('removes the hidden attribute and leaves inline display untouched on unmount', () => {
     const wrapper = mount(
       defineComponent({
         setup() {
@@ -317,10 +319,12 @@ describe('vPermission', () => {
     )
 
     const target = wrapper.get('.target').element as HTMLElement
-    expect(target.style.display).toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
+    expect(target.style.display).toBe('grid')
 
     wrapper.unmount()
 
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
     expect(target.style.display).toBe('grid')
   })
 
@@ -341,12 +345,12 @@ describe('vPermission', () => {
     )
 
     const target = wrapper.get('.mutated-target').element as HTMLElement
-    expect(target.style.display).toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
 
     required.value.splice(0, 1, 'read')
     tick.value += 1
     await nextTick()
-    expect(target.style.display).not.toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
 
     wrapper.unmount()
   })
@@ -359,7 +363,7 @@ describe('vPermission', () => {
       >[0],
       null as never,
     )
-    expect(ssrProps).toMatchObject({ style: { display: 'none' } })
+    expect(ssrProps).toEqual({ 'data-w-permission-hidden': '' })
 
     const Child = defineComponent({
       setup() {
@@ -380,12 +384,56 @@ describe('vPermission', () => {
     )
 
     const target = wrapper.get('.ssr-target').element as HTMLElement
-    expect(target.style.display).toBe('none')
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
 
     granted.value = ['admin']
     await nextTick()
-    expect(target.style.display).toBe('')
-    expect(target.hasAttribute('data-w-permission-ssr-hidden')).toBe(false)
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('preserves authored inline display untouched across SSR hide and restore', async () => {
+    const granted = ref<string[]>([])
+    const ssrProps = vPermission.getSSRProps?.(
+      { value: 'admin', instance: null } as Parameters<
+        NonNullable<typeof vPermission.getSSRProps>
+      >[0],
+      h('div', { style: 'color: red; display: inline-flex;' }),
+    )
+    expect(ssrProps).toEqual({ 'data-w-permission-hidden': '' })
+
+    const Child = defineComponent({
+      setup() {
+        return () =>
+          withDirectives(
+            h(
+              'div',
+              { class: 'ssr-flex-target', style: 'display: inline-flex;', ...ssrProps },
+              '内容',
+            ),
+            [[vPermission, 'admin']],
+          )
+      },
+    })
+
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          setPermissions(granted)
+          return () => h(Child)
+        },
+      }),
+    )
+
+    const target = wrapper.get('.ssr-flex-target').element as HTMLElement
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(true)
+    expect(target.style.display).toBe('inline-flex')
+
+    granted.value = ['admin']
+    await nextTick()
+    expect(target.hasAttribute('data-w-permission-hidden')).toBe(false)
+    expect(target.style.display).toBe('inline-flex')
 
     wrapper.unmount()
   })

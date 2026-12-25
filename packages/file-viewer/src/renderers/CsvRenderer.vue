@@ -49,17 +49,49 @@ const delimiter = computed(() => {
 
 const maxColumns = computed(() => Math.max(1, props.options.csv?.maxColumns ?? 200))
 
+let cachedSource = ''
+let cachedDelimiter: string | undefined
+let cachedDetectedDelimiter = ''
+let cachedRows: string[][] = []
+let cachedOffset = 0
+let cachedTruncated = false
+
 const table = computed(() => {
-  const parsed = parseCsv(raw.value, {
-    delimiter: delimiter.value,
-    maxRows: limit.value,
-  })
+  const source = raw.value
+  const configuredDelimiter = delimiter.value
+  const targetRows = Math.max(0, limit.value)
+
+  if (source !== cachedSource || configuredDelimiter !== cachedDelimiter) {
+    cachedSource = source
+    cachedDelimiter = configuredDelimiter
+    cachedDetectedDelimiter = ''
+    cachedRows = []
+    cachedOffset = 0
+    cachedTruncated = source.length > 0
+  }
+
+  if (cachedTruncated && cachedRows.length < targetRows) {
+    const chunk = parseCsv(source, {
+      delimiter: cachedOffset > 0 ? cachedDetectedDelimiter : configuredDelimiter,
+      startOffset: cachedOffset,
+      maxRows: targetRows - cachedRows.length,
+    })
+    cachedDetectedDelimiter = chunk.delimiter
+    if (chunk.rows.length > 0) cachedRows.push(...chunk.rows)
+    cachedOffset = chunk.nextOffset ?? source.length
+    cachedTruncated = chunk.truncated
+  }
+
   const cols = maxColumns.value
-  const rows = parsed.rows.map((row) => (row.length > cols ? row.slice(0, cols) : row))
+  const rows = cachedRows
+    .slice(0, targetRows)
+    .map((row) => (row.length > cols ? row.slice(0, cols) : row))
   let columnCount = 0
   for (const row of rows) {
     if (row.length > columnCount) columnCount = row.length
   }
+  const firstRow = rows[0] ?? []
+  const header = Array.from({ length: columnCount }, (_, index) => firstRow[index] ?? '')
   const body = rows.slice(1).map((row) =>
     Array.from({ length: columnCount }, (_, index) => {
       const text = row[index] ?? ''
@@ -67,9 +99,9 @@ const table = computed(() => {
     }),
   )
   return {
-    truncated: parsed.truncated,
+    truncated: cachedTruncated || cachedRows.length > targetRows,
     rows,
-    header: rows[0] ?? [],
+    header,
     body,
   }
 })
@@ -130,7 +162,7 @@ onMounted(load)
     <div v-if="loaded && table.rows.length === 0" class="w-file-viewer__placeholder is-compact">
       <p>{{ messages.renderers.csv.empty }}</p>
     </div>
-    <div v-else class="w-file-viewer__table-wrap">
+    <div v-else class="w-file-viewer__table-wrap w-file-viewer__scroll">
       <table class="w-file-viewer__csv-table">
         <thead>
           <tr>

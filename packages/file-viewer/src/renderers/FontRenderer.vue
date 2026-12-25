@@ -79,6 +79,7 @@ async function load(): Promise<void> {
 function print(): boolean {
   if (!fontSrc && fontBuffer) {
     fontSrc = `url(data:${fontMime(props.source.extension)};base64,${toBase64(fontBuffer)})`
+    fontBuffer = null
   }
   if (!fontSrc) return false
 
@@ -127,7 +128,10 @@ onBeforeUnmount(() => {
         :aria-label="messages.renderers.font.sample"
       />
     </header>
-    <div class="w-file-viewer__font-specimen" :style="{ fontFamily: `'${family}', sans-serif` }">
+    <div
+      class="w-file-viewer__font-specimen w-file-viewer__scroll"
+      :style="{ fontFamily: `'${family}', sans-serif` }"
+    >
       <div class="w-file-viewer__font-alphabet">{{ alphabet }}</div>
       <div v-for="fontSize in sizes" :key="fontSize" class="w-file-viewer__font-row">
         <span class="w-file-viewer__font-size">{{ fontSize }}px</span>

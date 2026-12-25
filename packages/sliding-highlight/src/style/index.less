@@ -59,8 +59,11 @@
   display: block;
   width: 100%;
   height: 100%;
-  background-color: var(--w-sliding-highlight-bg, rgba(79, 70, 229, 0.16));
-  border-radius: var(--w-sliding-highlight-radius, 8px);
+  background-color: var(
+    --w-sliding-highlight-bg,
+    var(--w-color-primary-soft, rgba(79, 70, 229, 0.1))
+  );
+  border-radius: var(--w-sliding-highlight-radius, var(--w-radius-md, 8px));
 }
 
 @media (prefers-reduced-motion: reduce) {

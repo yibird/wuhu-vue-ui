@@ -17,6 +17,8 @@ export interface ThrottledFunction<T extends AnyFunction> {
   pending(): boolean
 }
 
+const MAX_TIMER_DELAY = 2_147_483_647
+
 /**
  * Creates a throttled function that invokes `fn` at most once per `wait`
  * milliseconds.
@@ -26,6 +28,7 @@ export function throttle<T extends AnyFunction>(
   wait = 0,
   options: ThrottleOptions = {},
 ): ThrottledFunction<T> {
+  const delay = Number.isFinite(wait) && wait > 0 ? Math.min(wait, MAX_TIMER_DELAY) : 0
   const leading = options.leading ?? true
   const trailing = options.trailing ?? true
 
@@ -71,14 +74,14 @@ export function throttle<T extends AnyFunction>(
       }
 
       pending = { thisArg: this, args }
-      if (trailing) startTimer(wait)
+      if (trailing) startTimer(delay)
       else pending = undefined
       return result
     }
 
-    const remaining = wait - (now - lastInvokeTime)
+    const remaining = delay - (now - lastInvokeTime)
 
-    if (remaining <= 0 || remaining > wait) {
+    if (remaining <= 0 || remaining > delay) {
       // With leading disabled, a call that lands exactly on the wait boundary
       // while the previous window's trailing timer is still pending belongs
       // to that window: clear the timer and invoke immediately instead of
@@ -102,7 +105,7 @@ export function throttle<T extends AnyFunction>(
       // trailing edge rather than immediately.
       lastInvokeTime = now
       pending = { thisArg: this, args }
-      if (trailing) startTimer(wait)
+      if (trailing) startTimer(delay)
       else pending = undefined
       return result
     }

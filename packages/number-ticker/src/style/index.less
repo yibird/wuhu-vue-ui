@@ -14,6 +14,10 @@
   &__digit {
     display: inline-block;
     height: 1.2em;
+    /* Expand clip box horizontally for bold/italic glyph overhang without changing layout spacing.
+       Both `overflow: hidden` and `mask-image` clip to the border box. */
+    padding-inline: 0.1em;
+    margin-inline: -0.1em;
     overflow: hidden;
     vertical-align: bottom;
     /* Soften the wheel edges so digits enter/leave instead of hard-clipping. */

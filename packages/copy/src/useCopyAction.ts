@@ -60,7 +60,11 @@ export function useCopyAction(options: UseCopyActionOptions) {
   async function execute(): Promise<boolean> {
     if (disposed || options.isBlocked() || loading.value) return false
 
-    options.onCopy?.(isSupported.value)
+    try {
+      options.onCopy?.(isSupported.value)
+    } catch {
+      // Ignore consumer callback errors so async copy actions settle cleanly.
+    }
 
     const currentRequest = ++requestId
     const getter = options.getText()

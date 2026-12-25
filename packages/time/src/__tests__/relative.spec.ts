@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { formatRelativeTime, toDate } from '../relative'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 const now = new Date(2026, 9, 19, 12, 0, 0)
 
@@ -58,5 +62,21 @@ describe('formatRelativeTime', () => {
     expect(toDate('0099-12-31')?.getFullYear()).toBe(99)
     expect(toDate('0099-02-29')).toBeNull()
     expect(toDate('2024-02-29')?.getDate()).toBe(29)
+  })
+
+  it('pluralizes fallback strings accurately without Intl.RelativeTimeFormat', () => {
+    vi.spyOn(Intl, 'RelativeTimeFormat').mockImplementation(function () {
+      throw new Error('unsupported')
+    } as unknown as typeof Intl.RelativeTimeFormat)
+
+    expect(
+      formatRelativeTime(new Date(now.getTime() - 1_000), now, { locale: 'xx-singular' }),
+    ).toBe('1 second ago')
+    expect(formatRelativeTime(new Date(now.getTime() - 2_000), now, { locale: 'xx-plural' })).toBe(
+      '2 seconds ago',
+    )
+    expect(
+      formatRelativeTime(new Date(now.getTime() + 60_000), now, { locale: 'xx-future-one' }),
+    ).toBe('in 1 minute')
   })
 })

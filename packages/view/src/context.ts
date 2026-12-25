@@ -24,7 +24,7 @@ export function toCssSize(value: ViewSize) {
 
 /** 尺寸是否为 0（`0`、`'0'`、`'0px'`、`'0%'` 等） */
 export function isZeroCssSize(value: ViewSize) {
-  return Number.parseFloat(String(value)) === 0
+  return Number.parseFloat(toCssSize(value)) === 0
 }
 
 /** 取 CSS 尺寸的相反数，用于抵消父级 `gap` */

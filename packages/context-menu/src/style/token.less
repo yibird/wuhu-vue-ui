@@ -32,13 +32,13 @@
 
 .w-context-menu.is-dark,
 .w-context-menu[data-theme='dark'],
-[data-theme='dark'] .w-context-menu:not(.is-light),
-.dark .w-context-menu:not(.is-light) {
+[data-theme='dark'] .w-context-menu:not(.is-light):not([data-theme='light']),
+.dark .w-context-menu:not(.is-light):not([data-theme='light']) {
   .w-context-menu-dark-tokens();
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .w-context-menu:not(.is-light) {
+  :root:not([data-theme='light']) .w-context-menu:not(.is-light):not([data-theme='light']) {
     .w-context-menu-dark-tokens();
   }
 }

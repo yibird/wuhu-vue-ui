@@ -49,11 +49,6 @@
     filter: blur(var(--w-focus-cards-blur));
   }
 
-  &:hover &__card,
-  &:focus-within &__card {
-    will-change: transform, opacity;
-  }
-
   & &__image {
     display: block;
     width: 100%;
@@ -105,11 +100,8 @@
 @media (prefers-reduced-motion: reduce) {
   .w-focus-cards__card,
   .w-focus-cards__media,
-  .w-focus-cards__image,
-  .w-focus-cards:hover .w-focus-cards__card,
-  .w-focus-cards:focus-within .w-focus-cards__card {
+  .w-focus-cards__image {
     transition: none;
-    will-change: auto;
   }
 
   .w-focus-cards__card.is-focused .w-focus-cards__image {

@@ -62,6 +62,9 @@ const slotProps = computed<ErrorBoundarySlotProps>(() => ({
 }))
 
 onErrorCaptured((capturedError, capturedInstance, capturedInfo) => {
+  // Let errors thrown while rendering the fallback propagate instead of looping.
+  if (failed.value) return undefined
+
   failed.value = true
   error.value = capturedError
   info.value = capturedInfo

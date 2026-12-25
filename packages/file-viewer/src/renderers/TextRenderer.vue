@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { detectCodeLanguage } from '../core/code'
+import { detectCodeLanguage } from '../core/code-language'
 import { escapeHtml, formatBytes } from '../core/format'
 import { formatJson } from '../core/json'
 import { printHtml } from '../core/print'
@@ -8,6 +8,7 @@ import { formatXml } from '../core/text'
 import { formatFileViewerMessage } from '../i18n'
 import { defaultCapabilities } from '../core/capabilities'
 import type { FileViewerRendererProps } from '../types'
+import Icon from '../components/Icon.vue'
 import CodeBlock from './CodeBlock.vue'
 import { useCopy } from '@wuhu-vue-ui/core'
 import { vTooltip } from '@wuhu-vue-ui/tooltip'
@@ -25,7 +26,9 @@ const emit = defineEmits<{
   error: [error: Error]
 }>()
 
+const MAX_VISIBLE_CHARS = 250_000
 const lineLimit = ref(5000)
+const charLimit = ref(MAX_VISIBLE_CHARS)
 const wrap = ref(props.options.text?.wrap ?? props.kind === 'text')
 const lineNumbers = ref(props.options.text?.lineNumbers ?? props.kind !== 'text')
 const { copied, copy } = useCopy()
@@ -70,18 +73,32 @@ const preparedText = computed(() => {
 const visibleSlice = computed(() => {
   const text = preparedText.value
   const limit = lineLimit.value
-  if (!Number.isFinite(limit) || limit <= 0) {
-    return { text, truncated: false }
+  const maxChars = charLimit.value
+  let end = text.length
+  let byLine = false
+  let byChar = false
+
+  if (Number.isFinite(limit) && limit > 0) {
+    let newlines = 0
+    let index = -1
+    while (newlines < limit) {
+      index = text.indexOf('\n', index + 1)
+      if (index === -1) break
+      newlines += 1
+    }
+    if (index !== -1) {
+      end = index > 0 && text.charCodeAt(index - 1) === 13 ? index - 1 : index
+      byLine = true
+    }
   }
-  let newlines = 0
-  let index = -1
-  while (newlines < limit) {
-    index = text.indexOf('\n', index + 1)
-    if (index === -1) return { text, truncated: false }
-    newlines += 1
+
+  if (Number.isFinite(maxChars) && maxChars > 0 && end > maxChars) {
+    end = maxChars
+    byChar = true
   }
-  const end = index > 0 && text.charCodeAt(index - 1) === 13 ? index - 1 : index
-  return { text: text.slice(0, end), truncated: true }
+
+  const truncated = byLine || byChar
+  return { text: truncated ? text.slice(0, end) : text, truncated, byLine, byChar }
 })
 const lineTruncated = computed(() => visibleSlice.value.truncated)
 const visibleText = computed(() => visibleSlice.value.text)
@@ -96,6 +113,11 @@ const sizeNotice = computed(() => {
 
 const limitNotice = computed(() => {
   if (!lineTruncated.value) return ''
+  if (visibleSlice.value.byChar && !visibleSlice.value.byLine) {
+    return formatFileViewerMessage(props.messages.viewer.truncatedHint, {
+      size: formatBytes(charLimit.value, props.locale) ?? '',
+    })
+  }
   return formatFileViewerMessage(props.messages.renderers.code.lineLimit, {
     count: lineLimit.value,
   })
@@ -104,6 +126,7 @@ const limitNotice = computed(() => {
 async function loadFull(): Promise<void> {
   if (sizeTruncated.value) await loadFullText()
   lineLimit.value = Number.POSITIVE_INFINITY
+  charLimit.value = Number.POSITIVE_INFINITY
 }
 
 function print(): boolean {
@@ -139,6 +162,7 @@ onMounted(loadText)
           class="w-file-viewer__icon-button"
           v-tooltip="messages.renderers.code.wrap"
           :aria-label="messages.renderers.code.wrap"
+          :aria-pressed="wrap"
           :class="{ 'is-active': wrap }"
           @click="wrap = !wrap"
         >
@@ -157,6 +181,7 @@ onMounted(loadText)
           class="w-file-viewer__icon-button"
           v-tooltip="messages.renderers.code.lineNumbers"
           :aria-label="messages.renderers.code.lineNumbers"
+          :aria-pressed="lineNumbers"
           :class="{ 'is-active': lineNumbers }"
           @click="lineNumbers = !lineNumbers"
         >
@@ -176,36 +201,15 @@ onMounted(loadText)
           :aria-label="copied ? messages.renderers.code.copied : messages.renderers.code.copy"
           @click="copy(preparedText)"
         >
-          <svg v-if="copied" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path
-              d="m4 10 4 4 8-8"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <svg v-else viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <rect
-              x="7"
-              y="7"
-              width="9"
-              height="9"
-              rx="1.5"
-              stroke="currentColor"
-              stroke-width="1.5"
-            />
-            <path
-              d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-7A1.5 1.5 0 0 0 3 5.5v7A1.5 1.5 0 0 0 4.5 14H6"
-              stroke="currentColor"
-              stroke-width="1.5"
-            />
-          </svg>
+          <Icon :name="copied ? 'check' : 'copy'" />
         </button>
       </div>
     </div>
 
-    <div v-if="sizeNotice || limitNotice || jsonFailed" class="w-file-viewer__notices">
+    <div
+      v-if="sizeNotice || limitNotice || jsonFailed"
+      class="w-file-viewer__notices w-file-viewer__scroll"
+    >
       <div v-if="sizeNotice || limitNotice" class="w-file-viewer__notice">
         <div>
           <strong>{{ messages.viewer.truncated }}</strong>
@@ -223,7 +227,7 @@ onMounted(loadText)
     <div v-if="cannotPreview" class="w-file-viewer__placeholder is-compact">
       <p>{{ messages.renderers.code.empty }}</p>
     </div>
-    <div v-else-if="language" class="w-file-viewer__code-shell" tabindex="0">
+    <div v-else-if="language" class="w-file-viewer__code-shell w-file-viewer__scroll" tabindex="0">
       <CodeBlock
         :code="visibleText"
         :language="language"
