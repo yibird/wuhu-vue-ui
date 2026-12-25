@@ -29,6 +29,7 @@ const verticalPosition = ref(42)
     <DemoCard
       title="纵向对比"
       description="direction=vertical，容器固定高度时使用 aspectRatio=auto。"
+      wide
     >
       <div class="comparison-vertical">
         <ImageComparisonSlider

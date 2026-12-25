@@ -3,13 +3,20 @@ import { ref } from 'vue'
 import { LazyContainer } from '@wuhu-vue-ui/lazy-container'
 import DemoCard from '../components/demo-card.vue'
 
+interface EventLogEntry {
+  id: number
+  text: string
+}
+
 const lazyRoot = ref<HTMLElement>()
 const lazyVisible = ref(false)
-const lazyEvents = ref<string[]>([])
+const lazyEvents = ref<EventLogEntry[]>([])
 const launched = ref(0)
+let nextEventId = 0
 
 function pushLazyEvent(message: string) {
-  lazyEvents.value = [message, ...lazyEvents.value].slice(0, 4)
+  nextEventId += 1
+  lazyEvents.value = [{ id: nextEventId, text: message }, ...lazyEvents.value].slice(0, 4)
 }
 
 function handleLazyEnter() {
@@ -74,11 +81,11 @@ function relaunchOnce() {
 
       <div class="event-log">
         <span v-if="lazyEvents.length === 0" class="hint">事件将显示在这里</span>
-        <span v-for="event in lazyEvents" :key="event" class="event-chip">{{ event }}</span>
+        <span v-for="event in lazyEvents" :key="event.id" class="event-chip">{{ event.text }}</span>
       </div>
     </DemoCard>
 
-    <DemoCard title="once 模式" description="只触发一次进入事件，适合埋点或一次性动画。">
+    <DemoCard title="once 模式" description="只触发一次进入事件，适合埋点或一次性动画。" wide>
       <LazyContainer :key="launched" once class="lazy-once">
         <template #default="{ hasEntered }">
           <div class="lazy-content">

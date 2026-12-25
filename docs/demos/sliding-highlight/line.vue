@@ -27,7 +27,7 @@ const items = [
 
 <style lang="less">
 .sliding-nav1 {
-  --w-sliding-highlight-bg: #eee;
+  --w-sliding-highlight-bg: var(--w-color-surface-subtle, #f1f5f9);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -37,7 +37,7 @@ const items = [
   padding: 8px;
   border: 1px solid var(--w-color-border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--w-color-surface, #fff);
   list-style: none;
 
   &__item {
@@ -58,7 +58,7 @@ const items = [
 }
 
 .sliding-nav2 {
-  --w-sliding-highlight-bg: #eee;
+  --w-sliding-highlight-bg: var(--w-color-surface-subtle, #f1f5f9);
   width: 300px;
   display: flex;
   align-items: center;
@@ -68,7 +68,7 @@ const items = [
   padding: 8px;
   border: 1px solid var(--w-color-border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--w-color-surface, #fff);
   list-style: none;
 
   &__item {

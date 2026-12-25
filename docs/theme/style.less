@@ -706,19 +706,18 @@ html.rp-dark {
   margin: 0;
 }
 
-/* Prevent Rspress prose styles from leaking into live Vue demos */
+/* Prevent browser UA list styles from leaking into live Vue demos without overriding component classes. */
+:where(.w-docs-demo__stage ul, .w-docs-demo__stage ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.w-docs-demo__stage li + li) {
+  margin-top: 0;
+}
+
 .rp-doc .w-docs-demo__stage {
-  ul,
-  ol {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li + li {
-    margin-top: 0;
-  }
-
   h1,
   h2,
   h3,

@@ -81,7 +81,11 @@ const testimonials = [
       <p class="hint">内容不足一屏时会自动增加副本，避免出现空白。</p>
     </DemoCard>
 
-    <DemoCard title="纵向滚动" description='direction="up" 切换为纵向；给容器设置高度即可裁切。'>
+    <DemoCard
+      title="纵向滚动"
+      description='direction="up" 切换为纵向；给容器设置高度即可裁切。'
+      wide
+    >
       <Marquee
         class="marquee-demo__vertical"
         direction="up"

@@ -1,24 +1,40 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { createLoading, destroyLoading } from '@wuhu-vue-ui/loading'
 import type { LoadingInstance } from '@wuhu-vue-ui/loading'
 
 const instance = ref<LoadingInstance | null>(null)
+let closeTimer: number | undefined
+
+function clearCloseTimer() {
+  if (closeTimer !== undefined) {
+    window.clearTimeout(closeTimer)
+    closeTimer = undefined
+  }
+}
 
 function show() {
+  clearCloseTimer()
   instance.value?.destroy()
-  instance.value = createLoading({
+  const current = createLoading({
     animation: 'spinner',
     title: '正在保存',
     description: '命令式实例，1.6 秒后自动调用 close()。',
   })
-  window.setTimeout(() => instance.value?.close(), 1600)
+  instance.value = current
+  closeTimer = window.setTimeout(() => {
+    closeTimer = undefined
+    if (instance.value === current) current.close()
+  }, 1600)
 }
 
 function destroy() {
+  clearCloseTimer()
   if (instance.value) destroyLoading(instance.value)
   instance.value = null
 }
+
+onBeforeUnmount(destroy)
 </script>
 
 <template>

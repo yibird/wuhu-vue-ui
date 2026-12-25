@@ -4,8 +4,14 @@ import { Button } from 'antdv-next'
 import { SliderCaptcha } from '@wuhu-vue-ui/slider-captcha'
 import type { SliderCaptchaFailEvent, SliderCaptchaSuccessEvent } from '@wuhu-vue-ui/slider-captcha'
 
+interface LogEntry {
+  id: number
+  text: string
+}
+
 const captcha = ref<{ refresh: () => void } | null>(null)
-const logs = ref<string[]>([])
+const logs = ref<LogEntry[]>([])
+let nextLogId = 0
 
 const sources = [
   'https://picsum.photos/seed/aurora/720/360',
@@ -14,7 +20,8 @@ const sources = [
 ]
 
 function push(message: string) {
-  logs.value = [message, ...logs.value].slice(0, 4)
+  nextLogId += 1
+  logs.value = [{ id: nextLogId, text: message }, ...logs.value].slice(0, 4)
 }
 
 function handleSuccess(event: SliderCaptchaSuccessEvent) {
@@ -51,7 +58,7 @@ function handleRefresh() {
 
   <div class="event-log">
     <span v-if="logs.length === 0" class="hint">验证事件将显示在这里</span>
-    <span v-for="log in logs" :key="log" class="event-chip">{{ log }}</span>
+    <span v-for="log in logs" :key="log.id" class="event-chip">{{ log.text }}</span>
   </div>
 </template>
 

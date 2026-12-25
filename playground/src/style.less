@@ -311,8 +311,10 @@ a {
   gap: 7px;
   height: 38px;
   padding: 0 14px;
-  border: 1px solid transparent;
+  border: 1px solid var(--w-color-border, #e2e8f0);
   border-radius: var(--w-radius-md, 8px);
+  background: var(--w-color-surface, #fff);
+  color: var(--w-color-text, #0f172a);
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
@@ -329,20 +331,28 @@ a {
     height: 18px;
   }
 
+  &:hover {
+    border-color: var(--w-color-border-strong, #cbd5e1);
+    background: var(--w-color-interactive-hover, rgba(15, 23, 42, 0.05));
+  }
+
   &:focus-visible {
     outline: var(--w-focus-ring-width, 2px) solid var(--w-focus-ring-color, #4f46e5);
     outline-offset: var(--w-focus-ring-offset, 2px);
   }
 
   &--primary {
+    border-color: var(--w-color-primary);
     background: var(--w-color-primary);
     color: var(--w-color-on-primary);
 
     &:hover {
+      border-color: var(--w-color-primary-hover);
       background: var(--w-color-primary-hover);
     }
 
     &:active {
+      border-color: var(--w-color-primary-active);
       background: var(--w-color-primary-active);
     }
   }
@@ -362,6 +372,11 @@ a {
     border-color: var(--w-color-danger-soft);
     background: var(--w-color-danger-soft);
     color: var(--w-color-danger-text);
+
+    &:hover {
+      border-color: var(--w-color-danger-soft);
+      background: var(--w-color-danger-soft);
+    }
   }
 
   &--small {
@@ -750,7 +765,7 @@ a {
 }
 
 .hint {
-  margin: 9px 0 0;
+  margin: 0;
   color: var(--w-color-text-tertiary);
   font-size: 11px;
   line-height: 1.55;
@@ -763,6 +778,10 @@ a {
     color: var(--w-color-danger);
     font-weight: 600;
   }
+}
+
+p.hint {
+  margin: 9px 0 0;
 }
 
 .demo-scrollbar {

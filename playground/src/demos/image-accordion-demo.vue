@@ -34,6 +34,7 @@ const gap = ref(8)
     <DemoCard
       title="调节展开、扩散与回弹"
       description="open 控制展开宽度，reach 控制波及范围，bounce 控制回弹，gap 同时决定间距与圆角。"
+      wide
     >
       <div class="image-accordion-demo">
         <div class="image-accordion-demo__controls">

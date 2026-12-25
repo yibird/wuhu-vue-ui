@@ -59,6 +59,7 @@ const customStyle = {
     <DemoCard
       title="自定义高亮样式"
       description="通过 highlightClass 或 highlightStyle 接入自己的设计语言。"
+      wide
     >
       <p class="highlight-copy">
         <Highlight

@@ -40,7 +40,7 @@ function handleAction(label: string) {
       </div>
     </DemoCard>
 
-    <DemoCard title="自定义操作" description="默认插槽用于放置创建、刷新等操作按钮。">
+    <DemoCard title="自定义操作" description="默认插槽用于放置创建、刷新等操作按钮。" wide>
       <Empty title="暂无收藏" description="收藏的内容会显示在这里。">
         <button
           type="button"

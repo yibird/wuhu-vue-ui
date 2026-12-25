@@ -43,7 +43,7 @@ const collapsed = ref(false)
   padding: 12px 14px;
   border: 1px solid var(--w-color-border, #e2e8f0);
   border-radius: var(--w-radius-md, 8px);
-  background: #fff;
+  background: var(--w-color-surface, #fff);
   align-items: center;
   justify-content: space-between;
   gap: 16px;

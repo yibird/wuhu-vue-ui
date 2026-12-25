@@ -95,9 +95,9 @@ async function uploadImage(file: File) {
 ## 表格与任务列表
 
 - 点击工具栏的表格按钮会展开 8×8 尺寸网格，移动指针预览 `N 行 x M 列` 并点击插入对应大小的表格。
-- 光标位于表格内时，基于 Tiptap 的 BubbleMenu 插件在表格上方浮出紧凑图标操作栏，提供插入/删除行、插入/删除列、合并/拆分单元格、切换表头行/表头列与删除表格；操作栏挂载到 `body`，不会被编辑区裁剪，并在工具栏下拉或浮层打开时自动避让隐藏。
+- 光标位于表格内或鼠标悬停单元格时，列顶部与行左侧会分别浮出紧凑的拖拽手柄（`⋮⋮` / `:::`)：点击手柄会选中整列 / 整行并打开下拉菜单（插入行/列、清空内容、切换表头、合并/拆分单元格、删除行/列与删除表格）；拖动超过 `5px` 可直接重排行或列并显示 `2px` 放置指示线；拖拽列分隔线可调整列宽。菜单与手柄挂载到 `body`，不会被编辑区裁剪，按 `Esc` 关闭菜单时会保留当前选区。
 - 任务列表支持勾选、嵌套与完成态划线。
-- 文字颜色按钮打开预设色板（支持恢复默认与自定义取色），高亮按钮支持一键切换与多色预设色板。
+- 文字颜色按钮打开预设色板（支持恢复默认与自定义取色），高亮按钮打开多色预设色板（支持清除背景色）。
 - 文本选区使用主题色高亮，与组件整体视觉一致。
 
 ## 字数统计与全屏
@@ -130,7 +130,42 @@ async function uploadImage(file: File) {
 </TiptapEditor>
 ```
 
+## 按需配置与懒加载（tools）
+
+通过 `tools` prop 传入需要显示的工具 ID 数组，内置工具栏只渲染指定工具（按传入顺序排列并自动去重）。未传入时默认渲染全部工具（可从包入口导入 `DEFAULT_TIPTAP_TOOLS` 查看完整列表）；传入 `[]` 则隐藏内置工具栏。
+
+- 仅使用核心格式（撤销/重做、加粗、斜体、下划线、删除线、行内代码、代码块、标题、引用、无序/有序列表、分割线、链接）且初始 `value` HTML 不含可选节点时，编辑器同步初始化，不加载任何额外扩展包。
+- 表格（`@tiptap/extension-table` + 行列操作菜单）、图片（`@tiptap/extension-image` + 上传表单）、任务列表、高亮、对齐、字体/字号/文字颜色、上下标、缩进、视频、附件、实时预览和打印逻辑均拆分为独立的异步 chunk，按需动态加载以减小首屏体积。
+- 若初始 `value` HTML 已包含 `<table>`、`<img>`、`<mark>`、`<ul data-type="taskList">` 等节点，即使对应工具不在 `tools` 中，初始化时也会自动按需加载对应扩展，避免已有内容被剥离。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { TiptapEditor, type TiptapEditorToolId } from '@wuhu-vue-ui/tiptap-editor'
+
+const content = ref('<p>精简工具栏编辑器</p>')
+const tools: TiptapEditorToolId[] = [
+  'undo',
+  'redo',
+  'bold',
+  'italic',
+  'heading1',
+  'heading2',
+  'bullet-list',
+  'link',
+]
+</script>
+
+<template>
+  <TiptapEditor v-model:value="content" :tools="tools" />
+</template>
+```
+
+<demo vue="../demos/tiptap-editor/tools.vue" />
+
 ## 工具栏能力
+
+未传入 `tools` 时，内置工具栏默认平铺展示全部工具；再次点击当前标题级别可切回正文。
 
 | 分组 | 能力                                                                             |
 | ---- | -------------------------------------------------------------------------------- |
@@ -142,7 +177,7 @@ async function uploadImage(file: File) {
 | 对齐 | 左对齐、居中、右对齐、两端对齐                                                   |
 | 其他 | 预览开关、打印、全屏、清除格式、AI 指令                                          |
 
-段落、字体与字号使用自定义下拉菜单（带标题字号/字体预览，挂载至 `body` 防裁切），选择后立即应用到当前选区；链接、图片、视频、附件与 AI 采用工具栏下方内联展开面板，不遮挡正文内容。所有按钮都带有 `aria-label`、Tooltip 与 `aria-pressed`。
+段落、字体与字号使用自定义下拉菜单（带标题字号/字体预览，挂载至 `body` 防裁切），选择后立即应用到当前选区；链接、图片、视频、附件与 AI 采用工具栏下方内联展开面板，不遮挡正文内容。工具栏支持左右方向键切换焦点，按 `Esc` 可收起展开的工具区。切换类按钮通过 `aria-pressed` 表示状态。
 
 ## 格式刷
 
@@ -172,23 +207,24 @@ async function handleAiRequest({ editor, prompt }: TiptapEditorAiRequest) {
 
 ### Props
 
-| 属性              | 类型                                                              | 默认值          | 说明                                             |
-| ----------------- | ----------------------------------------------------------------- | --------------- | ------------------------------------------------ |
-| `value`           | `string`                                                          | `''`            | HTML 内容（`v-model:value`）                     |
-| `placeholder`     | `string`                                                          | `'请输入内容…'` | 空文档时的占位提示                               |
-| `editable`        | `boolean`                                                         | `true`          | 是否允许编辑                                     |
-| `disabled`        | `boolean`                                                         | `false`         | 是否禁用编辑并降低不透明度                       |
-| `toolbar`         | `boolean`                                                         | `true`          | 是否显示内置工具栏                               |
-| `preview`         | `boolean`                                                         | `false`         | 是否显示实时预览，支持 `v-model:preview`         |
-| `minHeight`       | `string \| number`                                                | `160`           | 编辑区最小高度                                   |
-| `maxHeight`       | `string \| number`                                                | `520`           | 编辑区最大高度，超出后内部滚动                   |
-| `labels`          | `Partial<TiptapEditorLabels>`                                     | —               | 覆盖工具栏与提示文案                             |
-| `imageUpload`     | `(file: File, signal?: AbortSignal) => string \| Promise<string>` | —               | 自定义图片上传，返回图片 URL                     |
-| `imageAccept`     | `string`                                                          | `'image/*'`     | 文件选择器 accept 过滤                           |
-| `imageMaxSize`    | `number`                                                          | `10`            | 图片大小上限（MB），`0` 表示不限制               |
-| `showCount`       | `boolean`                                                         | `true`          | 是否显示字符 / 词数统计                          |
-| `allowFullscreen` | `boolean`                                                         | `true`          | 是否显示全屏按钮                                 |
-| `extensions`      | `Extensions`                                                      | —               | 追加到内置扩展之后的 Tiptap 扩展（仅初始化生效） |
+| 属性              | 类型                                                              | 默认值          | 说明                                                            |
+| ----------------- | ----------------------------------------------------------------- | --------------- | --------------------------------------------------------------- |
+| `value`           | `string`                                                          | `''`            | HTML 内容（`v-model:value`）                                    |
+| `placeholder`     | `string`                                                          | `'请输入内容…'` | 空文档时的占位提示                                              |
+| `editable`        | `boolean`                                                         | `true`          | 是否允许编辑                                                    |
+| `disabled`        | `boolean`                                                         | `false`         | 是否禁用编辑并降低不透明度                                      |
+| `toolbar`         | `boolean`                                                         | `true`          | 是否显示内置工具栏                                              |
+| `tools`           | `readonly TiptapEditorToolId[]`                                   | 全部内置工具    | 按顺序渲染指定工具并按需懒加载对应扩展与面板；`[]` 隐藏内置工具 |
+| `preview`         | `boolean`                                                         | `false`         | 是否显示实时预览，支持 `v-model:preview`                        |
+| `minHeight`       | `string \| number`                                                | `160`           | 编辑区最小高度                                                  |
+| `maxHeight`       | `string \| number`                                                | `520`           | 编辑区最大高度，超出后内部滚动                                  |
+| `labels`          | `Partial<TiptapEditorLabels>`                                     | —               | 覆盖工具栏与提示文案                                            |
+| `imageUpload`     | `(file: File, signal?: AbortSignal) => string \| Promise<string>` | —               | 自定义图片上传，返回图片 URL                                    |
+| `imageAccept`     | `string`                                                          | `'image/*'`     | 文件选择器 accept 过滤                                          |
+| `imageMaxSize`    | `number`                                                          | `10`            | 图片大小上限（MB），`0` 表示不限制                              |
+| `showCount`       | `boolean`                                                         | `true`          | 是否显示字符 / 词数统计                                         |
+| `allowFullscreen` | `boolean`                                                         | `true`          | 是否显示全屏按钮                                                |
+| `extensions`      | `Extensions`                                                      | —               | 追加到内置扩展之后的 Tiptap 扩展（仅初始化生效）                |
 
 ### 事件
 
@@ -207,9 +243,9 @@ async function handleAiRequest({ editor, prompt }: TiptapEditorAiRequest) {
 
 ### 插槽
 
-| 插槽      | 参数         | 说明           |
-| --------- | ------------ | -------------- |
-| `toolbar` | `{ editor }` | 替换内置工具栏 |
+| 插槽      | 参数                                 | 说明           |
+| --------- | ------------------------------------ | -------------- |
+| `toolbar` | `{ editor, preview, togglePreview }` | 替换内置工具栏 |
 
 ### Expose
 
@@ -225,7 +261,7 @@ async function handleAiRequest({ editor, prompt }: TiptapEditorAiRequest) {
 
 ### 扩展与体积
 
-默认注册了 StarterKit、TextAlign、TextStyle/Color、内置的字体 / 字号 / 缩进扩展、上下标标记、Highlight、Image、`@tiptap/extension-table` 的 Table/TableRow/TableHeader/TableCell、TaskList/TaskItem 与 Placeholder。Tiptap/ProseMirror 运行时约 **139 kB gzip**（其中图片/表格/任务列表等可选扩展约 18 kB gzip），组件自身约 10.5 kB gzip JS + 2.9 kB gzip CSS。
+默认（未传 `tools`）按需并行加载 StarterKit、TextAlign、TextStyle/Color、字体 / 字号 / 缩进扩展、上下标标记、Highlight、Image、`@tiptap/extension-table` 的 Table/TableRow/TableHeader/TableCell、TaskList/TaskItem 与 Placeholder；传 `tools` 后仅加载所用工具（及初始 HTML 已有节点）对应的扩展与界面模块，`ImageForm`、`TableBubbleMenu`、`EditorPreview` 与打印逻辑均通过动态 `import()` 懒加载。
 
 - 通过 `extensions` 追加 mention、代码高亮等自定义扩展。
 - 工具栏支持方向键 / Home / End 在按钮间移动，只保留一个 Tab 停靠点。

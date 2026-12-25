@@ -126,7 +126,7 @@ const items: RadialMenuItem[] = [
   gap: 6px;
   padding: 4px;
   border-radius: 10px;
-  background: var(--vp-c-bg-soft, rgba(128, 128, 128, 0.08));
+  background: var(--w-color-surface-subtle, #f1f5f9);
 }
 
 .doc-radial-sizes__btn {

@@ -11,14 +11,48 @@ export interface VueDemoProps {
 }
 
 export function VueDemo({ loader, rawCode, fileName, children }: VueDemoProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
   const copyTimerRef = useRef<number | null>(null)
+  const [shouldMount, setShouldMount] = useState(false)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [errorMessage, setErrorMessage] = useState('')
   const [codeVisible, setCodeVisible] = useState(false)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
+    if (shouldMount) return
+    const root = rootRef.current
+    if (!root || typeof IntersectionObserver === 'undefined') {
+      setShouldMount(true)
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldMount(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '250px 0px' },
+    )
+    observer.observe(root)
+
+    return () => observer.disconnect()
+  }, [shouldMount])
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = null
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!shouldMount) return
     const container = hostRef.current
     if (!container) return
 
@@ -48,12 +82,8 @@ export function VueDemo({ loader, rawCode, fileName, children }: VueDemoProps) {
       disposed = true
       unmount?.()
       unmount = null
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current)
-        copyTimerRef.current = null
-      }
     }
-  }, [loader])
+  }, [loader, shouldMount])
 
   const handleCopy = async () => {
     try {
@@ -70,9 +100,9 @@ export function VueDemo({ loader, rawCode, fileName, children }: VueDemoProps) {
   }
 
   return (
-    <div className="w-docs-demo">
-      <div className="w-docs-demo__stage">
-        {status === 'loading' && (
+    <div ref={rootRef} className="w-docs-demo">
+      <div className="w-docs-demo__stage rp-not-doc">
+        {(!shouldMount || status === 'loading') && (
           <div className="w-docs-demo__placeholder" role="status" aria-live="polite">
             <span className="w-docs-demo__spinner" aria-hidden="true" />
             <span>正在加载示例…</span>
@@ -84,11 +114,7 @@ export function VueDemo({ loader, rawCode, fileName, children }: VueDemoProps) {
             <p>{errorMessage}</p>
           </div>
         )}
-        <div
-          ref={hostRef}
-          className="w-docs-demo__mount"
-          style={status === 'ready' ? undefined : { display: 'none' }}
-        />
+        <div ref={hostRef} className="w-docs-demo__mount" />
       </div>
 
       <div className="w-docs-demo__bar">

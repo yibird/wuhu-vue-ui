@@ -136,6 +136,7 @@ function iconComponent(item: DockItem): Component | undefined {
     <DemoCard
       title="自定义 item 插槽"
       description="通过 item 插槽完全接管项目内容，并获取 active 状态。"
+      wide
     >
       <div class="dock-demo__stage">
         <Dock :items="customModel" aria-label="自定义导航" @select="handleSelect">
@@ -211,7 +212,7 @@ function iconComponent(item: DockItem): Component | undefined {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 600px;
+  min-height: 400px;
   padding: 56px 16px 32px;
   border-radius: var(--w-radius-lg, 12px);
   background: var(--w-color-surface-subtle, #f1f5f9);
@@ -236,25 +237,28 @@ function iconComponent(item: DockItem): Component | undefined {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
   height: 100%;
   padding: 2px;
   border-radius: var(--w-radius-lg, 12px);
   color: var(--w-color-text-secondary, #475569);
   font-size: var(--w-font-size-3xs, 10px);
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .dock-demo__tile .dock-demo__icon {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
 }
 
 .dock-demo__tile svg {
-  width: 18px;
-  height: 18px;
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 
 .dock-demo__tile.is-active {

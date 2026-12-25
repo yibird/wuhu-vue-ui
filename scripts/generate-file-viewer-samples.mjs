@@ -761,6 +761,16 @@ writeFileSync(
   }),
 )
 
+const CHECKED_IN_SAMPLES = [
+  'captions.srt',
+  'code.ts',
+  'data.json',
+  'diagram.svg',
+  'page.html',
+  'readme.md',
+  'table.csv',
+]
+
 // The docs site serves its own /public directory, so keep a synchronized copy
 // instead of relying on manual duplication.
 if (!docsOnly) {
@@ -769,5 +779,9 @@ if (!docsOnly) {
   cpSync(output, docsOutput, { recursive: true })
   process.stdout.write(`Generated file-viewer samples in ${output} and ${docsOutput}\n`)
 } else {
+  const playgroundOutput = resolve(root, 'playground/public/samples')
+  for (const name of CHECKED_IN_SAMPLES) {
+    cpSync(resolve(playgroundOutput, name), resolve(output, name))
+  }
   process.stdout.write(`Generated file-viewer samples in ${output}\n`)
 }

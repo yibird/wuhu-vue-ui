@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { CodeEditor } from '@wuhu-vue-ui/code-editor'
 import type { CodeEditorExpose, CodeEditorInstance } from '@wuhu-vue-ui/code-editor'
 import './monaco-env'
 import DemoCard from '../components/demo-card.vue'
+import { theme as docsTheme } from '../theme'
 
 const sample = [
   "import { computed, ref } from 'vue'",
@@ -30,7 +31,10 @@ const sample = [
 const editorRef = ref<CodeEditorExpose | null>(null)
 const value = ref(sample)
 const language = ref('typescript')
-const theme = ref('vs')
+const theme = ref(docsTheme.value === 'dark' ? 'vs-dark' : 'vs')
+watch(docsTheme, (next) => {
+  theme.value = next === 'dark' ? 'vs-dark' : 'vs'
+})
 const readOnly = ref(false)
 const eventLog = ref('等待编辑器加载…')
 
@@ -133,6 +137,7 @@ function logValue() {
     <DemoCard
       title="只读与固定尺寸"
       description="readOnly 关闭编辑能力，height 使用数字时会转换为像素。"
+      wide
     >
       <CodeEditor
         :value="sample"

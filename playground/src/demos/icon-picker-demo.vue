@@ -85,7 +85,7 @@ function handleSelect(item: IconPickerItem) {
       </p>
     </DemoCard>
 
-    <DemoCard title="隐藏搜索" description="showSearch=false 时隐藏顶部工具栏。">
+    <DemoCard title="隐藏搜索" description="showSearch=false 时隐藏顶部工具栏。" wide>
       <IconPicker v-model:value="selected" :items="iconGroups" :show-search="false" :height="280" />
     </DemoCard>
 

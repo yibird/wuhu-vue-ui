@@ -133,6 +133,7 @@ function handleSelect(item: AnimatedTooltipItem) {
     <DemoCard
       title="自定义提示卡插槽与兜底态"
       description="支持通过 #tooltip 插槽自定义浮层内容；缺省图片自动渲染首字母兜底，disabled 项自动跳过交互。"
+      wide
     >
       <div class="at-demo__stage at-demo__stage--compact">
         <AnimatedTooltip :items="fallbackMembers" aria-label="协作成员">

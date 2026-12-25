@@ -171,7 +171,7 @@ const metrics = [
 }
 
 .view-demo__card small {
-  color: #047857;
+  color: var(--w-color-success-text, #047857);
   font-size: 10px;
 }
 

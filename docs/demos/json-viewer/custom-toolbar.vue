@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { Button, Tag } from 'antdv-next'
 import { JsonViewer } from '@wuhu-vue-ui/json-viewer'
 
 const copiedHint = ref('')
+let copiedTimer: number | undefined
 
 const payload = {
   traceId: 'trc_20261208_0091',
@@ -22,11 +23,20 @@ const payload = {
 
 async function handleCustomCopy(copyFn: () => Promise<boolean>) {
   const ok = await copyFn()
+  if (copiedTimer !== undefined) window.clearTimeout(copiedTimer)
   copiedHint.value = ok ? '已复制完整 JSON' : '复制失败'
-  window.setTimeout(() => {
+  copiedTimer = window.setTimeout(() => {
+    copiedTimer = undefined
     copiedHint.value = ''
   }, 1600)
 }
+
+onBeforeUnmount(() => {
+  if (copiedTimer !== undefined) {
+    window.clearTimeout(copiedTimer)
+    copiedTimer = undefined
+  }
+})
 </script>
 
 <template>

@@ -1,15 +1,30 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { Loading } from '@wuhu-vue-ui/loading'
 
 const open = ref(false)
+let closeTimer: number | undefined
+
+function clearCloseTimer() {
+  if (closeTimer !== undefined) {
+    window.clearTimeout(closeTimer)
+    closeTimer = undefined
+  }
+}
 
 function show() {
+  clearCloseTimer()
   open.value = true
-  window.setTimeout(() => {
+  closeTimer = window.setTimeout(() => {
+    closeTimer = undefined
     open.value = false
   }, 1600)
 }
+
+onBeforeUnmount(() => {
+  clearCloseTimer()
+  open.value = false
+})
 </script>
 
 <template>

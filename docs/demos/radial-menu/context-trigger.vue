@@ -114,7 +114,7 @@ function handleSelect({ item, parent }: RadialMenuSelectDetails) {
 .doc-radial-context {
   height: 220px;
   border-radius: 12px;
-  border: 1.5px dashed var(--vp-c-divider, rgba(128, 128, 128, 0.35));
+  border: 1.5px dashed var(--w-color-border-strong, #cbd5e1);
   display: flex;
   flex-direction: column;
   align-items: center;

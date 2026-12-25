@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { Loading, createLoading } from '@wuhu-vue-ui/loading'
 import type { LoadingAnimation, LoadingGradient, LoadingInstance } from '@wuhu-vue-ui/loading'
 import DemoCard from '../components/demo-card.vue'
@@ -10,6 +10,13 @@ const inlineOpen = ref(true)
 const fullOpen = ref(false)
 const imperative = ref<LoadingInstance | null>(null)
 const gradient = ref<LoadingGradient>(true)
+let fullTimer: number | undefined
+let imperativeTimer: number | undefined
+
+function clearTimer(timer: number | undefined) {
+  if (timer !== undefined) window.clearTimeout(timer)
+  return undefined
+}
 
 const gradientPresets: Array<{ label: string; value: LoadingGradient }> = [
   { label: '默认渐变', value: true },
@@ -27,26 +34,40 @@ const animationLabels: Record<LoadingAnimation, string> = {
 }
 
 function showFull() {
+  fullTimer = clearTimer(fullTimer)
   fullOpen.value = true
-  window.setTimeout(() => {
+  fullTimer = window.setTimeout(() => {
+    fullTimer = undefined
     fullOpen.value = false
   }, 1600)
 }
 
 function showImperative() {
+  imperativeTimer = clearTimer(imperativeTimer)
   imperative.value?.destroy()
-  imperative.value = createLoading({
+  const current = createLoading({
     animation: animation.value,
     title: '正在保存',
     description: '命令式创建的 Loading，会在 1.6 秒后自动关闭。',
   })
-  window.setTimeout(() => imperative.value?.close(), 1600)
+  imperative.value = current
+  imperativeTimer = window.setTimeout(() => {
+    imperativeTimer = undefined
+    if (imperative.value === current) current.close()
+  }, 1600)
 }
 
 function destroyImperative() {
+  imperativeTimer = clearTimer(imperativeTimer)
   imperative.value?.destroy()
   imperative.value = null
 }
+
+onBeforeUnmount(() => {
+  fullTimer = clearTimer(fullTimer)
+  fullOpen.value = false
+  destroyImperative()
+})
 </script>
 
 <template>
@@ -106,7 +127,7 @@ function destroyImperative() {
       </div>
     </DemoCard>
 
-    <DemoCard title="全屏模式" description="full 会渲染固定遮罩层，并默认锁定页面滚动。">
+    <DemoCard title="全屏模式" description="full 会渲染固定遮罩层，并默认锁定页面滚动。" wide>
       <button type="button" class="button button--primary" @click="showFull">
         显示全屏 Loading
       </button>
@@ -144,6 +165,7 @@ function destroyImperative() {
     <DemoCard
       title="命令式 API"
       description="createLoading 创建，close() 关闭，destroy() 立即销毁。"
+      wide
     >
       <div class="loading-demo__actions">
         <button type="button" class="button button--primary button--small" @click="showImperative">
