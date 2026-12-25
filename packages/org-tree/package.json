@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/org-tree",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Interactive organization tree with pan, zoom, expansion and drag-to-reparent for Vue 3.",
   "keywords": [
     "component",

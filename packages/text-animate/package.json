@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/text-animate",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Staggered text entrance animations by character, word, line or text block for Vue 3.",
   "keywords": [
     "animation",

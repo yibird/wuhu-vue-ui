@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/marquee",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Seamless infinite marquee for Vue 3 with horizontal, vertical and reverse scrolling.",
   "keywords": [
     "animation",

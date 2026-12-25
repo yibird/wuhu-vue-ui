@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.4 (2026-12-25)
+
+### 新特性与优化
+
+- **Tiptap Editor**：新增 `tools` prop（导出 `DEFAULT_TIPTAP_TOOLS` / `TiptapEditorToolId`），按需注册工具与扩展；拆分 7 个浮动弹层（`ToolbarFloatingPopover.vue`）、图片上传表单、表格菜单、实时预览与打印模块为异步 chunk；参考 ProseKit 优化排版、表格选中边框与细滚动条样式；优化 `token.less` / `index.less` 与 `TableBubbleMenu` 拖拽/悬停缓存及 `EditorPreview` 渲染守卫。
+- **构建与产物体积**：`scripts/vite.library.ts` 切换至 Rolldown 原生 `oxc` 压缩与 `output.comments`（仅在 `core` 保留 `/* @__PURE__ */`），并配置 `css.lightningcss.exclude: 1 << 20` 消除无用的 `--lightningcss-light`/`--lightningcss-dark` 变量。44 个组件包 Browser JS 原始总计减少 `193,927 B`（`-21.5%`，gzip `-9.5%`），Node JS 减少 `151,587 B`（`-25.2%`），CSS 减少 `23,493 B`（`-6.7%`）。
+- **组件修复与性能**：完成 44 个包审计修复（涵盖 `gantt`、`dock` 安全 URL 校验、`lens`、`json-viewer` 亮色覆盖、`loading` 全屏焦点陷阱、`permission` 新增 `./style.css` 与 `node` 入口等）；`file-viewer` 抽离 `code-language.ts`（文本预览不再拉取 `code` 高亮 chunk）、共享滚动条样式并改为二分查找滚动同步；`json-viewer` / `gantt` / `org-tree` 精简 `token.less` 并复用图标组件；`radial-menu`、`slider-captcha`、`motion-group`、`icon-picker` 与 `img-comparison-slider` 优化重排、监听与样式体积。
+- **文档与示例**：`VueDemo.tsx` 移除挂载容器 `display: none` 并改为 `IntersectionObserver` 懒挂载；10 个示例目录抽离共享 `./demo.less`；修复 `cropper` 工具栏、暗黑模式适配与定时/遮罩清理；`generate-file-viewer-samples.mjs --docs-only` 补齐 7 个缺失样例（共 16 个）；修正 `tiptap-editor.md` 插槽表并补充 `tools.vue` 示例。
+
 ## 0.0.3 (2026-12-24)
 
 ### 破坏性变更

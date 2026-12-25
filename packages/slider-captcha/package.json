@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/slider-captcha",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "A canvas-based slide puzzle captcha for Vue 3.",
   "keywords": [
     "captcha",

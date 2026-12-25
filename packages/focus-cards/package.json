@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/focus-cards",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Hover-focus image grid that blurs and dims non-active cards for Vue 3.",
   "keywords": [
     "component",

@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/error-boundary",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Composable error boundary with reset support for Vue 3.",
   "keywords": [
     "component",

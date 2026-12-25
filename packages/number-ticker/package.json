@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/number-ticker",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Animated rolling number component for Vue 3.",
   "keywords": [
     "component",

@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/ellipsis",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Multi-line text ellipsis with expandable content and tooltip for Vue 3.",
   "keywords": [
     "component",

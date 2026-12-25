@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/cropper",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Image cropper for Vue 3, powered by Cropper.js.",
   "keywords": [
     "component",

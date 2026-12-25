@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/gradient-text",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Configurable gradient text with optional animation for Vue 3.",
   "keywords": [
     "component",

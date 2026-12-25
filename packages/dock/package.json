@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/dock",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "macOS-style dock navigation with pointer magnification for Vue 3.",
   "keywords": [
     "component",

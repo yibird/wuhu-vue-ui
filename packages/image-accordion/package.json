@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/image-accordion",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Hover-expanding image accordion strip with spring-like motion for Vue 3.",
   "keywords": [
     "accordion",

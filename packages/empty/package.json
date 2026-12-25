@@ -1,6 +1,6 @@
 {
   "name": "@wuhu-vue-ui/empty",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Empty state placeholder with built-in illustration for Vue 3.",
   "keywords": [
     "component",
