@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig, minify, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import dts from 'vite-plugin-dts'
 
 /**
@@ -13,23 +13,6 @@ function finalizeLibrary(outDir: string): Plugin {
   return {
     name: 'wuhu:finalize-library',
     apply: 'build',
-    async renderChunk(code, chunk) {
-      const result = await minify(chunk.fileName, code, {
-        compress: true,
-        mangle: true,
-        codegen: { removeWhitespace: false },
-        sourcemap: true,
-      })
-      return {
-        code: result.code,
-        map: result.map
-          ? {
-              ...result.map,
-              sourcesContent: result.map.sourcesContent?.map((item) => item ?? ''),
-            }
-          : null,
-      }
-    },
     writeBundle(options, bundle) {
       const cssFile = Object.keys(bundle).find((fileName) => fileName.endsWith('.css'))
       const entry = Object.values(bundle).find(
@@ -155,6 +138,8 @@ export interface LibraryConfigOptions {
   entry?: string
   /** Declaration root relative to the package directory. Defaults to the package root. */
   entryRoot?: string
+  /** Keeps annotation comments such as `/* @__PURE__ *\/` in minified output. */
+  preservePureAnnotations?: boolean
 }
 
 export function createLibraryConfig(packageDir: string, options: LibraryConfigOptions = {}) {
@@ -188,7 +173,7 @@ export function createLibraryConfig(packageDir: string, options: LibraryConfigOp
       outDir,
       emptyOutDir: true,
       sourcemap: true,
-      minify: false,
+      minify: 'oxc',
       cssMinify: true,
       cssCodeSplit: false,
       lib: {
@@ -201,10 +186,24 @@ export function createLibraryConfig(packageDir: string, options: LibraryConfigOp
         external: ['vue', /^vue\//, /^@vue\//, ...declaredExternal, ...(options.external ?? [])],
         output: {
           exports: 'named',
+          minify: {
+            compress: true,
+            mangle: true,
+            codegen: { removeWhitespace: true },
+          },
+          comments: {
+            annotation: options.preservePureAnnotations ?? false,
+            jsdoc: false,
+            legal: false,
+          },
         },
       },
     },
     css: {
+      lightningcss: {
+        // Zero packages use CSS `light-dark()`; skip injecting `--lightningcss-light`/`--lightningcss-dark`.
+        exclude: 1 << 20,
+      },
       preprocessorOptions: {
         less: {
           math: 'parens-division',
